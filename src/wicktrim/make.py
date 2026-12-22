@@ -272,7 +272,7 @@ def make(a, say=print, tell=None):
         if n >= 4:
             r["yours"] = measure.kld(ll, ref, held, files, work, min(n, tchunks), tctx, "yours")
         r["speed"] = measure.speed(ll, files, work)
-        r["sane"] = {"full": measure.sane(ll, frame, W("logs", "ask-full")), "WickTrim": measure.sane(ll, final, W("logs", "ask-wicktrim"))}
+        r["sane"] = {k: measure.sane(ll, f, W("logs", "ask-" + k)) for k, f in {"full": frame, **files}.items()}
         return r
     res = step("test against the others", [q, sorted(files)], [], test)
     word, why = measure.verdict(res)

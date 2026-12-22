@@ -63,6 +63,16 @@ def wait(p):
         raise
 
 
+def stop_on_signals():
+    """the commands run in groups of their own, so a kill or a closed terminal has to be passed on to them"""
+    def end(n, _):
+        stop_child()
+        os._exit(128 + n)
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:   # nohup stays nohup
+            signal.signal(getattr(signal, name), end)
+
+
 def stop_with_parent():
     """for a window that runs this program: when it closes our input, or is gone, stop"""
     def watch():

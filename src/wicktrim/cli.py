@@ -73,9 +73,16 @@ def compare(a):
         if n in names or not os.path.isfile(f):
             raise SystemExit(f"wicktrim: {'two files are named ' + n if n in names else 'no file ' + f}")
         names[n] = f
+    # llama-perplexity needs a text of two windows at least; a word piece is under 6 letters in most languages
+    size = os.path.getsize(a.text) if a.text and os.path.isfile(a.text) else None
+    if a.text and (size or 0) < 6144:
+        raise SystemExit(f"wicktrim: {a.text} is {'too short to test on: give 6 KB or more' if size is not None else 'not a file'}")
+    ctx = 2048 if size is None or size >= 24576 else 512
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=a.out) as d:
         t = a.text or text.wikitext(os.path.join(d, "text"))["test"]
-        r = measure.kld(ll, a.full, t, names, d, 32, 2048, "compare")
+        r = measure.kld(ll, a.full, t, names, d, 32, ctx, "compare")
     print("KLD (lower is closer)   same next word   file")
     for n, v in sorted(r.items(), key=lambda x: x[1]["kld"]):
         print(f"{v['kld']:.4f} +- {v['pm']:.4f}        {v['same_top'] or 0:5.1f}%           {n}")
@@ -106,4 +113,6 @@ def main(argv=None):
     for x in (c, m):
         x.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)   # one line of JSON for each thing that happens, for the desktop app
     a = p.parse_args(argv)
+    from . import core
+    core.stop_on_signals()
     return a.fn(a)
