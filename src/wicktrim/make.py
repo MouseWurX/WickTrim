@@ -10,7 +10,7 @@ import sys
 import time
 
 from . import core, measure, report, text
-from .llama import Llama, STOCK, ladder, parse_size, pattern, planned, tensors
+from .llama import Llama, STOCK, joining, ladder, parse_size, pattern, planned, tensors
 
 
 # every step, in order: a window shows them all before the first one starts
@@ -171,6 +171,10 @@ def make(a, say=print, tell=None):
     G = [x for g in gap for x in ("--tensor-type", g)]
     unseen = {g.rsplit("$=", 1)[0].lstrip("^").replace("\\.", ".") for g in gap}
     names = [n for n in names if n not in unseen]
+    small = joining(frame_t, names, unseen)   # kept at 8 bits, not planned
+    names = [n for n in names if n not in {x for k in small for x in k}]
+    if not names:
+        raise SystemExit("wicktrim: this model has no weights left to plan")
     rx, types = pattern(names), ladder(frame_t, names)
 
     # the price list: each weight at each type
@@ -189,7 +193,7 @@ def make(a, say=print, tell=None):
         core.python("plain_drift.py", ["--ref", ref, "--hess", hess, *[x for f in files for x in ("--type", f)], "--match", rx, "--out", err, "--devices", max(1, len(mem)),
                                        "--workers", len(mem) * 4 if mem else min(4, os.cpu_count() or 1)], W("logs", "prices.log"), ll.env())
         shutil.rmtree(W("types"))
-    step("price every weight at every type", [types], [err], prices)
+    step("price every weight at every type", [types, small] if small else [types], [err], prices)
 
     # check the prices against the real thing, one layer at a time
     layers = sorted({int(n.split(".")[1]) for n in names})
@@ -225,7 +229,10 @@ def make(a, say=print, tell=None):
     stock = os.path.join(out, f"{stem}-{want}.gguf")
     step("stock file", [want], [stock], lambda: quant("--imatrix", im, *G, ref, stock, want, log="stock"))
     st = tensors(stock)
-    budget = sum(st[n][1] for n in names)
+    small, budget = afford(small, frame_t, st, err, sum(st[n][1] for n in names))
+    kept = {n: frame_t[n][0] for k in small for n in k}
+    if kept:
+        say(f"kept at 8 bits: {len(kept)} small joining matrices, {sum(frame_t[n][1] for n in kept) / 1e6:.1f} MB, taken from the plan's bytes")
 
     # the plan, and the file
     tf, plan, rounded = W("types.txt"), W("plan.gguf"), W("rounded.gguf")
@@ -233,11 +240,11 @@ def make(a, say=print, tell=None):
     def do_plan():
         core.python("plain_plan.py", ["--err", use, "--budget-bytes", budget, "--out", tf, "--report", W("plan.json")], W("logs", "plan.log"))
         with open(tf, "a", encoding="utf-8") as f:   # everything the planner leaves alone is as in the stock file
-            f.writelines(f"^{re.escape(n)}$={t.lower()}\n" for n, (t, _, _) in st.items() if n not in set(names) and t not in ("F32", "F64"))
+            f.writelines(f"^{re.escape(n)}$={kept.get(n, t).lower()}\n" for n, (t, _, _) in st.items() if n not in set(names) and t not in ("F32", "F64"))
         keep = [x for o, n in (("--token-embedding-type", "token_embd.weight"), ("--output-tensor-type", "output.weight")) if n in st and st[n][0] not in ("F32", "F64") for x in (o, st[n][0].lower())]
         quant("--imatrix", im, "--tensor-type-file", tf, *keep, ref, plan, want, log="plan-file")
-        check_file(plan, stock, st, set(names), W("plan.json"))
-    step("plan and write", [want, len(names)], [tf, plan], do_plan)
+        check_file(plan, stock, st, set(names), W("plan.json"), kept)
+    step("plan and write", [want, len(names), *([sorted(kept)] if kept else [])], [tf, plan], do_plan)
 
     def do_round():
         with open(W("plan.json"), encoding="utf-8") as f:
@@ -279,12 +286,28 @@ def make(a, say=print, tell=None):
     with open(W("plan.json"), encoding="utf-8") as f:
         p = json.load(f)
     info = {"model": a.model, "size": want, "file": os.path.basename(final), "bytes": {k: os.path.getsize(f) for k, f in files.items()}, "verdict": word, "why": why, "results": res,
-            "types": p["types"], "planned": len(names), "prices": probed, "rounding": rnd, "text": told, "quick": q, "llama_cpp": ll.version(),
+            "types": p["types"], "planned": len(names), "kept": len(kept), "prices": probed, "rounding": rnd, "text": told, "quick": q, "llama_cpp": ll.version(),
             "sha256": sha256(final), "seconds": {k: v["seconds"] for k, v in step.done.items()}}
     report.write(out, info)
     say("\n" + report.summary(info))
     say(f"\nThe file and its report are in {out}. The work folder ({W()}) is only needed to run again; delete it to free {folder_bytes(work) / 1e9:.1f} GB.")
     return info
+
+
+def afford(small, q8, stock, prices, budget):
+    """(the kinds of small matrices whose 8 bits fit, the bytes left for the plan). The file keeps the stock file's size, so their extra bytes come out of
+    the plan's, which must still hold every planned weight at its smallest type. The last kinds go first"""
+    least = {}
+    with open(prices, encoding="utf-8") as f:
+        for line in f:
+            if line.strip() and not line.startswith("#"):
+                n, _, b = line.split("\t")[:3]
+                least[n] = min(int(b), least.get(n, int(b)))
+    extra = lambda k: sum(q8[n][1] - stock[n][1] for n in k)
+    small = list(small)
+    while small and budget - sum(map(extra, small)) < sum(least.values()):
+        small.pop()
+    return small, budget - sum(map(extra, small))
 
 
 def dry_size(ll, opts, ref, t, log):
@@ -308,13 +331,13 @@ def pick_stock(size_of, limit):
     return best
 
 
-def check_file(path, stock, st, names, plan):
+def check_file(path, stock, st, names, plan, kept=None):
     """the written file holds what was planned, and is no bigger than the stock file"""
     norm = lambda t: re.sub(r"^(Q\d_K)_[SML]$", r"\1", t.upper())
     with open(plan, encoding="utf-8") as f:
         want = json.load(f)["tensors"]
     got = tensors(path)
-    bad = [n for n, (t, _, _) in st.items() if n not in got or norm(got[n][0]) != norm(want[n] if n in names else t)]
+    bad = [n for n, (t, _, _) in st.items() if n not in got or norm(got[n][0]) != norm(want[n] if n in names else (kept or {}).get(n, t))]
     if bad:
         raise core.StepFailed(f"wicktrim: llama-quantize wrote {len(bad)} weights at another type than planned, for example {bad[0]}")
     a, b = os.path.getsize(path), os.path.getsize(stock)

@@ -391,6 +391,7 @@ def main():
         for t in gguf.GGUFReader(a.file).tensors:
             if not re.search(a.match, t.name): continue
             kind = t.tensor_type.name; ne = [int(x) for x in t.shape]
+            while len(ne) > 2 and ne[-1] == 1: ne.pop()  # Dec 22: newer llama-quantize writes four sizes for every tensor, the unused ones 1
             if kind not in KIND or t.name not in ref or not os.path.exists(os.path.join(a.hess, t.name + ".pt")):
                 if len([x for x in ne if x > 1]) > 1: skipped.append(f"{t.name}:{kind}")
                 continue

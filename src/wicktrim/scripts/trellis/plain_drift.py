@@ -34,6 +34,7 @@ def tensor(path, name):
     if path not in _R:
         r = gguf.GGUFReader(path); _R[path] = {t.name: t for t in r.tensors}
     t = _R[path][name]; ne = [int(x) for x in t.shape]
+    while len(ne) > 2 and ne[-1] == 1: ne.pop()  # Dec 22: newer llama-quantize writes four sizes for every tensor, the unused ones 1
     w = np.array(dequantize(t.data, t.tensor_type), dtype=np.float32)
     w = w.reshape(ne[2], ne[1], ne[0]) if len(ne) == 3 else w.reshape(ne[1], ne[0])
     return torch.from_numpy(w), t.tensor_type.name, int(t.n_bytes)

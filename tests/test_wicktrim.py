@@ -41,6 +41,25 @@ def test_planned_and_ladder():
     assert llama.ladder(st, n) == llama.NARROW and llama.ladder(st, n[:1]) == llama.WIDE
 
 
+def test_joining_matrices_are_kept(tmp_path):
+    q8 = {"token_embd.weight": ("Q8_0", 9000, [256, 64]), "output_hc_up.weight": ("Q8_0", 10, [32, 32]), "blk.0.ffn_gate_inp.weight": ("Q8_0", 60, [256, 8]),
+          "blk.0.hc_attn_norm.weight": ("F32", 5, [256]), "blk.7.hc_attn_up.weight": ("Q8_0", 20, [32, 32])}
+    for L in "01":
+        q8.update({f"blk.{L}.attn_q.weight": ("Q8_0", 5000, [256, 64]), f"blk.{L}.hc_attn_up.weight": ("Q8_0", 20, [32, 32]), f"blk.{L}.other.weight": ("Q8_0", 4000, [256, 64])})
+    planned = [f"blk.{L}.{p}.weight" for L in "01" for p in ("attn_q", "hc_attn_up")]
+    got = llama.joining(q8, planned)
+    # the joining ones first, planned or not; then a small weight without a price. Not: a big one, a vector, a layer that isn't planned (7), a table
+    assert got == [["output_hc_up.weight"], ["blk.0.hc_attn_up.weight", "blk.1.hc_attn_up.weight"], ["blk.0.ffn_gate_inp.weight"]]
+    assert ["blk.0.ffn_gate_inp.weight"] not in llama.joining(q8, planned, {"blk.0.ffn_gate_inp.weight"})
+    assert llama.joining({n: v for n, v in q8.items() if "attn_q" in n}, planned[::2]) == []
+    # their extra bytes come out of the plan's budget, as long as the plan still fits
+    st = {n: (t, b // 2, s) for n, (t, b, s) in q8.items()}
+    p = tmp_path / "p.tsv"; p.write_text("blk.0.attn_q.weight\tIQ2_XXS\t1000\t1\nblk.0.attn_q.weight\tQ8_0\t5000\t0\nblk.1.attn_q.weight\tIQ2_XXS\t1000\t1\n", encoding="utf-8")
+    assert make.afford(got, q8, st, str(p), 5000) == (got, 5000 - 5 - 20 - 30)
+    assert make.afford(got, q8, st, str(p), 2030) == (got[:2], 2005)
+    assert make.afford(got, q8, st, str(p), 2000) == ([], 2000)
+
+
 def test_pick_stock_stays_under():
     size = {t: (i + 1) * 100 for i, t in enumerate(llama.STOCK)}
     assert make.pick_stock(size.get, 520) == llama.STOCK[4]
@@ -201,3 +220,18 @@ def test_a_closed_window_or_a_kill_stops_the_run_and_its_command(tmp_path, how):
     n = mark.stat().st_size
     time.sleep(.3)
     assert mark.stat().st_size == n
+
+
+def test_weights_written_with_four_sizes_are_read(monkeypatch):
+    """newer llama-quantize writes [256, 64, 4, 1] and [256, 64, 1, 1] where the converter writes [256, 64, 4] and [256, 64]"""
+    src = open(os.path.join(core.folder(), "trellis", "plain_drift.py"), encoding="utf-8").read()
+    body = src[src.index("def tensor("):src.index("def drift_one(")]
+    np = pytest.importorskip("numpy")
+    tensor = lambda name, sizes: type("T", (), dict(name=name, shape=sizes, data=np.zeros(int(np.prod(sizes)), np.float32), tensor_type=type("Q", (), {"name": "F32"}), n_bytes=1))
+    ts = [tensor("experts", [256, 64, 4, 1]), tensor("plain", [256, 64, 1, 1]), tensor("one", [256, 1, 1, 1]), tensor("old", [256, 64, 4])]
+    quants = type("M", (), {"dequantize": staticmethod(lambda d, t: d)})
+    monkeypatch.setitem(__import__("sys").modules, "gguf", type("G", (), {"GGUFReader": staticmethod(lambda p: type("R", (), {"tensors": ts})), "quants": quants}))
+    monkeypatch.setitem(__import__("sys").modules, "gguf.quants", quants)
+    scope = {"np": np, "_R": {}, "torch": type("P", (), {"from_numpy": staticmethod(lambda w: w)})}
+    exec(body, scope)
+    assert [scope["tensor"]("f", n)[0].shape for n in ("experts", "plain", "one", "old")] == [(4, 64, 256), (64, 256), (1, 256), (4, 64, 256)]
