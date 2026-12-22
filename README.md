@@ -26,7 +26,7 @@ pip install ./llama.cpp/gguf-py
 # 3. see whether anything is missing
 wicktrim check --llama llama.cpp
 
-# 4. try it: a small model, little text, no card needed
+# 4. try it: a small model, little text, no card needed (about an hour on a 4-core computer)
 wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --quick --llama llama.cpp
 ```
 
@@ -119,9 +119,20 @@ is compared with. These runs used the same scripts, driven by our own rental kit
 So one full-size model has come out better so far, and two have not. Also not proven:
 
 - that a closer file does more jobs right. We have only measured closeness;
-- this program on a full-size model or on a graphics card. A first run on Qwen3 0.6B, on a processor, is still going;
+- this program on a full-size model or on a graphics card. It has made one file from start to finish, below;
 - against llama.cpp's own planner on a full-size model;
 - against the GSQ-RCO files of ISTA-DASLab at the same size.
+
+The one file this program has made so far, Qwen3 0.6B as a quick run on a processor:
+
+| At 0.35 GB | KLD | Same next word | "The capital of France is" |
+|---|---|---|---|
+| WickTrim | 0.357 | 70% | wrong |
+| llama.cpp's own planner | 0.463 | 66% | right |
+| llama.cpp IQ3_XXS | 0.770 | 58% | wrong |
+
+It is the closest of the three, and still **broken**: the full model says Paris and this file doesn't. Closeness alone is
+not enough, which is why each run also asks simple questions.
 
 If you run it, an issue with your `report.json` helps, whatever the result.
 

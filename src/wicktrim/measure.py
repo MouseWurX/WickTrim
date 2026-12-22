@@ -62,14 +62,21 @@ def speed(ll, files, work, rounds=3):
     return {k: sum(v) / len(v) if v else None for k, v in got.items()}
 
 
+def right(q, want, said):
+    return bool(re.search(want, said.replace(q, ""), re.I))
+
+
 def sane(ll, f, log):
-    """how many of the two one-line questions a file gets right"""
-    ok = 0
+    """which of the two one-line questions a file gets right: [bool, bool]. Only what the model wrote is read: llama.cpp's
+    own log lines beside it are full of numbers"""
+    ok = []
     for i, (q, want) in enumerate(PROMPTS):
-        p = f"{log}-{i}.txt"
-        core.run([ll["llama-completion"], "-m", f, "-c", "512", "-p", q, "-n", "16", "--temp", "0", "-no-cnv", "--no-display-prompt"], p, ll.env("llama-completion"))
-        with open(p, encoding="utf-8", errors="replace") as h:
-            ok += bool(re.search(want, h.read().split("\n", 1)[1].replace(q, ""), re.I))
+        cmd = [ll["llama-completion"], "-m", f, "-c", "512", "-p", q, "-n", "16", "--temp", "0", "-no-cnv", "--no-display-prompt"]
+        with open(f"{log}-{i}.txt", "w+", encoding="utf-8", errors="replace") as h, open(f"{log}-{i}.log", "w", encoding="utf-8") as e:
+            if core.wait(core.start(cmd, stdin=subprocess.DEVNULL, stdout=h, stderr=e, env={**os.environ, **ll.env("llama-completion")})):
+                raise core.StepFailed(f"wicktrim: llama-completion stopped. Full log: {log}-{i}.log")
+            h.seek(0)
+            ok.append(right(q, want, h.read()))
     return ok
 
 
@@ -82,7 +89,7 @@ def compare(a, b):
 
 def verdict(res, ours="WickTrim", floor=0.97):
     """what a run may claim. res: {"test": {label: kld row}, "yours": the same or None, "speed": {label: t/s}, "sane":
-    {label: right answers, "full": the full model's}}. Returns (word, reasons)
+    {label: which questions it gets right, "full": the full model's}}. Returns (word, reasons)
 
     better: closer to the full model than every other file of its size, on the test text, and not further on your own text,
     and not slower than 97% of the stock file. broken: it fails a question the full model answers"""
@@ -97,8 +104,12 @@ def verdict(res, ours="WickTrim", floor=0.97):
     slow = [k for k in rivals if s.get(ours) and s.get(k) and s[ours] < floor * s[k]]
     why += [f"writes at {s[ours] / s[k]:.0%} of {k}'s speed" for k in slow]
     q = res.get("sane") or {}
-    if q and q.get(ours, 0) < q.get("full", 0):
-        return "broken", [f"it answers {q[ours]} of the {len(PROMPTS)} one-line questions, the full model {q['full']}"] + why
+    lost = [i for i, (a, b) in enumerate(zip(q.get("full", []), q.get(ours, []))) if a and not b]
+    if lost:
+        for i in lost:
+            also = [k for k in rivals if k in q and not q[k][i]]
+            why.insert(0, f"it can't finish \"{PROMPTS[i][0]}\", the full model can" + (f" ({' and '.join(also)} can't either)" if also else ""))
+        return "broken", why
     if any(v == "further" for v in c.values()) or worse:
         return "worse", why
     if all(v == "closer" for v in c.values()):

@@ -28,6 +28,7 @@ class StepFailed(SystemExit):
 
 
 _child = None      # the command that is running, so that a stop reaches it
+_stopping = False  # the window asked for a stop: a command that ends now didn't fail, it was ended
 
 
 def stop_child():
@@ -53,20 +54,35 @@ def start(cmd, **kw):
 
 def wait(p):
     try:
-        return p.wait()
+        rc = p.wait()
+        if _stopping:
+            os._exit(130)
+        return rc
     except BaseException:   # Ctrl+C
         stop_child()
         raise
 
 
+def stop_on_signals():
+    """the commands run in groups of their own, so a kill or a closed terminal has to be passed on to them"""
+    def end(n, _):
+        stop_child()
+        os._exit(128 + n)
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:   # nohup stays nohup
+            signal.signal(getattr(signal, name), end)
+
+
 def stop_with_parent():
     """for a window that runs this program: when it closes our input, or is gone, stop"""
     def watch():
+        global _stopping
         try:
             while sys.stdin.buffer.read(1024):
                 pass
         except (OSError, ValueError):
             pass
+        _stopping = True
         stop_child()
         os._exit(130)
     threading.Thread(target=watch, daemon=True).start()

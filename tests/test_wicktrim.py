@@ -89,7 +89,7 @@ def result(ours, stock, other=None, **more):
     t = {"WickTrim": R(ours), "stock IQ3_XXS": R(stock)}
     if other:
         t["llama.cpp planner"] = R(other)
-    return {"test": t, "yours": None, "speed": {}, "sane": {"full": 2, "WickTrim": 2}, **more}
+    return {"test": t, "yours": None, "speed": {}, "sane": {"full": [True, True], "WickTrim": [True, True]}, **more}
 
 
 @pytest.mark.parametrize("res,want", [
@@ -97,8 +97,8 @@ def result(ours, stock, other=None, **more):
     (result(.10, .20, .05), "worse"), (result(.10, .20, .1005), "tie"), (result(.10, .20, .15), "better"),
     (result(.10, .20, yours={"WickTrim": R(.3), "stock IQ3_XXS": R(.2)}), "worse"),
     (result(.10, .20, speed={"WickTrim": 90, "stock IQ3_XXS": 100}), "slower"),
-    (result(.10, .20, sane={"full": 2, "WickTrim": 1}), "broken"),
-    (result(.10, .20, sane={"full": 0, "WickTrim": 0}), "better")])
+    (result(.10, .20, sane={"full": [True, False], "WickTrim": [False, True]}), "broken"),
+    (result(.10, .20, sane={"full": [False, False], "WickTrim": [False, False]}), "better")])
 def test_verdict(res, want):
     assert measure.verdict(res)[0] == want
 
@@ -160,26 +160,44 @@ def test_nothing_private_in_the_repository():
     assert not bad
 
 
+def test_an_answer_is_read_without_the_question():
+    (france, paris), (two, four) = measure.PROMPTS
+    assert measure.right(france, paris, " Paris. The capital of Italy is Rome.") and not measure.right(france, paris, " France.")
+    assert measure.right(two, four, " four") and not measure.right(two, four, " two, and two plus two equals two.")
+
+
+def test_the_command_starts(tmp_path, capsys):
+    cli.main(["check", "--llama", str(tmp_path)])
+    assert "llama.cpp in" in capsys.readouterr().out
+
+
+def test_compare_says_when_a_text_is_too_short(tmp_path):
+    (tmp_path / "a.gguf").write_text(""); (tmp_path / "t.txt").write_text("short")
+    with pytest.raises(SystemExit, match="too short"):
+        cli.main(["compare", "full.gguf", str(tmp_path / "a.gguf"), "--text", str(tmp_path / "t.txt"), "--llama", str(tmp_path)])
+
+
 def test_every_step_is_listed():
     with open(make.__file__, encoding="utf-8") as f:
         used = re.findall(r'step\("([^"]+)"', f.read())
     assert tuple(used) == make.STEPS
 
 
-def test_a_closed_window_stops_the_run_and_its_command(tmp_path):
+@pytest.mark.parametrize("how", ["window", *([] if os.name == "nt" else ["kill"])])
+def test_a_closed_window_or_a_kill_stops_the_run_and_its_command(tmp_path, how):
     import subprocess
     import sys
     import time
     mark = tmp_path / "alive"
     slow = f"import time\nfor _ in range(100):\n open({str(mark)!r}, 'a').write('x'); time.sleep(.05)"
-    code = f"import sys; from wicktrim import core; core.stop_with_parent(); core.run([sys.executable, '-c', {slow!r}], {str(tmp_path / 'log')!r})"
+    code = f"import sys; from wicktrim import core; core.stop_with_parent(); core.stop_on_signals(); core.run([sys.executable, '-c', {slow!r}], {str(tmp_path / 'log')!r})"
     p = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, env={**os.environ, "PYTHONPATH": os.path.dirname(os.path.dirname(core.__file__))})
     for _ in range(200):
         if mark.exists():
             break
         time.sleep(.05)
-    p.stdin.close()
-    assert p.wait(10) == 130
+    p.stdin.close() if how == "window" else p.terminate()
+    assert p.wait(10) == (130 if how == "window" else 143)
     n = mark.stat().st_size
     time.sleep(.3)
     assert mark.stat().st_size == n
