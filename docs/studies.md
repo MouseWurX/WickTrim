@@ -30,6 +30,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 18 | [Qwen 4 at four sizes](#18-qwen-4-at-four-sizes) | Qwen 4 35B-A3B | 22 Dec | **better** at all four; three of them write slower |
 | 19 | [Against a GSQ-RCO file](#19-against-a-gsq-rco-file) | Qwen 4 35B-A3B | 22 Dec | **worse** |
 | 20 | [Their file with our tables](#20-their-file-with-our-tables) | Qwen 4 35B-A3B | 22 Dec | their lead shrinks to about nothing |
+| 21 | [Glimmer at three more sizes](#21-glimmer-at-three-more-sizes) | Muse Glimmer 1.5 30B | 22 Dec | **better** at two; the third was closer but too slow |
 
 ## 1. Better rounding on trellis codes
 
@@ -197,7 +198,7 @@ Muse Glimmer 1.5 30B again, 11.50 GB, with the price list put on the scale of th
 | llama.cpp IQ3_XXS | 0.1053 ± 0.0015 | 87.6% | 0.0816 ± 0.0018 |
 
 The six layers were measured on the same wikitext test, so the code column is the cleaner check of the plan. This program measures its
-layers on a separate part of wikitext-2. The 4-bit size has not been tried again.
+layers on a separate part of wikitext-2. Study 21 tries larger sizes.
 
 ## 14. The program, start to finish
 
@@ -315,6 +316,26 @@ The same file by ISTA DASLab, with the parts WickTrim doesn't plan (word tables 
 
 Their lead is gone: ours is 3% lower on wikitext, and the gap on code is within the error. So the parts we leave alone account for much of it. We
 have not yet measured which of them matters most.
+
+## 21. Glimmer at three more sizes
+
+Muse Glimmer 1.5 30B with the corrected prices of study 13, on one A100. Each file has the bytes of the llama.cpp file beside it.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
+|---|---|---|---|---|---|
+| 15.26 GB | **WickTrim with learned rounding** | **0.0138 ± 0.0003** | **95.5%** | **0.0132 ± 0.0004** | 55 t/s, 89% |
+| | plan alone | 0.0174 ± 0.0003 | 95.0% | 0.0141 ± 0.0004 | 55 t/s |
+| | llama.cpp IQ4_XS | 0.0219 ± 0.0003 | 94.2% | 0.0185 ± 0.0005 | 62 t/s |
+| 16.94 GB | **WickTrim with learned rounding** | **0.0081 ± 0.0002** | **96.6%** | **0.0077 ± 0.0002** | 54 t/s |
+| | plan alone | 0.0107 ± 0.0002 | 96.1% | 0.0083 ± 0.0002 | 54 t/s |
+| | llama.cpp Q4_K_M | 0.0169 ± 0.0003 | 94.9% | 0.0145 ± 0.0004 | 52 t/s |
+| 19.81 GB | **WickTrim with learned rounding** | **0.0033 ± 0.0001** | **97.9%** | **0.0031 ± 0.0001** | 48 t/s |
+| | plan alone | 0.0042 ± 0.0001 | 97.4% | 0.0033 ± 0.0001 | 48 t/s |
+| | llama.cpp Q5_K_M | 0.0052 ± 0.0001 | 97.1% | 0.0045 ± 0.0001 | 46 t/s |
+
+- **37%, 52% and 37% closer** on wikitext, and 28%, 47% and 32% on code.
+- **The IQ4_XS size failed our speed rule.** It writes at 89% of llama.cpp's speed and the rule asks for at least 97%, so it was not published.
+- **Not compared:** ISTA DASLab's GSQ-RCO files of this model.
 
 ## Tried, with no result
 
