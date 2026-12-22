@@ -1,6 +1,6 @@
 # Every study so far
 
-All the tests behind WickTrim, in the order we ran them: what worked, what tied and what failed. The numbers are the ones
+All the tests behind WickTrim, roughly in the order we ran them: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
 names the result file behind it. The last study was made with the program in this repository; the others used the same
 method, or an earlier form of it, on rented cards.
@@ -54,8 +54,8 @@ is why we don't claim that a closer file does more work.
 ## 3. Cuts and bits on one budget
 
 The planner's own estimate, not a measurement: at a 2-bit size it preferred to drop 13 of 128 experts and spend the bytes on
-the rest (0.00013 against 0.00043 with all of them kept, both with YAQA rounding). The cut file was never built. **No expert cut has been
-measured, and this program makes none.**
+the rest (0.00013 against 0.00043 with all of them kept, both with YAQA rounding). The cut file was never built. **No cut
+chosen by the planner has been measured** (study 6 measured a blunter one), and this program makes none.
 
 ## 4. Same format, different planner
 

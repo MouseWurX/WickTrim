@@ -243,7 +243,7 @@ We have not measured WickTrim against RCO with GSQ, or against files published b
 - **Two full-size models have come out ahead, one has not.** Expect some models to tie or lose. The report tells you.
 - **Your own prompts** have been tested up to the measuring step, not through a finished file.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
-- **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. None has been measured, and this program makes none.
+- **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none.
 - **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet.
 
 ## What is next
