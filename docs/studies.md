@@ -1,0 +1,269 @@
+# Every study so far
+
+All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
+in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
+names the result file behind it. Study 14 was made with the program in this repository; the others used the same
+method, or an earlier form of it, on rented cards.
+
+KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
+Compare numbers only inside one table: the texts and lengths differ between studies.
+
+| # | Study | Model | Date (2026) | Outcome |
+|---|---|---|---|---|
+| 1 | [Better rounding on trellis codes](#1-better-rounding-on-trellis-codes) | Qwen3 0.6B | 28 Nov | **better**, in a format we have since dropped |
+| 2 | [A type for each part](#2-a-type-for-each-part) | Qwen3-4B | 27 to 28 Nov | **better**, no gain in jobs |
+| 3 | [Cuts and bits on one budget](#3-cuts-and-bits-on-one-budget) | Inkling 2 Mini | 30 Nov | **estimate only** |
+| 4 | [Same format, different planner](#4-same-format-different-planner) | Qwen3.5 4B | 1 to 4 Dec | **better**: the plan made the difference |
+| 5 | [Healing the squeezed file](#5-healing-the-squeezed-file) | Qwen3.5 4B | 1 to 4 Dec | **better** by a little on text; dropped with the format |
+| 6 | [Keep, cut or fold experts](#6-keep-cut-or-fold-experts) | Qwen3.6 35B-A3B | 8 Dec | cutting and folding were both **worse** than keeping all |
+| 7 | [Trellis codes on a large model](#7-trellis-codes-on-a-large-model) | Qwen 4 35B-A3B | 21 Dec | **tie**, with two layers changed |
+| 8 | [Plain GGUF, mixture of experts](#8-plain-gguf-mixture-of-experts) | Qwen 4 35B-A3B | 21 Dec | **better** at 3 and 4 bits; the 4-bit file is slower |
+| 9 | [Plain GGUF, dense: first try](#9-plain-gguf-dense-first-try) | Muse Glimmer 1.5 30B | 21 Dec | **worse** at 3 and 4 bits |
+| 10 | [Plain GGUF, awkward shapes](#10-plain-gguf-awkward-shapes) | Nemotron-Labs Cascade 3 30B | 21 Dec | a **tie** and a **broken** file |
+| 11 | [Learned rounding](#11-learned-rounding) | Qwen3 0.6B, Qwen 4 35B-A3B | 22 Dec | **better** at the same types and bytes |
+| 12 | [Tuning with forward passes](#12-tuning-with-forward-passes) | Qwen3.5 4B, Qwen 4 35B-A3B | 22 Dec | **better** by a little on the small model, **no gain** on the large one |
+| 13 | [Plain GGUF, dense: corrected prices](#13-plain-gguf-dense-corrected-prices) | Muse Glimmer 1.5 30B | 22 Dec | **better** at 3 bits |
+| 14 | [The program, start to finish](#14-the-program-start-to-finish) | Qwen3 0.6B | 22 Dec | **broken**, though the closest of three |
+| 15 | [Mixed types on a cut model](#15-mixed-types-on-a-cut-model) | a 60% cut of Qwen3.8-Flash-Next | 24 to 27 Nov | **better** by hand, **worse** with a simple picker |
+| 16 | [The n-gram table](#16-the-n-gram-table) | Qwen 4 35B-A3B | | dropping rows was **worse**; fewer bits is a trade |
+| 17 | [Cascade 3 at 14 GB](#17-cascade-3-at-14-gb) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** than a plain mix of the same size |
+
+## 1. Better rounding on trellis codes
+
+Every linear layer at about 2 bits, against the BF16 model on wikitext-2.
+
+| File | Bits a weight | KLD | Same top word |
+|---|---|---|---|
+| llama.cpp IQ2_XXS | 2.05 | 3.65 | |
+| Q2_0 with GPTQ rounding | 2.25 | 1.652 | 45.6% |
+| Trellis codes, input side only (LDLQ) | 2.046 | 1.021 | 52.9% |
+| Trellis codes, both sides (YAQA) | 2.046 | **0.812** | 58.1% |
+
+Weighing a weight's error from its output side as well as its input side helped by 10 to 21%, once there was enough text.
+With too little text it hurt (1.44 against 1.16). Trellis codes run only in our own engine.
+
+## 2. A type for each part
+
+A stock llama.cpp type for each tensor, on the exact size of a stock file. An earlier, simpler score than today's.
+
+| At the size of | Stock | Planned | |
+|---|---|---|---|
+| Q4_K_M | 0.0473 | **0.0295** | 38% less |
+| Q3_K_M | 0.155 | **0.082** | 47% less |
+
+On 65 held-out jobs the closer Q4_K_M-size file passed 8 and stock passed 10. That is inside the noise of one round, and it
+is why we don't claim that a closer file does more work.
+
+## 3. Cuts and bits on one budget
+
+The planner's own estimate, not a measurement: at a 2-bit size it preferred to drop 13 of 128 experts and spend the bytes on
+the rest (0.00055 against 0.00065 with all of them kept). The cut file was never built. **No cut
+chosen by the planner has been measured** (study 6 measured a blunter one), and this program makes none.
+
+## 4. Same format, different planner
+
+Both planned files use the same trellis codes and the same bytes as IQ2_XXS. NARIQ is our own reading of the NariQ paper's
+recipe, not Nari Labs' files.
+
+| File | KLD | Median KLD | Same top word | KLD, tool work |
+|---|---|---|---|---|
+| llama.cpp IQ2_XXS | 0.561 | 0.348 | 68.5% | 1.141 |
+| NARIQ plan | 1.044 | 0.562 | 59.5% | 1.302 |
+| **WickTrim plan** | **0.336** | **0.172** | **75.6%** | **0.781** |
+
+Same codes, same bytes, a third of the drift: the plan mattered more than the format. The same study tried a rule in place of a
+planner (I-quants for sensitive parts, K-quants for the rest); it did worse than stock (0.65 against 0.56).
+
+## 5. Healing the squeezed file
+
+Tuning the trellis files' scales after the squeeze.
+
+| Bits | KLD before, after | KLD on tool work before, after |
+|---|---|---|
+| 2 | 0.336, 0.321 | 0.781, 0.613 |
+| 1.6 | 0.606, 0.566 | 1.005, 0.786 |
+
+It helped most on the kind of text it practised on. Held-out jobs went from 19 to 23 of 65 in one round, inside the noise. Stock
+GGUF types have no such scales, so there is no healing step now.
+
+## 6. Keep, cut or fold experts
+
+The same bytes for the experts, spent in three ways. Everything else stays at 8 bits.
+
+| Experts | KLD on wikitext | KLD on lessons |
+|---|---|---|
+| **All 256 kept at IQ2_XXS** | **0.181** | **0.411** |
+| The busiest 128 kept at IQ4_XS | 0.511 | 0.527 |
+| 128 folded into their nearest twin, at IQ4_XS | 0.788 | 0.786 |
+
+## 7. Trellis codes on a large model
+
+At IQ3_XXS's size on Qwen 4 35B-A3B Uncensored: KLD 0.316 against stock's 0.320, 161 against 162 tokens a second. A tie. The
+trial changed only two layers and copied the rest from stock, so it does not show whether these codes would help the whole model. We
+left them that day for another reason: only our own engine reads the files, and plain GGUF runs everywhere.
+
+## 8. Plain GGUF, mixture of experts
+
+Qwen 4 35B-A3B Uncensored. "Own answers" counts only the words the model wrote in tool work.
+
+| File | Size | KLD | Same top word | KLD, own answers | Writing speed |
+|---|---|---|---|---|---|
+| **WickTrim, 3-bit** | 25.82 GB | **0.1797** | 82.8% | **0.0406** | 159.2 t/s |
+| llama.cpp IQ3_XXS | 25.82 GB | 0.2675 | 79.1% | 0.0743 | 159.1 t/s |
+| **WickTrim, 4-bit** | 30.85 GB | **0.0661** | 89.7% | **0.0146** | 92% to 99% of stock, by card |
+| llama.cpp IQ4_XS | 30.85 GB | 0.0955 | 87.5% | 0.0253 | |
+
+A trial before it, with only two layers changed, had been a tie: 0.3044 against stock's 0.3030 at 3 bits.
+
+The 4-bit file misses our own rule of at least 97% of stock's speed on two of the three cards tried. It was published as an exception,
+and its model card says so.
+
+## 9. Plain GGUF, dense: first try
+
+Muse Glimmer 1.5 30B. Both files lost by a wide margin and were not released.
+
+| File | Size | KLD | Same top word |
+|---|---|---|---|
+| WickTrim, 3-bit | 11.50 GB | 0.3450 | 78.0% |
+| **llama.cpp IQ3_XXS** | 11.50 GB | **0.1054** | 87.5% |
+| WickTrim, 4-bit | 15.26 GB | 0.1250 | 87.5% |
+| **llama.cpp IQ4_XS** | 15.26 GB | **0.0218** | 94.3% |
+
+A trial before it, with only two layers changed, had been a tie (0.1228 against 0.1229) and gave no warning.
+
+We then squeezed six single layers for real. The price list had called the late layers cheapest, and they cost the most:
+
+| Layer | Measured KLD | Estimated drift |
+|---|---|---|
+| 4 | 0.0032 | 0.897 |
+| 13 | 0.0023 | 1.096 |
+| 21 | 0.0084 | 0.237 |
+| 30 | 0.0085 | 0.017 |
+| 38 | 0.0125 | 0.026 |
+| 47 | 0.0143 | 0.010 |
+
+The ratio between the two columns varies 702 times. Why the estimate fails on this model is still open. Every run now makes
+this check before it plans.
+
+## 10. Plain GGUF, awkward shapes
+
+Nemotron-Labs Cascade 3 30B-A3B. Its experts don't fit any llama.cpp type between 2.25 and 4.25 bits.
+
+| File | Size | KLD | KLD, own answers | |
+|---|---|---|---|---|
+| WickTrim | 17.98 GB | 0.074 | 0.016 | tie |
+| llama.cpp, MXFP4 experts | 17.98 GB | 0.074 | 0.017 | |
+| WickTrim | 11.97 GB | 1.071 | 0.307 | broken, file removed |
+| llama.cpp, Q2_0 experts | 10.64 GB | 1.565 | 0.802 | |
+
+The small file could not finish "The capital of France is". It was public for a short time before we caught that. Every run now asks. Study 17 is the second try.
+
+## 11. Learned rounding
+
+The same file with better codes inside: the same type for every tensor, the same bytes and speed.
+
+Qwen 4 35B-A3B Uncensored, 25.82 GB:
+
+| File | KLD, wikitext-2 | KLD, source code |
+|---|---|---|
+| **WickTrim with learned rounding** | **0.1624 ± 0.0020** | 0.1838 ± 0.0035 |
+| WickTrim | 0.1797 ± 0.0021 | 0.1923 ± 0.0037 |
+| llama.cpp IQ3_XXS | 0.2675 ± 0.0027 | 0.2422 ± 0.0041 |
+
+The gain on code is about the size of the error, so read it as "not worse". A first check on Qwen3 0.6B, four layers squeezed and
+the rest at 8 bits: IQ3_XXS 0.071 to 0.041, IQ2_XXS 0.273 to 0.138, Q2_0 2.199 to 0.157, MXFP4
+0.0375 to 0.0207.
+
+The rounding can also learn its text too well. On one matrix, the error on text it had read fell to 0.25 of what it was, and to
+only 0.42 on new text. Stronger damping (0.3 in place of 0.01) brought new text to 0.37, so that is the default.
+
+## 12. Tuning with forward passes
+
+Tuning a finished file's norms and scales without gradients. On llama.cpp's IQ2_XXS of Qwen3.5 4B it helped a little (0.5585 to
+0.5346). On our Qwen 4 files it did not: at 3 bits no round helped; at 4 bits the tuned file tied the untuned one
+(0.0662 against 0.0661). Nothing was released from it.
+
+## 13. Plain GGUF, dense: corrected prices
+
+Muse Glimmer 1.5 30B again, 11.50 GB, with the price list put on the scale of the six measured layers of study 9.
+
+| File | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|
+| **WickTrim, corrected, learned rounding** | **0.0683 ± 0.0012** | 90.4% | 0.0566 ± 0.0014 |
+| WickTrim, corrected | 0.0802 ± 0.0012 | 89.2% | **0.0556 ± 0.0013** |
+| llama.cpp IQ3_XXS | 0.1053 ± 0.0015 | 87.6% | 0.0816 ± 0.0018 |
+
+The six layers were measured on the same wikitext test, so the code column is the cleaner check of the plan. This program measures its
+layers on a separate part of wikitext-2. The 4-bit size has not been tried again.
+
+## 14. The program, start to finish
+
+Qwen3 0.6B from the app in this repository: a quick run on a 4-core processor, 54 minutes, 0.35 GB. This is the first test against
+llama.cpp's own planner (`llama-quantize --target-size`).
+
+| File | KLD | Same top word | "The capital of France is" |
+|---|---|---|---|
+| WickTrim | **0.3572 ± 0.0089** | 70.3% | France |
+| llama.cpp planner | 0.4630 ± 0.0089 | 65.6% | **Paris** |
+| llama.cpp IQ3_XXS | 0.7697 ± 0.0132 | 57.6% | the capital of France |
+
+The closest file of the three, and marked broken, because the full model says Paris. On this model too the price list was wrong
+about a layer (a spread of 22.9 times over six layers), and the program corrected it. Learned rounding took the KLD from 0.699 to
+0.413 on the validation text.
+
+## 15. Mixed types on a cut model
+
+Our own 60% expert cut of Qwen3.8-Flash-Next, against its 8-bit file.
+
+| File | Size | KLD | Same top word |
+|---|---|---|---|
+| llama.cpp IQ2_XXS | 50.30 GB | 2.437 | 43.1% |
+| llama.cpp IQ2_M | 53.56 GB | 1.336 | 57.2% |
+| Mixed types, chosen by hand | 51.93 GB | 1.016 | 63.4% |
+| The same with GPTQ rounding on one part | 51.93 GB | **0.590** | 72.5% |
+
+A few small, sensitive parts at higher types beat a larger stock file. A picker that simply added up each part's error did much worse (3.56
+against 1.01 for the mix chosen by hand): errors in some parts do not add up.
+
+## 16. The n-gram table
+
+Qwen 4 stores a table of word patterns that holds 36% of its weights. WickTrim leaves it as it is in the llama.cpp file. We measured two ways to
+shrink it, against the same file with its table untouched.
+
+| Table | Saved | KLD on wikitext | KLD on lessons |
+|---|---|---|---|
+| Q3_0 | 2.6 GB | 0.030 | 0.036 |
+| Q2_KV, a type only our engine has | 5.1 GB | 0.054 | 0.064 |
+| Q2_0 | 5.8 GB | 0.108 | 0.129 |
+| Only the rows seen in our own chats | up to 89% of the rows | 0.553 | 0.737 |
+| No table | all of it | 1.687 | 1.803 |
+
+Dropping rows that are rarely read costs far too much. Fewer bits is a real trade.
+
+## 17. Cascade 3 at 14 GB
+
+The second try at the model of study 10, meant for 16 GB cards. Every expert tensor was rounded at Q2_0 first, then each of the 23
+expert layers was squeezed alone to measure its real price. The plan gave 23 expert tensors Q2_0 and 23 MXFP4, and both kinds were rounded again.
+
+llama.cpp has no file of this size, so the yardstick is our own: the better of two plain mixes made from standard types.
+
+| File | Size | KLD, wikitext-2 | Same top word | KLD, source code | Short questions right | Long replies that looped |
+|---|---|---|---|---|---|---|
+| **WickTrim, plan and learned rounding** | 14.31 GB | **0.1246 ± 0.0014** | **84.7%** | **0.0542 ± 0.0014** | 9 of 10 | 0 of 4 |
+| Better plain mix | 14.31 GB | 0.5716 ± 0.0044 | 69.1% | 0.2464 ± 0.0032 | 9 of 10 | 1 of 4 |
+| Other plain mix | 14.31 GB | 0.7772 ± 0.0056 | 64.4% | 0.3225 ± 0.0040 | 8 of 10 | 3 of 4 |
+| The same plan, ordinary rounding | 14.31 GB | 0.5965 ± 0.0041 | 68.2% | 0.2957 ± 0.0034 | 6 of 10 | 3 of 4 |
+| All experts at Q2_0, learned rounding | 10.64 GB | 0.2724 ± 0.0027 | 78.2% | 0.1079 ± 0.0021 | 9 of 10 | 0 of 4 |
+| llama.cpp, all experts at MXFP4 | 17.98 GB | 0.0750 ± 0.0009 | 88.3% | 0.0282 ± 0.0010 | 9 of 10 | 0 of 4 |
+
+- **78% closer than the plain mix**, at the same speed: 210 against 209 tokens a second on one A100. The run cost about $6.
+- **The larger llama.cpp file is still closer**, at 17.98 GB.
+- **The rounding did the work.** With ordinary rounding the plan was slightly worse than the plain mix. We never rounded the plain mix, so what the
+  plan adds here is unknown.
+- **Not tested:** a real 16 GB card, and whether it does more jobs right.
+
+## Tried, with no result
+
+These support no claim either way: a same-size test against a GSQ-RCO file of Qwen 4, which reached its cost limit before any file was scored; a ladder of
+trellis sizes on Qwen3.5 4B, which ran out of card memory; and the full trellis runs on Qwen 4 and Cascade 3, which we stopped when we moved to
+plain GGUF.
