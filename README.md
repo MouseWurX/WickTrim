@@ -86,7 +86,7 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 | [Same format, different planner](docs/studies.md#4-same-format-different-planner) | Is it the format or the plan? | **better** | the plan: a third of the drift with the same codes and bytes |
 | [Healing](docs/studies.md#5-healing-the-squeezed-file) | Can a squeezed file be tuned back? | **better** | a little, mostly on the text it practised on. Dropped with the format |
 | [Keep, cut or fold experts](docs/studies.md#6-keep-cut-or-fold-experts) | Fewer experts with more bits each? | **worse** | keeping all 256 at 2 bits won by almost 3 times |
-| [Trellis codes on a large model](docs/studies.md#7-trellis-codes-on-a-large-model) | Does a special format pay off at 35B? | **tie** | so we moved to plain GGUF |
+| [Trellis codes on a large model](docs/studies.md#7-trellis-codes-on-a-large-model) | Does a special format pay off at 35B? | **tie** | only two layers were changed. We left it because only our engine reads it |
 | [Qwen 4 35B-A3B](docs/studies.md#8-plain-gguf-mixture-of-experts) | Does the plan work in plain GGUF? | **better** | about a third closer at 3 and 4 bits. The 4-bit file writes slower |
 | [Glimmer 1.5, first try](docs/studies.md#9-plain-gguf-dense-first-try) | And on a dense model? | **worse** | 3 to 6 times further than stock. The prices were wrong |
 | [Glimmer 1.5, corrected](docs/studies.md#13-plain-gguf-dense-corrected-prices) | Do prices checked on real layers fix it? | **better** | 35% closer at 3 bits. 4 bits not tried again |
@@ -94,6 +94,8 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 | [Learned rounding](docs/studies.md#11-learned-rounding) | Better codes at the same types and bytes? | **better** | another 10% on wikitext. On code, about the size of the error |
 | [Tuning with forward passes](docs/studies.md#12-tuning-with-forward-passes) | Can the finished file be tuned cheaply? | **no gain** | 4% closer on a small model, nothing on Qwen 4 |
 | [This program](docs/studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
+| [Mixed types on a cut model](docs/studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |
+| [The n-gram table](docs/studies.md#16-the-n-gram-table) | Can Qwen 4's word table shrink? | **worse** | when rows are dropped. Fewer bits is a trade: 5.1 GB for 0.054 KLD |
 
 [docs/studies.md](docs/studies.md) has the tables. The [paper](https://huggingface.co/spaces/MouseWurX/WickTrim-paper) has the setup of each.
 
