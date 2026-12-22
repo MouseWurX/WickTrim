@@ -99,7 +99,7 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 
 ## Models
 
-| Model | Files | Fits |
+| Model | Files | Size |
 |---|---|---|
 | [Qwen 4 35B-A3B Uncensored](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-WickTrim-GGUF) | 3-bit, 3-bit with learned rounding, 4-bit | 25.82 GB and 30.85 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | 3-bit with learned rounding | 11.50 GB |
@@ -189,18 +189,22 @@ flowchart LR
 **Drift is the currency.** Every choice is judged by how far it moves the model's next-word odds from the full model's, not by how
 close the stored numbers look.
 
-**Read.** A layer computes $y = Wx$. How much a rounding error $\Delta W$ hurts depends on what comes in and on what the output is used
+**Read.** A layer computes $`y = Wx`$. How much a rounding error $`\Delta W`$ hurts depends on what comes in and on what the output is used
 for, so the model reads text once and records both sides for every weight matrix:
 
-$$H_{in} = \mathbb{E}\,[x x^\top] \qquad\qquad H_{out} = \mathbb{E}\,[g g^\top]$$
+```math
+H_{in} = \mathbb{E}\,[x x^\top] \qquad\qquad H_{out} = \mathbb{E}\,[g g^\top]
+```
 
-Here $g$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, only the words the model wrote itself
+Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, only the words the model wrote itself
 count: not the prompt, and not the chat template. The paper calls this the Masked Job Fisher.
 
 **Price.** llama.cpp writes every weight matrix at every candidate type, from about 2 to 8 bits. The two records turn each rounding error into an
-estimate of drift, with $n$ the words that reached the layer:
+estimate of drift, with $`n`$ the words that reached the layer:
 
-$$\mathrm{drift}(\Delta W) = \frac{n}{2 \cdot \mathrm{words}}\,\mathrm{tr}\!\left(H_{out}\,\Delta W\,H_{in}\,\Delta W^\top\right)$$
+```math
+\mathrm{drift}(\Delta W) = \frac{n}{2 \cdot \mathrm{words}}\,\mathrm{tr}\!\left(H_{out}\,\Delta W\,H_{in}\,\Delta W^\top\right)
+```
 
 **Check.** The estimate prices each layer alone, and on one model it ranked the layers wrongly by up to 702 times. So six single layers are squeezed
 for real. If the estimates and the measurements disagree by more than 8 times, the prices are put on the measured scale first.
@@ -209,7 +213,7 @@ for real. If the estimates and the measurements disagree by more than 8 times, t
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
 
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
-act together, and minimise $\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)$. The result is used only if it measures closer than the file before it.
+act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
 
 **Test.** The finished file meets llama.cpp's files of the same size, on text no earlier step has read.
 
