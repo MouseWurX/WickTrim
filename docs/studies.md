@@ -26,6 +26,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 14 | [The program, start to finish](#14-the-program-start-to-finish) | Qwen3 0.6B | 22 Dec | **broken**, though the closest of three |
 | 15 | [Mixed types on a cut model](#15-mixed-types-on-a-cut-model) | a 60% cut of Qwen3.8-Flash-Next | 24 to 27 Nov | **better** by hand, **worse** with a simple picker |
 | 16 | [The n-gram table](#16-the-n-gram-table) | Qwen 4 35B-A3B | | dropping rows was **worse**; fewer bits is a trade |
+| 17 | [Cascade 3 at 14 GB](#17-cascade-3-at-14-gb) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** than a plain mix of the same size |
 
 ## 1. Better rounding on trellis codes
 
@@ -155,7 +156,7 @@ Nemotron-Labs Cascade 3 30B-A3B. Its experts don't fit any llama.cpp type betwee
 | WickTrim | 11.97 GB | 1.071 | 0.307 | broken, file removed |
 | llama.cpp, Q2_0 experts | 10.64 GB | 1.565 | 0.802 | |
 
-The small file could not finish "The capital of France is". It was public for a short time before we caught that. Every run now asks.
+The small file could not finish "The capital of France is". It was public for a short time before we caught that. Every run now asks. Study 17 is the second try.
 
 ## 11. Learned rounding
 
@@ -238,6 +239,28 @@ shrink it, against the same file with its table untouched.
 | No table | all of it | 1.687 | 1.803 |
 
 Dropping rows that are rarely read costs far too much. Fewer bits is a real trade.
+
+## 17. Cascade 3 at 14 GB
+
+The second try at the model of study 10, meant for 16 GB cards. Every expert tensor was rounded at Q2_0 first, then each of the 23
+expert layers was squeezed alone to measure its real price. The plan gave 23 expert tensors Q2_0 and 23 MXFP4, and both kinds were rounded again.
+
+llama.cpp has no file of this size, so the yardstick is our own: the better of two plain mixes made from standard types.
+
+| File | Size | KLD, wikitext-2 | Same top word | KLD, source code | Short questions right | Long replies that looped |
+|---|---|---|---|---|---|---|
+| **WickTrim, plan and learned rounding** | 14.31 GB | **0.1246 ± 0.0014** | **84.7%** | **0.0542 ± 0.0014** | 9 of 10 | 0 of 4 |
+| Better plain mix | 14.31 GB | 0.5716 ± 0.0044 | 69.1% | 0.2464 ± 0.0032 | 9 of 10 | 1 of 4 |
+| Other plain mix | 14.31 GB | 0.7772 ± 0.0056 | 64.4% | 0.3225 ± 0.0040 | 8 of 10 | 3 of 4 |
+| The same plan, ordinary rounding | 14.31 GB | 0.5965 ± 0.0041 | 68.2% | 0.2957 ± 0.0034 | 6 of 10 | 3 of 4 |
+| All experts at Q2_0, learned rounding | 10.64 GB | 0.2724 ± 0.0027 | 78.2% | 0.1079 ± 0.0021 | 9 of 10 | 0 of 4 |
+| llama.cpp, all experts at MXFP4 | 17.98 GB | 0.0750 ± 0.0009 | 88.3% | 0.0282 ± 0.0010 | 9 of 10 | 0 of 4 |
+
+- **78% closer than the plain mix**, at the same speed: 210 against 209 tokens a second on one A100. The run cost about $6.
+- **The larger llama.cpp file is still closer**, at 17.98 GB.
+- **The rounding did the work.** With ordinary rounding the plan was slightly worse than the plain mix. We never rounded the plain mix, so what the
+  plan adds here is unknown.
+- **Not tested:** a real 16 GB card, and whether it does more jobs right.
 
 ## Tried, with no result
 

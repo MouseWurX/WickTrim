@@ -1,5 +1,5 @@
 {
-  "about": "Full-size runs of 21 and 22 December 2026: mean KL divergence from the full BF16 model on wikitext-2's test part, lower is closer. Both files of a row spend the same bytes. Source: section 7.7 of the technical report.",
+  "about": "Full-size runs of 21 and 22 December 2026: mean KL divergence from the full BF16 model on wikitext-2's test part, lower is closer. Both files of a row spend the same bytes. Source: the technical report of 22 December 2026. The 14.31 GB Cascade file is left out: llama.cpp has no file of its size.",
   "rows": [
     {"model": "Qwen 4 35B-A3B Uncensored", "size": "25.82 GB, 3-bit", "stock": 0.2675, "wicktrim": 0.1624, "note": "39% less"},
     {"model": "Qwen 4 35B-A3B Uncensored", "size": "30.85 GB, 4-bit", "stock": 0.0955, "wicktrim": 0.0661, "note": "31% less"},

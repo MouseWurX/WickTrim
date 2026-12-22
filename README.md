@@ -31,7 +31,7 @@ new engine and no patches.
 </picture>
 
 <sub>Both bars of a pair are files with the same number of bytes. These are our best files; the ones that lost or broke are in
-[Results](#results). Closeness is not the same as doing more jobs right, and we have not shown that it is.</sub>
+[Results](#results). The 14 GB Cascade file is not drawn, because llama.cpp has no file of that size to set beside it. Closeness is not the same as doing more jobs right, and we have not shown that it is.</sub>
 
 ## Highlights
 
@@ -52,6 +52,8 @@ new engine and no patches.
 
 ## News
 
+- **22 December 2026.** [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) at
+  14.31 GB, meant for 16 GB cards: 78% closer than our own plain mix of the same size. Not yet tried on a real 16 GB card.
 - **22 December 2026.** WickTrim is out as a program and a desktop app.
 - **22 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at 3 bits, 35% closer
   than stock. Our first try had lost to stock; checking the prices on real layers fixed it.
@@ -71,8 +73,13 @@ same weights with an importance matrix.
 | Muse Glimmer 1.5 30B | 11.50 GB (IQ3_XXS) | **0.068** | 0.105 | better, on the second try (the first: 0.345) |
 | Muse Glimmer 1.5 30B | 15.26 GB (IQ4_XS) | 0.125 | **0.022** | **worse**, made before we checked prices on real layers |
 | Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
+| Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
 | Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
 | Qwen3 0.6B, quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
+
+The 14.31 GB Cascade file is measured against the better of two plain mixes we made from standard types. The larger 17.98 GB llama.cpp
+file is still closer to the full model than it is. The rounding did the work there, and what the plan adds is unknown
+([study 17](docs/studies.md#17-cascade-3-at-14-gb)).
 
 In the last row, llama.cpp's own planner reached 0.463 at the same size, and its file did answer the question.
 
@@ -91,6 +98,7 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 | [Glimmer 1.5, first try](docs/studies.md#9-plain-gguf-dense-first-try) | And on a dense model? | **worse** | 3 to 6 times further than stock. The prices were wrong |
 | [Glimmer 1.5, corrected](docs/studies.md#13-plain-gguf-dense-corrected-prices) | Do prices checked on real layers fix it? | **better** | 35% closer at 3 bits. 4 bits not tried again |
 | [Cascade 3](docs/studies.md#10-plain-gguf-awkward-shapes) | And where few types fit? | **tie, broken** | one file of each |
+| [Cascade 3 at 14 GB](docs/studies.md#17-cascade-3-at-14-gb) | Do real prices and rounding fix it? | **better** | 78% closer than our own plain mix of that size. The rounding did it |
 | [Learned rounding](docs/studies.md#11-learned-rounding) | Better codes at the same types and bytes? | **better** | another 10% on wikitext. On code, about the size of the error |
 | [Tuning with forward passes](docs/studies.md#12-tuning-with-forward-passes) | Can the finished file be tuned cheaply? | **no gain** | 4% closer on a small model, nothing on Qwen 4 |
 | [This program](docs/studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
@@ -105,7 +113,7 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 |---|---|---|
 | [Qwen 4 35B-A3B Uncensored](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-WickTrim-GGUF) | 3-bit, 3-bit with learned rounding, 4-bit | 25.82 GB and 30.85 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | 3-bit with learned rounding | 11.50 GB |
-| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | the tie | 17.98 GB, no gain over the llama.cpp file |
+| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | the 14 GB file with learned rounding, and the tie | 14.31 GB, and 17.98 GB with no gain over the llama.cpp file |
 
 ## Quick start
 
