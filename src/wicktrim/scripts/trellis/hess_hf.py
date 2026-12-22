@@ -1,0 +1,812 @@
+#!/usr/bin/env python3
+"""Both Kronecker factors of every linear's Hessian from the full-size Hugging Face brain, for trl_run.py:
+H_in = E[x x^T] (the layer's inputs, what GPTQ/LDLQ use) and H_out = E[g g^T] (the gradient at the layer's output of the
+model's own KL, the second factor YAQA adds: H ~ H_out (x) H_in). g comes from labels sampled from the model's own
+next-token distribution (the Fisher, the expected Hessian of the KL at the full-size weights), as YAQA's Sketch-A.
+
+  hess_hf.py --model hf_dir --text train.txt --out hess/ [--chunks 64 --ctx 512 --devices 2] (--gguf-arch qwen3 | --match-gguf base.gguf)
+
+Names: --gguf-arch maps module names with gguf-py's table; --match-gguf instead finds each weight's GGUF tensor by its
+values (same block, same shape, cosine > 0.999 on a sample of rows), for brains gguf-py has no table for (Inkling 2) and
+so a converter that reorders or fuses rows can't slip a wrong pairing through. A weight with no match is left out.
+MoE experts stored as 3D blocks (transformers' gate_up_proj [E, 2I, H] / down_proj [E, H, I], Inkling 2, Qwen3 MoE):
+the experts' forward is swapped for one that records each expert's own H_in and H_out (the rows routed to it, so the
+looped layers of Inkling count every pass). Expert sums are big (Inkling 2 Mini: ~8.8 GB a layer in float32), so
+--expert-gb caps them per card (default: half of the card's free memory once the brain is loaded): the layers that fit
+are recorded, saved, and the text is read again for the next ones.
+--devices N spreads the layers over N cards (accelerate's device_map). One file per tensor: hess/<gguf name>.pt
+{H_in, H_out, n} ([E, ., .] and n [E] for experts). 28 Nov 2026 (thread "Shrink Flash-Next with GPTQ and trellis")."""
+import argparse, gc, subprocess, sys, json, os, re, time, types
+
+import torch
+import torch.nn.functional as F
+
+
+def gguf_names(model, arch, n_layers):
+    import gguf
+    arch_id = next(k for k, v in gguf.MODEL_ARCH_NAMES.items() if v == arch)
+    tm = gguf.get_tensor_name_map(arch_id, n_layers)
+    out = {}
+    for name, mod in model.named_modules():
+        if isinstance(mod, torch.nn.Linear):
+            g = tm.get_name(name + ".weight", try_suffixes=(".weight",))
+            if g and g.startswith("blk."): out[name] = g if g.endswith(".weight") else g + ".weight"
+    return out
+
+
+def expert_modules(model):
+    """modules holding a layer's experts as 3D blocks"""
+    out = {}
+    for name, mod in model.named_modules():
+        gu, dn = getattr(mod, "gate_up_proj", None), getattr(mod, "down_proj", None)
+        up = "gate_up_proj"
+        if gu is None: gu, up = getattr(mod, "up_proj", None), "up_proj"  # Dec 21: experts with no gate (Nemotron-H: ReLU squared)
+        if isinstance(gu, torch.nn.Parameter) and isinstance(dn, torch.nn.Parameter) and gu.dim() == 3 and dn.dim() == 3:
+            mod._up_attr = up; out[name] = mod
+    return out
+
+
+def upw(mod, part="gate_up_proj"):
+    """the expert block for a part: "gate_up_proj" (the key used throughout) is up_proj on brains whose experts have no gate"""
+    return getattr(mod, getattr(mod, "_up_attr", "gate_up_proj") if part == "gate_up_proj" else part)
+
+
+def match_names(model, base, log=print):
+    """{hf module name: gguf name} for Linear weights, {hf experts module: {"gate_up": name, "down": name}} by value"""
+    import numpy as np, gguf
+    from gguf.quants import dequantize
+    r = gguf.GGUFReader(base)
+    by_blk = {}
+    for t in r.tensors:
+        m = re.match(r"blk\.(\d+)\.", t.name)
+        if m and len(t.shape) in (2, 3): by_blk.setdefault(int(m[1]), []).append(t)
+    def rows(t, n=64, start=0):  # n rows from start (expert 0 for 3D) as float32, without reading the whole tensor
+        ne = [int(x) for x in t.shape]; K = ne[0]
+        raw = np.asarray(t.data)
+        per_row = raw.size // (int(np.prod(ne[1:])))
+        flat = raw.reshape(-1, per_row)[start:start + n]
+        return np.array(dequantize(flat, t.tensor_type), np.float32).reshape(-1, K)
+    def lshape(t): return tuple(int(x) for x in reversed(t.shape))
+    def cos(a, b): a, b = a.ravel().astype(np.float64), b.ravel().astype(np.float64); return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-30))
+    lin, exp, used = {}, {}, set()
+    def find(blk, shape, sample):
+        best = (0.0, None)
+        for t in by_blk.get(blk, []):
+            if t.name in used or lshape(t) != shape: continue
+            c = cos(rows(t, sample.shape[0]), sample)
+            if c > best[0]: best = (c, t.name)
+        return best
+    for name, mod in model.named_modules():
+        m = re.search(r"layers\.(\d+)\.", name + ".")
+        if not m: continue
+        blk = int(m[1])
+        if isinstance(mod, torch.nn.Linear) and mod.weight.dim() == 2:
+            w = mod.weight.detach()[:64].float().cpu().numpy()
+            c, g = find(blk, tuple(mod.weight.shape), w)
+            if not (g and c > 0.999) and name.endswith("linear_attn.out_proj"):
+                # 1 Dec (WickTrim canary 2: Qwen3.5 4B's ssm_out got no Hessian): the converter reorders this weight's
+                # columns, V heads from grouped by K head to tiled, so its rows match only once the same reorder is applied
+                idx = v_head_order(model.config, mod.weight.shape[1])
+                if idx is not None:
+                    c, g = find(blk, tuple(mod.weight.shape), w[:, idx.numpy()])
+                    if g and c > 0.999: COL_PERM[name] = idx
+            if g and c > 0.999: lin[name] = g; used.add(g)
+            elif name.endswith("linear_attn.out_proj"): log(f"hess_hf: {name}: no GGUF tensor matches (best cosine {c:.4f})")
+        elif name in expert_modules_cache:
+            d = {}
+            for part in ("gate_up_proj", "down_proj"):
+                p = upw(mod, part).detach()
+                c, g = find(blk, tuple(p.shape), p[0, :64].float().cpu().numpy())
+                if g and c > 0.999: d[part] = g; used.add(g)
+                else: log(f"hess_hf: {name}.{part}: no GGUF tensor matches (best cosine {c:.4f})")
+            if d: exp[name] = d
+    match_segments(model, by_blk, used, lin, exp, rows, lshape, cos, log)
+    return lin, exp
+
+
+SEGS = {}  # {gguf name: [(hf linear, first row, end row), ...]}: a GGUF tensor made of row spans of HF linears
+
+
+def match_segments(model, by_blk, used, lin, exp, rows, lshape, cos, log):
+    """3 Dec 2026 (Qwen 4 stand-in dry run): converters fuse and split rows, so a whole-shape match misses them:
+    qwen4exp's attn_qkv_gate = in_proj_qkv + in_proj_z, ssm_beta_alpha = in_proj_b + in_proj_a, hc_*_down_inject =
+    input_mix_weight_down + block_inject_weight, while index_qk_proj splits into indexer q + k and the experts'
+    gate_up_proj [E, 2I, H] into ffn_gate_exps + ffn_up_exps. Without this, two thirds of a MoE brain's weights (the
+    experts' gate and up) got no Hessian. Each left-over GGUF tensor is rebuilt from row spans of left-over HF weights
+    with the same input width: a span starts where its first row matches, and every row of it must then match one HF
+    row (cosine > 0.999), which also finds the converter's row order (V heads from grouped by K head to tiled, as in
+    in_proj_qkv's V rows, in_proj_z, in_proj_a/b). The spans share one input, so H_in is the HF weight's own; H_out is
+    cut to each span in the GGUF row order (cross terms between fused parts are left out)."""
+    import numpy as np
+    parts = {}  # hf part -> (weight, is expert part); expert parts are "module:gate_up_proj"
+    mapped_exp = {f"{k}:{p}" for k, d in exp.items() for p in d}
+    for name, mod in model.named_modules():
+        m = re.search(r"layers\.(\d+)\.", name + ".")
+        if not m: continue
+        if isinstance(mod, torch.nn.Linear) and mod.weight.dim() == 2 and name not in lin: parts[name] = (int(m[1]), mod.weight, False)
+        elif name in expert_modules_cache:
+            for p in ("gate_up_proj", "down_proj"):
+                if f"{name}:{p}" not in mapped_exp: parts[f"{name}:{p}"] = (int(m[1]), upw(mod, p), True)
+    taken = {k: [0] for k in parts}  # row starts worth trying in each part: 0 and the ends of spans already taken
+    def sample(w, is_exp, r0, n):
+        x = w.detach()[0, r0:r0 + n] if is_exp else w.detach()[r0:r0 + n]
+        return x.float().cpu().numpy()
+    def row_order(t, off, w, is_exp, r0, n):
+        """GGUF rows off.. = HF rows r0 + order (None: in order), or False when a row has no match"""
+        G = torch.from_numpy(rows(t, n, off)); Hh = torch.from_numpy(sample(w, is_exp, r0, n))
+        G = G / G.norm(dim=1, keepdim=True).clamp(min=1e-30); Hh = Hh / Hh.norm(dim=1, keepdim=True).clamp(min=1e-30)
+        order = torch.empty(n, dtype=torch.long)
+        for i in range(0, n, 2048):
+            best = (G[i:i + 2048] @ Hh.T).max(dim=1)
+            if (best.values < 0.999).any(): return False
+            order[i:i + 2048] = best.indices
+        if len(order.unique()) != n: return False
+        return None if bool((order == torch.arange(n)).all()) else order
+    found = {}
+    for _ in range(4):  # a split part's second span can only start where its first span ended
+        for blk, ts in by_blk.items():
+            for t in ts:
+                if t.name in used or t.name in found: continue
+                sh = lshape(t); is3 = len(sh) == 3; N, K = sh[-2], sh[-1]
+                segs, off = [], 0
+                while off < N:
+                    hit = None
+                    for k, (b, w, is_exp) in parts.items():
+                        if b != blk or is_exp != is3 or w.shape[-1] != K or (is3 and w.shape[0] != sh[0]): continue
+                        for r0 in taken[k]:
+                            n = min(N - off, w.shape[-2] - r0)
+                            if n <= 0: continue
+                            if cos(rows(t, 1, off), sample(w, is_exp, r0, 1)) < 0.999: continue
+                            order = row_order(t, off, w, is_exp, r0, n)
+                            if order is not False: hit = (k, r0, r0 + n, order); break
+                        if hit: break
+                    if not hit: segs = None; break
+                    segs.append(hit); off += hit[2] - hit[1]
+                if segs: found[t.name] = segs
+                for k, r0, r1, _ in segs or []:
+                    if r1 not in taken[k]: taken[k].append(r1)
+    for g, segs in found.items():
+        used.add(g)
+        if parts[segs[0][0]][2]:  # experts: one span of one part
+            mod, p = segs[0][0].split(":")
+            exp.setdefault(mod, {}).setdefault(p, []).append((g,) + segs[0][1:])
+        else: SEGS[g] = segs
+        log(f"hess_hf: {g} = " + " + ".join(f"{k}[{a}:{b}{' reordered' if o is not None else ''}]" for k, a, b, o in segs))
+    for k, (b, w, is_exp) in parts.items():
+        if not any(k == s_[0] for segs in found.values() for s_ in segs) and not k.endswith("_gate"):
+            log(f"hess_hf: {k}: no GGUF tensor matches, even in row spans")
+
+
+expert_modules_cache = {}
+# Dec 21 (owner: "can't we just use the data we collect to know the experts each type of job targets?"): the job type of
+# each row of the chunk being read (calib_text.py's "kinds"), and how many types. With them every expert also tallies,
+# per type, the first-order cost of losing it: sum over its rows of (g . y)^2, g the gradient at its output y. A plan
+# for a mix of types (a Coder: the coding fields only) scales each expert's costs by that mix's share (wick_plan --kinds)
+ROW_KIND = [None]; N_KIND = [0]; KIND_NAMES = []
+COL_PERM = {}  # {hf module: column order of its GGUF tensor}: GGUF column j is HF column idx[j], so H_in -> H_in[idx][:, idx]
+
+
+def only_experts(exps, only):
+    """keep the expert parts whose GGUF names match. A part split over several GGUF tensors (Qwen 4's gate_up_proj ->
+    ffn_gate_exps + ffn_up_exps) is matched name by name: joined with a comma they never fit a pattern with ^ and $, and
+    both were dropped without a word (Dec 21, the Qwen 4 canary: "no Hessian for 4 tensor(s)")"""
+    out = {}
+    for k, d in exps.items():
+        for p, g in d.items():
+            g2 = g if isinstance(g, str) else [x for x in g if re.search(only, x[0])]
+            if g2 and (not isinstance(g2, str) or re.search(only, g2)): out.setdefault(k, {})[p] = g2
+    return out
+
+
+def even_layers(sizes, n):
+    """cut a row of layers (bytes each) into n runs, one a card, as even as they go: the least sum of squared card loads.
+    Returns the card of each layer"""
+    L = len(sizes); cum = [0]
+    for x in sizes: cum.append(cum[-1] + x)
+    best = [[float("inf")] * (L + 1) for _ in range(n + 1)]; cut = [[0] * (L + 1) for _ in range(n + 1)]; best[0][0] = 0.0
+    for c in range(1, n + 1):
+        for j in range(L + 1):
+            for i in range(j + 1):
+                v = best[c - 1][i] + float(cum[j] - cum[i]) ** 2
+                if v < best[c][j]: best[c][j], cut[c][j] = v, i
+    card = [0] * L; j = L
+    for c in range(n, 0, -1):
+        for i in range(cut[c][j], j): card[i] = c - 1
+        j = cut[c][j]
+    return card
+
+
+def even_device_map(cls, path, n):
+    """device_map by real size. Qwen 4 names its 41 GB n-gram table (in layer 1) in _no_placement_params, so transformers'
+    "balanced" map counts it as nothing when it fills card 0: 103 GB landed there and 8 GB on card 1, and the text had to
+    be read 256 tokens at a time instead of 2048 (Dec 21 canary; the same map gives the same split on a laptop). None:
+    leave it to accelerate"""
+    from accelerate import init_empty_weights
+    from transformers import AutoConfig
+    with init_empty_weights(): m = cls.from_config(AutoConfig.from_pretrained(path))
+    size = lambda mod: sum(p.numel() for p in mod.parameters()) + sum(b.numel() for b in mod.buffers())
+    lists = [(size(mod), name, mod) for name, mod in m.named_modules() if isinstance(mod, torch.nn.ModuleList) and re.search(r"(^|\.)layers$", name)]
+    if not lists: return None
+    _, lname, layers = max(lists, key=lambda t: t[0])
+    if len(layers) < n: return None
+    out, before, after = {}, [], []
+    def walk(mod, pre):  # everything outside the layer list: what comes before it goes with the first layer, the rest with the last
+        seen = False
+        for k, _ in list(mod.named_parameters(recurse=False)) + list(mod.named_buffers(recurse=False)): before.append((pre + k, 0))
+        for k, ch in mod.named_children():
+            full = pre + k
+            if full == lname: seen = True
+            elif lname.startswith(full + "."): walk(ch, full + "."); seen = True
+            else: (after if seen else before).append((full, size(ch)))
+    walk(m, "")
+    emb = m.get_input_embeddings(); head = m.get_output_embeddings()
+    if head is not None and emb is not None and head.weight is emb.weight:  # tied: the head sits with the token table
+        hn = next(k for k, mod in m.named_modules(remove_duplicate=False) if mod is head)
+        after = [x for x in after if x[0] != hn]; before.append((hn, 0))
+    sz = [size(x) for x in layers]; sz[0] += sum(b for _, b in before); sz[-1] += sum(b for _, b in after)
+    card = even_layers(sz, n)
+    for k, _ in before: out[k] = card[0]
+    for i, c in enumerate(card): out[f"{lname}.{i}"] = c
+    for k, _ in after: out[k] = card[-1]
+    load = [sum(x for x, c in zip(sz, card) if c == i) * 2 / 1e9 for i in range(n)]
+    print("hess_hf: layers placed by size: " + ", ".join(f"cuda:{i} {card.count(i)} layers {g:.0f} GB" for i, g in enumerate(load)), flush=True)
+    return out
+
+
+def v_head_order(config, n):
+    """the column order Lamplight's converter gives a linear-attention out_proj (_reorder_v_heads, dim -1), or None"""
+    cfg = getattr(config, "text_config", None) or config
+    nk, nv = getattr(cfg, "linear_num_key_heads", None), getattr(cfg, "linear_num_value_heads", None)
+    if not nk or not nv or nv == nk or nv % nk or n % nv: return None
+    return torch.arange(n).reshape(nk, nv // nk, n // nv).permute(1, 0, 2).reshape(n)
+
+
+def recording_forward(self, hidden_states, top_k_index, top_k_weights):
+    """transformers' eager experts loop (as Inkling2LoopExperts.forward), recording each expert's factors when on"""
+    rec = getattr(self, "_rec", None)
+    final = torch.zeros_like(hidden_states, dtype=torch.float32)
+    with torch.no_grad():
+        mask = F.one_hot(top_k_index, num_classes=self.num_experts + 1).permute(2, 1, 0)
+        hit = torch.greater(mask.sum(dim=(-1, -2)), 0).nonzero()
+    if getattr(self, "_up_attr", "gate_up_proj") == "up_proj": act = self.act_fn  # no gate: act(up x)
+    else: act = self._apply_gate if hasattr(self, "_apply_gate") else (lambda gu: self.act_fn(gu.chunk(2, dim=-1)[0]) * gu.chunk(2, dim=-1)[1])
+    W_up = upw(self)
+    hope = rec.get("hope") if rec is not None else None
+    if hope is not None: norms = torch.zeros(top_k_index.shape, device=hidden_states.device, dtype=torch.float32)
+    for e in hit:
+        e = int(e[0])
+        if e == self.num_experts: continue
+        pos, tok = torch.where(mask[e])
+        x = hidden_states[tok]
+        gu = F.linear(x, W_up[e])
+        h = act(gu)
+        y = F.linear(h, self.down_proj[e])
+        if hope is not None: norms[tok, pos] = y.detach().float().norm(dim=-1).nan_to_num(0.0, 0.0, 0.0)
+        if rec is not None:
+            xf, hf = x.detach().float(), h.detach().float()
+            ok = torch.isfinite(xf).all(1) & torch.isfinite(hf).all(1)  # rows past a non-finite value are left out
+            if not ok.all(): xf, hf = xf[ok], hf[ok]
+            rec["gate_up_proj"]["H_in"][e].addmm_(xf.T, xf); rec["down_proj"]["H_in"][e].addmm_(hf.T, hf)
+            rec["n"][e] += xf.shape[0]
+            if rec["out"] and gu.requires_grad:
+                kd = ROW_KIND[0].to(tok.device)[tok].to(gu.device) if ROW_KIND[0] is not None and "kind" in rec else None
+                def hk(part, val, e=e, kd=kd):
+                    def f(g):
+                        g = g.detach().reshape(-1, g.shape[-1]).float()
+                        if kd is not None:  # per row (g . y)^2, summed by job type
+                            sc = (g * val.detach().reshape(-1, val.shape[-1]).float()).sum(-1).pow(2).nan_to_num(0.0, 0.0, 0.0)
+                            rec["kind"][part][e].index_add_(0, kd, sc.to(rec["kind"][part].dtype).to(rec["kind"][part].device))
+                        g = g[torch.isfinite(g).all(1)]
+                        rec[part]["H_out"][e].addmm_(g.T, g)
+                        if part == "down_proj": rec["n_out"][e] += g.shape[0]
+                    return f
+                gu.register_hook(hk("gate_up_proj", gu.detach())); y.register_hook(hk("down_proj", y.detach()))
+        y = y * top_k_weights[tok, pos, None]
+        final.index_add_(0, tok, y.to(final.dtype))
+    if hope is not None: hope_add(hope, top_k_index, top_k_weights, norms, self.num_experts)
+    return final.to(hidden_states.dtype)
+
+
+def hope_add(st, idx, gates, norms, E):
+    """Dec 21 (owner: HOPE + REAP later, "start counting now"): HOPE's calibration statistics (Tseng, Kaul, Zancato, Xia,
+    Soatto, arXiv 2609.18916, Apache-2.0; same sums as its calibrate.py) for one call: per expert the gate, output norm
+    and their products summed, and per expert pair the words both were picked for and the sum of gate_i gate_j
+    |y_i| |y_j|. Every word read counts, as in HOPE. hope_solve can then pick each layer's cuts with no new pass"""
+    with torch.no_grad():
+        ti = idx.reshape(-1, idx.shape[-1]); ok = (ti < E).float(); ti = ti.clamp(max=E - 1)
+        g = gates.reshape(ti.shape).float() * ok; nr = norms.reshape(ti.shape).float() * ok
+        dv = st["coselect_counts"].device
+        oh = lambda v: torch.zeros(ti.shape[0], E, device=ti.device, dtype=torch.float32).scatter_add_(1, ti, v)
+        C, Wn = oh(ok), oh(g * nr)
+        st["coselect_counts"] += (C.T @ C).to(dv, torch.float64); st["norm_prod_sums"] += (Wn.T @ Wn).to(dv, torch.float64)
+        for k, v in (("gate_sums", g), ("norm_sums", nr), ("norm_square_sums", nr * nr), ("gate_norm_sums", g * nr), ("gate_norm_square_sums", (g * nr) ** 2)):
+            st[k] += oh(v).sum(0).to(dv, torch.float64)
+        st["total_tokens"] += ti.shape[0]
+
+
+def load_model(path, kw, attn="sdpa"):
+    """the brain with torch's fused attention (sdpa) where the model has it: eager attention keeps every layer's full
+    tokens x tokens score matrix for the backward pass (Inkling 2 Mini, 2 x L40S, 2048 tokens: out of card memory)"""
+    from transformers import AutoModelForCausalLM
+    try:
+        return load_model_as(AutoModelForCausalLM, path, kw, attn)
+    except (ValueError, KeyError) as e:  # a picture-and-text brain (Inkling 2's own checkpoint): the whole model
+        from transformers import AutoModelForImageTextToText
+        print(f"hess_hf: not a plain text model ({str(e)[:120]}), loading as picture-and-text", flush=True)
+        return load_model_as(AutoModelForImageTextToText, path, kw, attn)
+
+
+def checked(r):
+    """from_pretrained(..., output_loading_info=True): stop on weights the checkpoint didn't fill (transformers leaves
+    them as empty memory, which gave NaN logits on try 3)"""
+    m, info = r
+    bad = {k: v for k, v in info.items() if k in ("missing_keys", "mismatched_keys") and v}
+    if bad: raise SystemExit(f"hess_hf: the checkpoint did not fill every weight: {({k: list(v)[:4] for k, v in bad.items()})} "
+                             f"({sum(len(v) for v in bad.values())} in all)")
+    if info.get("unexpected_keys"): print(f"hess_hf: {len(info['unexpected_keys'])} checkpoint tensors not used, e.g. {list(info['unexpected_keys'])[:3]}", flush=True)
+    return m
+
+
+def load_model_as(cls, path, kw, attn):
+    if kw.get("device_map") == "balanced":
+        try: dm = even_device_map(cls, path, len(kw["max_memory"]))
+        except Exception as ex: dm = None; print(f"hess_hf: cards filled by accelerate's balanced map ({type(ex).__name__}: {str(ex)[:120]})", flush=True)
+        if dm: kw = {k: v for k, v in kw.items() if k != "max_memory"} | {"device_map": dm}
+    if attn == "eager": return checked(cls.from_pretrained(path, attn_implementation="eager", output_loading_info=True, **kw))
+    try:
+        m = checked(cls.from_pretrained(path, attn_implementation=attn, output_loading_info=True, **kw))
+    except (ValueError, ImportError, TypeError) as e:
+        if "sdpa" not in str(e).lower() and "attn_implementation" not in str(e).lower(): raise
+        print(f"hess_hf: no sdpa attention for this brain ({str(e)[:100]}), using eager", flush=True)
+        return checked(cls.from_pretrained(path, output_loading_info=True, **kw))
+    print(f"hess_hf: attention {getattr(m.config, '_attn_implementation', '?')}", flush=True)
+    return m
+
+
+def no_expert_weight_grads():
+    """transformers' grouped expert matmul (integrations/moe.py, the fallback without torch._grouped_mm) builds a full
+    weight-sized gradient in its backward even when the weights need none: 1.27 GiB a call on Inkling 2 Mini, which
+    ran the 48 GB card out of memory (try 6, 28 Nov). Every weight here is frozen, so give back the input's gradient
+    and an all-zero weight gradient that takes no memory (a broadcast scalar; autograd drops it)."""
+    if not hasattr(torch.ops, "transformers") or not hasattr(torch.ops.transformers, "grouped_mm_fallback_backward"):
+        try: import transformers.integrations.moe  # noqa: F401  (registers the op)
+        except Exception: return False
+    def bwd(input, weight, offs, grad_output):
+        gi = torch.zeros_like(input); s = 0
+        for i, e in enumerate(offs.tolist()):
+            if s != e: torch.mm(grad_output[s:e], weight[i].T, out=gi[s:e])
+            s = e
+        return gi, weight.new_zeros((1,) * weight.dim()).expand(weight.shape)
+    try:
+        torch.library.register_kernel("transformers::grouped_mm_fallback_backward", ("cpu", "cuda"), bwd)
+        return True
+    except Exception as ex:
+        print(f"hess_hf: expert backward left as it is ({type(ex).__name__})", flush=True); return False
+
+
+def p2p_check(n=20, mb=64):
+    """copy random data card to card and back, compare on the processor: some rented multi-card machines expose peer
+    access that returns zeros or garbage (Inkling tries 7-8 and probe 2: odds went NaN, on and off between identical
+    runs, from layer 12, the first layer on card 1, whose input read as all zero or NaN). Returns (peer access, copies right)."""
+    if torch.cuda.device_count() < 2: return None, True
+    peer = torch.cuda.can_device_access_peer(0, 1)
+    ok = True
+    for i in range(n):
+        x = torch.randn(mb * 2**18, device="cuda:0")
+        y = x.to("cuda:1"); z = y.to("cuda:0"); torch.cuda.synchronize(0); torch.cuda.synchronize(1)
+        if not (torch.equal(x.cpu(), y.cpu()) and torch.equal(x.cpu(), z.cpu())): ok = False; break
+    return peer, ok
+
+
+class _Done(Exception): pass
+
+
+def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, mapped=()):
+    """Dec 21 (the Qwen 4 rounding run stopped on an H200: the brain and 4 layers' expert sums are 121 of its 140 GiB, over
+    probe()'s 85% before a word was read, at any chunk size; and it would have read the text 10 times). Here the whole text
+    goes through the brain once as one batch. Each layer runs it `rows` chunks at a time and writes its output over its
+    input, so between layers the card holds only the hidden states; an expert block's sums are made when its layer starts,
+    saved when it ends. The final norm and the odds are never made. Out of card memory: half the rows, from the start.
+    Returns the seconds each layer took"""
+    lists = [(len(mod), name, mod) for name, mod in m.named_modules() if isinstance(mod, torch.nn.ModuleList) and re.search(r"(^|\.)layers$", name)
+             and any(k.startswith(name + ".") for k in list(exps) or list(mapped) or [name + "."])]  # not a picture tower's
+    if not lists: raise SystemExit("hess_hf: --by-layer found no layer list")
+    _, lname, layers = max(lists, key=lambda t: t[0]); B = x.shape[0]; cuda = next(m.parameters()).is_cuda
+    mine = [[k for k in exps if k.startswith(f"{lname}.{i}.")] for i in range(len(layers))]
+    lost = [k for k in exps if not any(k in v for v in mine)]
+    if lost: raise SystemExit(f"hess_hf: --by-layer: {len(lost)} expert blocks sit outside {lname}, e.g. {lost[0]}")
+    cut = lambda v, i, j: (v[i:j] if torch.is_tensor(v) and v.dim() > 1 and v.shape[0] == B else
+                           type(v)(cut(u, i, j) for u in v) if type(v) in (tuple, list) else v)
+    orig = [L.forward for L in layers]; took = []; sick = set()
+    def wrap(i):
+        def f(hidden_states, *args, **kw):
+            t = time.time()
+            if cuda: torch.cuda.reset_peak_memory_stats()
+            for k in mine[i]: start_rec(k)
+            for r in range(0, B, rows):
+                y = orig[i](hidden_states[r:r + rows], *cut(args, r, r + rows), **{k: cut(v, r, r + rows) for k, v in kw.items()})
+                y = y[0] if isinstance(y, (tuple, list)) else y
+                ok = torch.isfinite(y).reshape(len(y), -1).all(1)  # the sums skip rows that are not finite; many such chunks stop the run
+                if not ok.all():
+                    new = {r + j for j in (~ok).nonzero().flatten().tolist()} - sick; sick.update(new)
+                    if new: log(f"hess_hf: layer {i + 1}: not finite in chunk(s) {sorted(new)}", flush=True)
+                    if len(sick) > max(1, B // 4): raise SystemExit(f"hess_hf: {len(sick)} of {B} chunks not finite: too many")
+                hidden_states[r:r + rows] = y; del y
+            for k in mine[i]: save_rec(k)
+            if flush: flush(f"{lname}.{i}.")
+            if cuda: torch.cuda.synchronize()
+            took.append(time.time() - t)
+            log(f"hess_hf: layer {i + 1}/{len(layers)}: {took[-1]:.1f} s, {B} chunks of {x.shape[1]}, {rows} at a time"
+                + (f", peak {torch.cuda.max_memory_allocated() / 2**30:.1f} of {torch.cuda.mem_get_info()[1] / 2**30:.1f} GiB" if cuda else ""), flush=True)
+            if i == len(layers) - 1: raise _Done
+            return hidden_states
+        return f
+    dev = next(m.parameters()).device
+    while True:
+        try:
+            for i, L in enumerate(layers): L.forward = wrap(i)
+            with torch.no_grad(): m(input_ids=x.to(dev), use_cache=False)
+            raise SystemExit("hess_hf: --by-layer: the brain finished without running its last layer")
+        except _Done: break
+        except torch.OutOfMemoryError as e:
+            log(f"hess_hf: {str(e)[:300]}", flush=True)
+            if rows <= 1: raise SystemExit("hess_hf: out of card memory at one chunk at a time")
+        finally:
+            for L, o in zip(layers, orig): L.forward = o
+        for k in exps: expert_modules_cache[k]._rec = None
+        acc.clear(); took.clear(); sick.clear(); rows //= 2; gc.collect(); torch.cuda.empty_cache()
+        log(f"hess_hf: out of card memory, {rows} chunks at a time now, from the start", flush=True)
+    return took
+
+
+_orig_to = torch.Tensor.to
+def host_copies():
+    """every card-to-card .to() goes through the processor's memory (slower, but never through peer access)"""
+    def to(self, *args, **kwargs):
+        try: dev = torch._C._nn._parse_to(*args, **kwargs)[0]
+        except Exception: dev = None
+        if dev is not None and dev.type == "cuda" and self.is_cuda and dev != self.device:
+            if dev.index is None: dev = torch.device("cuda", torch.cuda.current_device())
+            if dev != self.device:
+                rest = {k: v for k, v in kwargs.items() if k not in ("device", "non_blocking")}
+                args2 = [a for a in args if not isinstance(a, (torch.device, str, int))]
+                t = _orig_to(self, "cpu"); t = _orig_to(t, dev)
+                return _orig_to(t, *args2, **rest) if (args2 or rest) else t
+        return _orig_to(self, *args, **kwargs)
+    torch.Tensor.to = to
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True); ap.add_argument("--text", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--spans", default=None, help="WickTrim: weight spans over --text (calib_text.py --spans-out); H_out counts only weighted words")
+    ap.add_argument("--chunks", type=int, default=64); ap.add_argument("--ctx", type=int, default=512)
+    ap.add_argument("--min-ctx", type=int, default=0, help="stop if card memory would push chunks under this many tokens (0: down to 128)")
+    ap.add_argument("--devices", type=int, default=1); ap.add_argument("--gguf-arch", default=None)
+    ap.add_argument("--match-gguf", default=None, help="find GGUF names by value in this file (see above)")
+    ap.add_argument("--expert-gb", type=float, default=0.0, help="cap on expert sums per card, GB (0: half of the free card memory)")
+    ap.add_argument("--only", default=None, help="record only GGUF names matching this regex (e.g. a canary's layers)")
+    ap.add_argument("--no-out", action="store_true", help="H_in only (LDLQ/GPTQ), no backward pass")
+    ap.add_argument("--attn", default="sdpa", help="attention: sdpa (fused, little memory) or eager")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--half", default=None, choices=("A", "B"), help="plan stability (6 Dec): read only the even (A) or odd (B) chunks, two disjoint halves of the same text")
+    ap.add_argument("--copies", default="auto", choices=["auto", "direct", "host"], help="card-to-card copies: auto = through the processor when the peer test fails")
+    ap.add_argument("--same-process", action="store_true", help="every expert pass in this process (default: passes after the first in a fresh one each)")
+    ap.add_argument("--by-layer", type=int, default=0, metavar="ROWS", help="H_in only, one card: every chunk goes through the brain together, ROWS at a time inside each "
+                    "layer, and a layer's expert sums live only while it runs. One read of the text, however small the card's spare room")
+    ap.add_argument("--group-names", default=None, help=argparse.SUPPRESS)  # a fresh process for one later pass: these expert blocks only, no dense sums
+    a = ap.parse_args()
+    if not (a.gguf_arch or a.match_gguf): raise SystemExit("hess_hf: give --gguf-arch or --match-gguf")
+    if a.by_layer and not (a.no_out and a.devices <= 1): raise SystemExit("hess_hf: --by-layer needs --no-out and one card")
+    from transformers import AutoTokenizer
+    os.makedirs(a.out, exist_ok=True)
+    cuda = torch.cuda.is_available()
+    import transformers
+    new_kw = tuple(int(x) for x in transformers.__version__.split(".")[:2]) >= (4, 56)  # "dtype" from 4.56, "torch_dtype" before
+    kw = {("dtype" if new_kw else "torch_dtype"): torch.bfloat16 if cuda else torch.float32}
+    # "balanced": the same share of the brain on every card, so the first card keeps room for the backward pass and
+    # the expert sums ("auto" fills card 0 first; Inkling try 2 ran out of memory there)
+    if cuda and a.devices > 1: kw["device_map"] = "balanced"; kw["max_memory"] = {i: int(torch.cuda.mem_get_info(i)[0] * 0.7) for i in range(a.devices)}
+    if cuda and a.devices > 1 and a.copies != "direct":
+        peer, ok = p2p_check(); print(f"hess_hf: card-to-card copies: peer access {peer}, copies right {ok}", flush=True)
+        if a.copies == "host" or not ok: host_copies(); print("hess_hf: card-to-card copies go through the processor", flush=True)
+    m = load_model(a.model, kw, a.attn)
+    if cuda and a.devices <= 1: m = m.to("cuda:0")
+    m.eval(); [p.requires_grad_(False) for p in m.parameters()]
+    no_expert_weight_grads()
+    tok = AutoTokenizer.from_pretrained(a.model, trust_remote_code=__import__("os").environ.get("BOB_TRC_TOK") == "1")  # Dec 4: Qwen 4 ships a custom tokenizer; the model class stays transformers' own
+    expert_modules_cache.update(expert_modules(m))
+    if a.match_gguf: names, exps = match_names(m, a.match_gguf)
+    else: names, exps = gguf_names(m, a.gguf_arch, m.config.num_hidden_layers), {}
+    if a.only:
+        names = {k: v for k, v in names.items() if re.search(a.only, v)}
+        exps = only_experts(exps, a.only)
+        for g_ in [g_ for g_ in SEGS if not re.search(a.only, g_)]: del SEGS[g_]
+        exps = {k: d for k, d in exps.items() if d}
+    if a.group_names is not None:
+        keep = set(a.group_names.split(",")); names = {}; SEGS.clear(); exps = {k: d for k, d in exps.items() if k in keep}
+    if not names and not exps and not SEGS: raise SystemExit("hess_hf: no weight maps to a GGUF tensor")
+    print(f"hess_hf: {len(names)} linears, {len(SEGS)} fused/split linears and {len(exps)} expert blocks mapped to GGUF names", flush=True)
+    seg_hf = {k for segs in SEGS.values() for k, *_ in segs}
+    # a fused tensor's later parts read the same input as its first: their H_in is never used (and hc's 8192-wide
+    # inputs make it big), so only their H_out is summed
+    seg_no_hin = {k for segs in SEGS.values() for k, *_ in segs[1:]} - set(names) - {segs[0][0] for segs in SEGS.values()}
+    for name in exps: expert_modules_cache[name].forward = types.MethodType(recording_forward, expert_modules_cache[name])
+    acc = {}
+    def fwd(name):
+        def f(mod, inp, out):
+            if not rec_dense[0]: return
+            x = inp[0].detach().reshape(-1, inp[0].shape[-1]).float(); x = x[torch.isfinite(x).all(1)]
+            if name in seg_no_hin: acc.setdefault(name, {"H_in": None, "H_out": None, "n": 0, "n_out": 0}); return
+            d = acc.setdefault(name, {"H_in": torch.zeros(x.shape[1], x.shape[1], device=x.device), "H_out": None, "n": 0, "n_out": 0})
+            d["H_in"].addmm_(x.T, x); d["n"] += x.shape[0]
+        return f
+    def bwd(name):
+        def f(mod, gin, gout):
+            if not rec_dense[0]: return
+            g = gout[0].detach().reshape(-1, gout[0].shape[-1]).float(); g = g[torch.isfinite(g).all(1)]
+            d = acc[name]
+            if d["H_out"] is None: d["H_out"] = torch.zeros(g.shape[1], g.shape[1], device=g.device)
+            d["H_out"].addmm_(g.T, g); d["n_out"] += g.shape[0]
+        return f
+    rec_dense = [True]; hooks = []
+    for name, mod in m.named_modules():
+        if name in names or name in seg_hf:
+            hooks.append(mod.register_forward_hook(fwd(name)))
+            if not a.no_out: hooks.append(mod.register_full_backward_hook(bwd(name)))
+    text = open(a.text, encoding="utf-8").read()
+    if a.spans:  # WickTrim: each predicted word weighs by what the brain could get wrong there (wick_mask.py)
+        import wick_mask
+        enc = tok(text, return_offsets_mapping=True); ids = torch.tensor(enc["input_ids"])
+        offs = enc.get("offset_mapping")
+        if offs is None:
+            # 4 Dec (Qwen 4: its own tiktoken tokenizer gives no character offsets): the same vocabulary as a fast
+            # tokenizer (tokenizer-compat/tokenizer.json, the one the GGUF was made from) gives them, and must give the
+            # very same ids on the whole text, or the run stops
+            from transformers import PreTrainedTokenizerFast
+            tf = os.path.join(a.model, "tokenizer-compat", "tokenizer.json")
+            if not os.path.exists(tf): raise SystemExit("hess_hf: the tokenizer gives no offsets and there is no tokenizer-compat/tokenizer.json")
+            tfast = PreTrainedTokenizerFast(tokenizer_file=tf)
+            e2 = tfast(text, return_offsets_mapping=True, add_special_tokens=False)
+            if list(e2["input_ids"]) != list(enc["input_ids"]): e2 = tfast(text, return_offsets_mapping=True)  # if the brain's adds its specials
+            if list(e2["input_ids"]) != list(enc["input_ids"]):
+                same = next((i for i, (x, y) in enumerate(zip(e2["input_ids"], enc["input_ids"])) if x != y), min(len(e2["input_ids"]), len(enc["input_ids"])))
+                raise SystemExit(f"hess_hf: tokenizer-compat gives other ids than the brain's tokenizer (first at token {same} of {len(enc['input_ids'])})")
+            offs = e2["offset_mapping"]; print("hess_hf: offsets from tokenizer-compat/tokenizer.json (same ids)", flush=True)
+        sp = json.load(open(a.spans))["spans"]
+        wts = torch.tensor(wick_mask.token_weights(offs, [tuple(x) for x in sp]), dtype=torch.float32)
+        sj = json.load(open(a.spans))
+        if sj.get("kinds"):  # the job type of each token's word (the next word's, as the weights: position p predicts p+1)
+            KIND_NAMES[:] = sj["kind_names"]; N_KIND[0] = len(KIND_NAMES)
+            tkind = torch.tensor([int(k) for k in wick_mask.token_weights(offs, [tuple(x) for x in sj["kinds"]], default=-1)], dtype=torch.long)
+            tkind[tkind < 0] = KIND_NAMES.index("plain") if "plain" in KIND_NAMES else 0
+            print(f"hess_hf: job types: {len(KIND_NAMES)} ({', '.join(KIND_NAMES[:6])}{', ...' if len(KIND_NAMES) > 6 else ''})", flush=True)
+        else: tkind = None
+        print(f"hess_hf: spans: {float((wts > 0).float().mean()) * 100:.1f}% of the words count", flush=True)
+    else:
+        ids = torch.tensor(tok(text)["input_ids"]); wts = None; tkind = None
+    n = min(a.chunks, len(ids) // a.ctx)
+    if n < 1: raise SystemExit(f"hess_hf: the text has {len(ids)} tokens, less than one chunk of {a.ctx}")
+    dev0 = next(m.parameters()).device; t0 = time.time()
+    torch.manual_seed(a.seed)  # the sampled labels (H_out) are the same on every run
+    emb = m.get_input_embeddings()
+
+    bad = []  # chunks whose next-word odds went non-finite (no backward pass; only their finite rows count for H_in)
+
+    def diagnose(x):
+        """the first module (in running order) whose output is not finite, where along the chunk, and how big its input was"""
+        found = []
+        def hk(name):
+            def f(mod, inp, out):
+                if found: return
+                o = out[0] if isinstance(out, (tuple, list)) else out
+                if torch.is_tensor(o) and o.is_floating_point() and not torch.isfinite(o).all():
+                    i = inp[0] if inp and torch.is_tensor(inp[0]) else None
+                    bad_pos = (~torch.isfinite(o.float())).reshape(o.shape[0], o.shape[1], -1).any(-1)[0].nonzero() if o.dim() >= 2 else None
+                    found.append(f"{name} ({type(mod).__name__}): first non-finite position {int(bad_pos[0]) if bad_pos is not None and len(bad_pos) else '?'}"
+                                 f", input max |x| {float(i.float().abs().nan_to_num(0).max()) if i is not None else float('nan'):.4g}"
+                                 f", input finite {bool(torch.isfinite(i).all()) if i is not None else '?'}")
+            return f
+        hs = [mod.register_forward_hook(hk(nm)) for nm, mod in m.named_modules() if nm]
+        keep = {nm: getattr(expert_modules_cache[nm], "_rec", None) for nm in expert_modules_cache}; rd = rec_dense[0]
+        for nm in expert_modules_cache: expert_modules_cache[nm]._rec = None
+        rec_dense[0] = False
+        try:
+            with torch.no_grad(): m(input_ids=x)
+        finally:
+            for h in hs: h.remove()
+            for nm in expert_modules_cache: expert_modules_cache[nm]._rec = keep[nm]
+            rec_dense[0] = rd
+        print(f"hess_hf: non-finite at {found[0] if found else 'no module (only in the final odds)'}", flush=True)
+
+    def ple_kw(x):
+        """Qwen4-Exp (Flash-Next, Qwen 4): the n-gram (PLE) layer needs the token ids. Given only inputs_embeds,
+        transformers finds them again by comparing every position with the whole token table ([ctx, vocab, hidden]:
+        80 GB at 256 tokens of a 152K-word brain), so pass them along"""
+        cfg = getattr(m.config, "text_config", None) or m.config
+        return {"ple_input_ids": x} if getattr(cfg, "ple_layer_ids", None) else {}
+
+    def read_text(tag):
+        for c in range(n):
+            if a.half and c % 2 != (a.half == "B"): continue  # the other half's chunk (sums are means over what was read)
+            x = ids[c * a.ctx:(c + 1) * a.ctx][None].to(dev0)
+            if a.no_out:
+                with torch.no_grad(): m(input_ids=x)
+            else:
+                # set before the forward: the experts pick their rows' types while it runs
+                if tkind is not None:
+                    kk = torch.zeros(a.ctx, dtype=torch.long); sk = tkind[c * a.ctx + 1:(c + 1) * a.ctx + 1]; kk[:len(sk)] = sk
+                    if len(sk) < a.ctx and len(sk): kk[len(sk):] = sk[-1]
+                    ROW_KIND[0] = kk
+                e = emb(x).detach().requires_grad_(True)  # a leaf that needs grad, so the backward hooks fire
+                logits = m(inputs_embeds=e, **ple_kw(x)).logits.float()
+                if not torch.isfinite(logits).all():
+                    first = int((~torch.isfinite(logits)).any(-1)[0].nonzero()[0])
+                    bad.append(c); print(f"hess_hf: {tag}: chunk {c + 1}: odds not finite from position {first} of {a.ctx}; chunk left out", flush=True)
+                    del logits, e
+                    if len(bad) == 1: diagnose(x)
+                    if len(bad) > max(1, n // 4) * len(groups):
+                        raise SystemExit(f"hess_hf: {len(bad)} chunks with non-finite odds: too many to leave out")
+                    continue
+                with torch.no_grad(): y = torch.distributions.Categorical(logits=logits).sample()
+                if wts is None:
+                    loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="sum")
+                else:  # the odds at position p are for word p+1: its weight; sqrt, as H_out sums squared gradients
+                    w = torch.ones(a.ctx); seg = wts[c * a.ctx + 1:(c + 1) * a.ctx + 1]; w[:len(seg)] = seg
+                    ce = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="none")
+                    loss = (ce * w.to(ce.device).sqrt()).sum()
+                loss.backward(); del loss, logits, e
+            if c % 8 == 0 or c == n - 1: print(f"hess_hf: {tag}: chunk {c + 1}/{n} ({time.time() - t0:.0f} s)", flush=True)
+
+    def probe(g):
+        """one chunk forward and backward with nothing recorded, the first pass's expert sums already on the cards: if
+        the cards run out of memory, halve the chunk (same tokens in all, down to 128) and try again. Inkling 2's
+        attention is eager only (per-token sinks), so its score matrices grow with the square of the chunk."""
+        nonlocal n
+        keep = {name: expert_modules_cache[name]._rec for name in g}; rd = rec_dense[0]
+        for name in g: expert_modules_cache[name]._rec = None
+        rec_dense[0] = False; total = n * a.ctx
+        while True:
+            for i in range(torch.cuda.device_count() if cuda else 0): torch.cuda.reset_peak_memory_stats(i)
+            try:
+                x = ids[:a.ctx][None].to(dev0)
+                if a.no_out:
+                    with torch.no_grad(): m(input_ids=x)
+                else:
+                    e = emb(x).detach().requires_grad_(True); lg = m(inputs_embeds=e, **ple_kw(x)).logits.float()
+                    if not torch.isfinite(lg).any():  # a brain that reads wrong (every odd NaN: weights not loaded right)
+                        raise SystemExit("hess_hf: none of the brain's next-word odds are finite on the first chunk: its weights did not load right")
+                    lg.logsumexp(-1).sum().backward(); del lg, e
+                peak = ", ".join(f"cuda:{i} {torch.cuda.max_memory_allocated(i) / 2**30:.1f} of "
+                                 f"{torch.cuda.get_device_properties(i).total_memory / 2**30:.1f} GiB" for i in range(torch.cuda.device_count() if cuda else 0)) or "no card"
+                tight = [i for i in range(torch.cuda.device_count() if cuda else 0)
+                         if torch.cuda.max_memory_allocated(i) > 0.85 * torch.cuda.get_device_properties(i).total_memory]
+                if tight and a.ctx > 128: raise torch.OutOfMemoryError(f"peak over 85% on cuda:{tight}")  # room for the sums' work
+                print(f"hess_hf: chunks of {a.ctx} fit (peak {peak})", flush=True); break
+            except torch.OutOfMemoryError:
+                lg = e = None
+                if cuda: torch.cuda.empty_cache()
+                if a.ctx <= 128: raise SystemExit("hess_hf: out of card memory even at 128 tokens a chunk (use more cards or --expert-gb)")
+                a.ctx //= 2; n = min(total // a.ctx, len(ids) // a.ctx)
+                # Dec 21 (Qwen 4 canary): chunks fell to 256 tokens on a lopsided card split and the run went on; the
+                # Fisher then sees only short contexts, so a kit sets a floor and the run stops loudly instead
+                if a.ctx < a.min_ctx: raise SystemExit(f"hess_hf: chunks would fall to {a.ctx} tokens, under --min-ctx {a.min_ctx}: out of card memory (see the card split above)")
+                print(f"hess_hf: out of card memory, chunks of {a.ctx} now ({n} of them, same tokens)", flush=True)
+        for name in g: expert_modules_cache[name]._rec = keep[name]
+        rec_dense[0] = rd
+        if cuda: torch.cuda.empty_cache()
+
+    def start_rec(name):
+        mod = expert_modules_cache[name]; E, I2, H = upw(mod).shape; I = mod.down_proj.shape[2]; dv = upw(mod).device
+        z = lambda k: torch.zeros(E, k, k, device=dv)
+        mod._rec = {"gate_up_proj": {"H_in": z(H), "H_out": None if a.no_out else z(I2)},
+                    "down_proj": {"H_in": z(I), "H_out": None if a.no_out else z(H)},
+                    "n": torch.zeros(E, dtype=torch.float64), "n_out": torch.zeros(E, dtype=torch.float64), "out": not a.no_out,
+                    "hope": {**{k: torch.zeros(E, E, dtype=torch.float64, device=dv) for k in ("norm_prod_sums", "coselect_counts")},
+                             **{k: torch.zeros(E, dtype=torch.float64, device=dv) for k in ("gate_sums", "norm_sums", "norm_square_sums", "gate_norm_sums", "gate_norm_square_sums")},
+                             "total_tokens": 0}}
+        if N_KIND[0] and not a.no_out:
+            mod._rec["kind"] = {"gate_up_proj": torch.zeros(E, N_KIND[0], dtype=torch.float64, device=dv), "down_proj": torch.zeros(E, N_KIND[0], dtype=torch.float64, device=dv)}
+
+    def save_rec(name):
+        mod = expert_modules_cache[name]; rec = mod._rec; nn_ = rec["n"].clamp(min=1).to(torch.float32)
+        for part in ("gate_up_proj", "down_proj"):
+            if part not in exps[name]: continue
+            # stored as bfloat16 (float32's range, half the disk: Inkling 2 Mini's expert sums are ~210 GB in float32)
+            d = rec[part]; out = {"H_in": (d["H_in"].cpu() / nn_[:, None, None]).bfloat16(), "n": rec["n"].clone()}
+            if d["H_out"] is not None: out["H_out"] = (d["H_out"].cpu() / rec["n_out"].clamp(min=1).to(torch.float32)[:, None, None]).bfloat16()
+            out["hope"] = {k: (v.cpu() if torch.is_tensor(v) else v) for k, v in rec["hope"].items()}  # HOPE's sums, the layer's
+            if "kind" in rec: out["kind_cost"] = rec["kind"][part].cpu().float(); out["kind_names"] = list(KIND_NAMES)
+            dst = exps[name][part]
+            if isinstance(dst, str): torch.save(out, os.path.join(a.out, dst + ".pt")); continue
+            for gname, r0, r1, order in dst:  # split rows (gate_up_proj -> ffn_gate_exps + ffn_up_exps): H_out cut to the span
+                o = dict(out)
+                if "H_out" in o:
+                    h = o["H_out"][:, r0:r1, r0:r1]
+                    o["H_out"] = (h if order is None else h[:, order][:, :, order]).contiguous()
+                dstp = os.path.join(a.out, gname + ".pt")
+                if "H_out" not in o and gname != dst[0][0]:  # the same sums as the part's first tensor: one copy on disk
+                    if os.path.exists(dstp): os.remove(dstp)
+                    try: os.link(os.path.join(a.out, dst[0][0] + ".pt"), dstp); continue
+                    except OSError: pass  # a disk without links: a second copy
+                torch.save(o, dstp)
+        mod._rec = None; del rec
+
+    def flush_dense(prefix):
+        """--by-layer: a finished layer's dense sums leave the card (Glimmer: 2.6 GB a layer, 52 layers), in 16 bits as the experts'"""
+        for name in [k for k in acc if k.startswith(prefix) and acc[k] is not None and acc[k]["H_in"] is not None]:
+            d = acc[name]
+            if name in seg_hf or name not in names: d["H_in"] = d["H_in"].cpu(); continue
+            h = d["H_in"] / d["n"]; idx = COL_PERM.get(name)
+            if idx is not None: h = h[idx][:, idx]
+            torch.save({"H_in": h.bfloat16().cpu().contiguous(), "n": d["n"]}, os.path.join(a.out, names[name] + ".pt")); acc[name] = None
+
+    # expert layers in groups that fit --expert-gb per card
+    def need(mod):
+        E, I2, H = upw(mod).shape; I = mod.down_proj.shape[2]
+        return 4 * E * (H * H + I * I + (0 if a.no_out else I2 * I2 + H * H)) / 1e9
+    def cap(dev):  # --expert-gb, or (0) half of what the card has free once the brain is on it (the rest: the backward pass)
+        if a.expert_gb > 0: return a.expert_gb
+        return 0.5 * torch.cuda.mem_get_info(dev)[0] / 1e9 if dev.type == "cuda" else float("inf")
+    todo = list(exps); groups = []; caps = {}
+    while todo:
+        used, g = {}, []
+        for name in list(todo):
+            dev = upw(expert_modules_cache[name]).device; gb = need(expert_modules_cache[name])
+            if dev not in caps: caps[dev] = cap(dev)
+            if g and used.get(dev, 0) + gb > caps[dev]: continue
+            used[dev] = used.get(dev, 0) + gb; g.append(name); todo.remove(name)
+        groups.append(g)
+    groups = groups or [[]]
+    if a.group_names is not None: groups = [list(exps)]  # this process does one pass, chosen by the first process
+    later = [] if a.same_process or a.group_names is not None else groups[1:]
+    if later: groups = groups[:1]
+    if a.by_layer: groups = later = []; by_layer(m, ids[:n * a.ctx].reshape(n, a.ctx), a.by_layer, exps, start_rec, save_rec, acc, flush=flush_dense, mapped=[*names, *seg_hf])
+    if not a.by_layer: print(f"hess_hf: experts read in {len(groups)} pass(es) of the text (room for expert sums: "
+          f"{', '.join(f'{d} {c:.1f} GB' for d, c in caps.items())})", flush=True)
+    for gi, g in enumerate(groups):
+        for name in g: start_rec(name)
+        if gi == 0: probe(g)
+        read_text(f"pass {gi + 1}/{len(groups)}")
+        rec_dense[0] = False  # dense linears are summed in the first read only
+        for name in g: save_rec(name)
+        if cuda: torch.cuda.empty_cache()
+    for h in hooks: h.remove()
+    if a.group_names is not None:
+        print(f"hess_hf: pass of {len(exps)} expert blocks done, {len(bad)} chunks left out, {time.time() - t0:.0f} s", flush=True); return
+    for gname, segs in SEGS.items():  # fused or split linears: H_in of the shared input, H_out cut and joined by span
+        ds = [acc[k] for k, *_ in segs]
+        out = {"H_in": (ds[0]["H_in"] / ds[0]["n"]).cpu(), "n": ds[0]["n"]}
+        if segs[0][0] in COL_PERM: idx = COL_PERM[segs[0][0]]; out["H_in"] = out["H_in"][idx][:, idx].contiguous()
+        if all(d["H_out"] is not None for d in ds):
+            cut = lambda h, r0, r1, o: h[r0:r1, r0:r1] if o is None else h[r0:r1, r0:r1][o][:, o]
+            out["H_out"] = torch.block_diag(*[(cut(d["H_out"], r0, r1, o) / max(d["n_out"], 1)).cpu() for d, (_, r0, r1, o) in zip(ds, segs)])
+        torch.save(out, os.path.join(a.out, gname + ".pt"))
+    for name, d in acc.items():
+        if name not in names or d is None: continue
+        out = {"H_in": (d["H_in"] / d["n"]).cpu(), "n": d["n"]}
+        if name in COL_PERM: idx = COL_PERM[name]; out["H_in"] = out["H_in"][idx][:, idx].contiguous()
+        if d["H_out"] is not None: out["H_out"] = (d["H_out"] / max(d["n_out"], 1)).cpu()
+        torch.save(out, os.path.join(a.out, names[name] + ".pt"))
+    if later:  # Inkling try 7: pass 2 in the same process went non-finite at once, pass 1 read all 64 chunks finitely
+        del m, emb; acc = dict.fromkeys(acc); expert_modules_cache.clear(); gc.collect()  # the dense sums are saved
+        if cuda: torch.cuda.empty_cache()
+        for gi, g in enumerate(later, 2):
+            print(f"hess_hf: pass {gi}/{len(later) + 1} in a fresh process ({len(g)} expert blocks)", flush=True)
+            argv = [x for x in sys.argv[1:]]
+            for flag in ("--ctx", "--chunks"):  # the chunk size the first pass settled on, and the same tokens
+                if flag in argv: i = argv.index(flag); del argv[i:i + 2]
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), *argv, "--ctx", str(a.ctx), "--chunks", str(n), "--group-names", ",".join(g)])
+            if r.returncode: raise SystemExit(f"hess_hf: pass {gi} stopped (exit {r.returncode})")
+        groups = [None] * (len(later) + 1)
+    json.dump({"model": a.model, "chunks": n, "ctx": a.ctx, "half": a.half, "tensors": len(names) + len(SEGS), "expert_tensors": sum(1 if isinstance(g, str) else len(g) for v in exps.values() for g in v.values()),
+               "passes": len(groups) or 1, "chunks_left_out": len(bad), "seconds": round(time.time() - t0, 1), "out_factor": not a.no_out,
+               "names": {**names, **{f"{k}.{p}": (v if isinstance(v, str) else ",".join(x[0] for x in v)) for k, d in exps.items() for p, v in d.items()},
+                         **{g: "+".join(f"{k}[{r0}:{r1}]" for k, r0, r1, _ in segs) for g, segs in SEGS.items()}}},
+              open(os.path.join(a.out, "info.json"), "w"), indent=1)
+    print(f"hess_hf: {len(acc)} linears + {sum(1 if isinstance(g, str) else len(g) for v in exps.values() for g in v.values())} expert tensors, {n} chunks of {a.ctx}, "
+          f"{len(groups) or 1} pass(es), {time.time() - t0:.0f} s -> {a.out}")
+
+
+if __name__ == "__main__":
+    main()

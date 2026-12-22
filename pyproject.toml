@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wicktrim"
+version = "0.1.0"
+description = "Squeeze a model to an exact file size as a plain GGUF, spending the bytes where they matter most"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+authors = [{ name = "MouseWurX" }]
+dependencies = ["torch>=2.5", "transformers>=5", "accelerate", "numpy", "safetensors", "sentencepiece", "protobuf", "huggingface-hub"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+wicktrim = "wicktrim.cli:main"
+
+[project.urls]
+Source = "https://github.com/MouseWurX/WickTrim"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+wicktrim = ["scripts/*.py", "scripts/trellis/*.py"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

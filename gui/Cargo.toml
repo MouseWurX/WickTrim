@@ -1,0 +1,39 @@
+[package]
+name = "wicktrim-app"
+version = "0.1.0"
+edition = "2021"
+description = "WickTrim's window: it runs the wicktrim program and shows what it does"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+name = "wicktrim_app"
+
+[[bin]]
+name = "wicktrim-app"
+path = "src/main.rs"
+
+# pictures of every screen with no window, for review
+[[bin]]
+name = "wicktrim-shot"
+path = "src/bin/shot.rs"
+required-features = ["shot"]
+
+[features]
+shot = ["dep:resvg"]
+
+[dependencies]
+# Lightsmith's look (colours, type, icons, buttons), so this fits into it as a page later. Same egui as there
+lightsmith-ui = { git = "https://github.com/MouseWurX/Lightsmith", rev = "a99411c2064dc47e5486e635f35f25fc4607603f" }
+egui = { version = "=0.34.3", default-features = false, features = ["default_fonts"] }
+egui_software_backend = "=0.0.3"
+serde_json = "1"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+open = "5"
+resvg = { version = "0.48", default-features = false, optional = true }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

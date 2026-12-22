@@ -1,0 +1,38 @@
+# Credits
+
+WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com/MouseWurX/Bob), our local AI agent.
+
+## Used at run time, not included here
+
+- **llama.cpp and ggml** ([ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp), MIT), by Georgi Gerganov and
+  contributors: the GGUF format, every quantization type, and the tools that convert, write and measure the files.
+- **PyTorch** (BSD-3-Clause), **transformers**, **accelerate**, **huggingface_hub** and **safetensors** by Hugging Face
+  (Apache-2.0), **NumPy** (BSD-3-Clause).
+- **WikiText-2** (CC BY-SA), by Stephen Merity, Caiming Xiong, James Bradbury and Richard Socher
+  ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the default text. It is downloaded, not included.
+
+## In the window
+
+- **Lightsmith** ([MouseWurX/Lightsmith](https://github.com/MouseWurX/Lightsmith), GPL-3.0): the colours, icons, type and
+  most of the controls.
+- **egui** (Emil Ernerfeldt and contributors, MIT or Apache-2.0), **egui_software_backend**, **rfd**, **open**,
+  **serde_json** and **resvg**: drawing, folder dialogs and reading what the program reports. The versions are in
+  `gui/Cargo.lock`, each under its own licence.
+
+## Ideas
+
+- **YAQA** (Albert Tseng, Zhaofeng Sun, Christopher De Sa; [arXiv 2505.22988](https://arxiv.org/abs/2505.22988)): judging a
+  weight's error from both its input and its output side. Our records and the drift estimate follow the paper; the code is
+  our own.
+- **RCO** (Helcig and Alistarh, ISTA-DASLab; [arXiv 2605.00649](https://arxiv.org/abs/2605.00649),
+  [IST-DASLab/RCO](https://github.com/IST-DASLab/RCO), Apache-2.0): picking a type for each weight under an exact size. Our
+  picker is our own code and spends the bytes by drift.
+- **NariQ** (Nari Labs; [arXiv 2611.26157](https://arxiv.org/abs/2611.26157)): types chosen per part on a model's own
+  agent work, the idea our planner grew from.
+- **GSQ** (Dadgarnia et al., ISTA-DASLab; [arXiv 2604.18556](https://arxiv.org/abs/2604.18556),
+  [IST-DASLab/GSQ](https://github.com/IST-DASLab/GSQ), Apache-2.0): the goal our better rounding works toward. The search
+  is a different one and our own, so files made with it are not GSQ files.
+- **HOPE** (Alex M. Tseng, Prannay Kaul, Luca Zancato, Wei Xia, Stefano Soatto, Amazon;
+  [arXiv 2609.18916](https://arxiv.org/abs/2609.18916), [awslabs/HOPE](https://github.com/awslabs/HOPE), Apache-2.0):
+  `hess_hf.py` also adds up HOPE's statistics on which experts work together, the same sums as its `calibrate.py`. This
+  program does not use them yet.

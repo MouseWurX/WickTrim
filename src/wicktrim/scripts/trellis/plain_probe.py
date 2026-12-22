@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Check the drift tables against real KLD before a plan trusts them (Dec 22 2026, Glimmer full run).
+
+    plain_probe.py --err err-*.tsv ... --kld probe/kld.tsv --type IQ2_XXS --layers 5,20,35,48 [--limit 8] [--out probe.txt]
+    plain_probe.py --pick 4 --err err-*.tsv ...        (prints the layers to probe, spread over the ones the tables cover)
+
+Glimmer's tables said its layers 27-51 barely mattered (predicted IQ2_XXS drift ~100x below layer 15's), so the plan put
+them at 2 bits and the file came out 3.3x worse than stock (KLD 0.345 vs 0.105). Qwen 4's tables were flat across its
+layers and the same planner won. So each run now quantizes a few single layers to --type (the rest as the Q8_0 frame),
+reads their real KLD over the frame's, and compares it with what the tables predict for the same layer. The ratio
+real/predicted should be about the same for every layer: the planner only needs the order and the relative sizes. If the
+largest ratio is more than --limit times the smallest, the tables mis-rank layers and the plan is not made (exit 2).
+A probe whose real KLD gain is under its own error margin counts at that margin (an upper bound), so noise cannot pass
+a layer the tables under-price."""
+import argparse, math, re, sys
+from collections import defaultdict
+
+
+def read_err(paths):
+    d = defaultdict(dict)  # layer -> {type: summed drift}
+    for p in paths:
+        for l in open(p, encoding="utf-8"):
+            f = l.rstrip("\r\n").split("\t")
+            m = re.match(r"blk\.(\d+)\.", f[0]) if len(f) >= 4 else None
+            if m: d[int(m[1])][f[1]] = d[int(m[1])].get(f[1], 0.0) + float(f[3])
+    return d
+
+
+def read_kld(path):
+    r = {}
+    for l in open(path, encoding="utf-8"):
+        f = l.rstrip("\r\n").split("\t")
+        if l.strip() and not l.startswith("#") and len(f) >= 3: r[f[0]] = (float(f[1]), float(f[2]))
+    return r
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--err", nargs="+", required=True); ap.add_argument("--kld"); ap.add_argument("--type", default="IQ2_XXS")
+    ap.add_argument("--layers", default=""); ap.add_argument("--pick", type=int, default=0)
+    ap.add_argument("--limit", type=float, default=8.0); ap.add_argument("--out", default="")
+    ap.add_argument("--regex", type=int, default=None, help="print a --tensor-type pattern for exactly the tables' tensors of this layer")
+    a = ap.parse_args()
+    if a.regex is not None:  # the probe quantizes what the tables priced, nothing more (Cascade: experts only)
+        names = sorted({l.split("\t")[0] for p in a.err for l in open(p, encoding="utf-8") if l.startswith(f"blk.{a.regex}.")})
+        if not names: sys.exit(f"plain_probe: no tensor of layer {a.regex} in the tables")
+        print("^(" + "|".join(re.escape(n) for n in names) + ")$"); return
+    err = read_err(a.err)
+    if a.pick:
+        ls = sorted(err); n = len(ls)
+        pick = sorted({ls[min(n - 1, round(q * (n - 1)))] for q in [(i + 0.5) / a.pick for i in range(a.pick)]})
+        print(" ".join(map(str, pick))); return
+    k = read_kld(a.kld)
+    if "FRAME" not in k: sys.exit("plain_probe: no FRAME row in the probe KLD table")
+    f0, fpm = k["FRAME"]
+    rows, ratios = [], []
+    for L in [int(x) for x in a.layers.replace(",", " ").split()]:
+        n = f"PROBE-{L}"
+        if n not in k or a.type not in err.get(L, {}): rows.append(f"layer {L}: not measured"); continue
+        real, pm = k[n][0] - f0, math.hypot(k[n][1], fpm)
+        pred = err[L][a.type] - err[L].get("Q8_0", 0.0)
+        used = max(real, pm)
+        r = used / pred if pred > 0 else float("inf")
+        ratios.append(r)
+        rows.append(f"layer {L}: real KLD gain {real:.5f} +-{pm:.5f}, predicted drift {pred:.5f}, ratio {r:.3g}" + (" (under its margin: counted at the margin)" if real < pm else ""))
+    spread = (max(ratios) / min(ratios)) if len(ratios) >= 2 and min(ratios) > 0 else None
+    ok = spread is not None and spread <= a.limit
+    msg = "\n".join(rows) + "\n" + (f"spread of real/predicted across layers: {spread:.1f}x (limit {a.limit:g}x): " if spread is not None else "too few probes measured: ") + \
+          ("the tables rank layers as real KLD does" if ok else "the tables MIS-RANK layers; no plan from them")
+    print(msg)
+    if a.out: open(a.out, "w").write(msg + "\n")
+    sys.exit(0 if ok else 2)
+
+
+if __name__ == "__main__":
+    main()

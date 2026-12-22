@@ -1,0 +1,109 @@
+"""The command line: wicktrim check, wicktrim make, wicktrim compare."""
+import argparse
+import importlib.util
+import os
+import sys
+import tempfile
+
+from . import __version__
+
+
+def check(a):
+    from . import core
+    from .llama import Llama
+    ok = True
+    def row(good, what, fix=""):
+        nonlocal ok
+        ok = ok and good
+        if a.progress:
+            return core.tell(check=what, ok=good, fix="" if good else fix.replace("\n        ", "\n"))
+        print(f"{'ok     ' if good else 'MISSING'} {what}" + (f"\n        {fix}" if fix and not good else ""))
+    row(sys.version_info >= (3, 10), f"Python {sys.version.split()[0]}", "Python 3.10 or newer is needed.")
+    for m in ("torch", "transformers", "numpy", "safetensors", "huggingface_hub", "accelerate"):
+        row(importlib.util.find_spec(m) is not None, m, f"pip install {m}")
+    ll = Llama(a.llama)
+    steps = ["git clone https://github.com/ggml-org/llama.cpp",
+             "cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release",
+             "cmake --build llama.cpp/build -j --config Release"]
+    row(not ll.missing(), f"llama.cpp in {ll.root}", "\n        ".join([
+        f"Not found: {', '.join(ll.missing())}. Get and build it (with an NVIDIA card, add -DGGML_CUDA=ON to the second line):",
+        *steps, "Then choose its folder below." if a.progress else "Then name its folder with --llama."]))
+    row(bool(core.folder()), "WickTrim's own scripts")
+    if importlib.util.find_spec("torch"):
+        from .make import cards, ram
+        mem = cards()
+        if a.progress:
+            core.tell(room=(sum(mem) / 1.25 if mem else (ram() or 0) / 2.5), card=bool(mem))
+        elif mem:
+            print(f"        graphics memory: {', '.join(f'{x / 1e9:.0f} GB' for x in mem)}. Models up to about {sum(mem) / 1.25e9:.0f} GB on disk will fit.")
+        else:
+            print(f"        no graphics card PyTorch can use: this will run on the processor, for models up to about {(ram() or 0) / 2.5e9:.0f} GB on disk, slowly.")
+    if not a.progress:
+        print("Ready." if ok else "Fix the lines marked MISSING, then run this again.")
+    return 0 if ok else 1
+
+
+def make(a):
+    from . import core
+    from .make import make as go
+    if a.progress:
+        core.stop_with_parent()
+        try:
+            go(a, say=lambda *_: None, tell=core.tell)
+        except SystemExit as e:
+            core.tell(failed=str(e.code).removeprefix("wicktrim: "))
+            return 1
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            core.tell(failed=f"{type(e).__name__}: {e}")
+            return 1
+        core.tell(finished=True)
+        return 0
+    return 0 if go(a)["verdict"] in ("better", "slower", "tie") else 3
+
+
+def compare(a):
+    from . import measure, text
+    from .llama import Llama
+    ll = Llama(a.llama)
+    names = {}
+    for f in a.files:
+        n = os.path.splitext(os.path.basename(f))[0]
+        if n in names or not os.path.isfile(f):
+            raise SystemExit(f"wicktrim: {'two files are named ' + n if n in names else 'no file ' + f}")
+        names[n] = f
+    with tempfile.TemporaryDirectory(dir=a.out) as d:
+        t = a.text or text.wikitext(os.path.join(d, "text"))["test"]
+        r = measure.kld(ll, a.full, t, names, d, 32, 2048, "compare")
+    print("KLD (lower is closer)   same next word   file")
+    for n, v in sorted(r.items(), key=lambda x: x[1]["kld"]):
+        print(f"{v['kld']:.4f} +- {v['pm']:.4f}        {v['same_top'] or 0:5.1f}%           {n}")
+    return 0
+
+
+def main(argv=None):
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(errors="replace", line_buffering=True)
+    p = argparse.ArgumentParser(prog="wicktrim", description="Squeeze a model to an exact size as a plain GGUF, spending the bytes where they matter most.")
+    p.add_argument("--version", action="version", version=__version__)
+    s = p.add_subparsers(dest="cmd", required=True)
+    llama = dict(metavar="FOLDER", help="your built llama.cpp folder (default: the LLAMA_CPP variable, then ./llama.cpp)")
+    c = s.add_parser("check", help="see whether this computer has what a run needs"); c.add_argument("--llama", **llama); c.set_defaults(fn=check)
+    m = s.add_parser("make", help="make a file from a Hugging Face model")
+    m.add_argument("model", help="a Hugging Face name (Qwen/Qwen3-0.6B) or a folder with the original weights")
+    m.add_argument("--size", required=True, help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS)")
+    m.add_argument("--out", required=True, help="folder for the file and its report")
+    m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the file is fitted to those answers")
+    m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt and wiki-test.txt, to use other text or work offline")
+    m.add_argument("--quick", action="store_true", help="read and test on little text: for trying it out, not for a file you keep")
+    m.add_argument("--llama", **llama); m.set_defaults(fn=make)
+    k = s.add_parser("compare", help="measure how close GGUF files are to the full model")
+    k.add_argument("full", help="the full model as a GGUF (BF16 or F16)"); k.add_argument("files", nargs="+")
+    k.add_argument("--text", help="a text file to test on (default: wikitext-2's test part)")
+    k.add_argument("--out", help="where to put temporary files: the full model's odds can take 10 GB or more"); k.add_argument("--llama", **llama); k.set_defaults(fn=compare)
+    for x in (c, m):
+        x.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)   # one line of JSON for each thing that happens, for the desktop app
+    a = p.parse_args(argv)
+    return a.fn(a)

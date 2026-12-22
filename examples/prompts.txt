@@ -1,0 +1,8 @@
+Write a Python function that merges two sorted lists without using sort().
+Explain what a mutex is to someone who has never programmed.
+My bash script says "unbound variable" on line 12. What are the usual causes?
+Summarise the causes of the First World War in five sentences.
+Turn this into a polite email: the report is late again and I need it by Friday.
+What is the derivative of x^2 * sin(x)? Show the steps.
+Write a SQL query that finds customers with no orders in the last 90 days.
+Give me a packing list for four days of hiking in cold rain.
