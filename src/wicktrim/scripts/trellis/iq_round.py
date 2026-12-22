@@ -14,7 +14,7 @@ Every move is taken only if it lowers the (damped) error, so a tensor never ends
 The objective is the layer-wise reconstruction error GSQ minimizes (Gumbel-softmax quantization, ISTA DASLab, arXiv
 2604.18556, Apache-2.0), but this is NOT GSQ's method: GSQ learns the codes by gradient through a softmax relaxation, and
 its public code has no I-quant writer. This is discrete coordinate descent on the I-quant grids, our own code.
-Types: IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS Q2_0 IQ4_NL MXFP4. Any other type is copied as it is and listed.
+Types: IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS Q2_0 IQ4_NL MXFP4 Q4_K Q5_K Q6_K. Any other type is copied as it is and listed.
 First check (Dec 22, Qwen3 0.6B, layers 4 10 16 22 at one type, the rest Q8_0; H_in and imatrix from wikitext-2 train, KLD vs
 BF16 on wikitext-2 test through llama-perplexity, 8 x 512 tokens), llama-quantize -> this:
   IQ3_XXS 0.071 -> 0.041   IQ2_XXS 0.273 -> 0.138   Q2_0 2.199 -> 0.157
@@ -41,7 +41,10 @@ KIND = {"IQ2_XXS": dict(group=8, sub=32, a=0.125, b=0.25, even=True), "IQ2_XS": 
         "Q2_0": dict(qk=64, group=1, sub=64, a=1.0, b=0.0, even=False, flat=True),
         "IQ4_NL": dict(qk=32, group=1, sub=32, a=1.0, b=0.0, even=False, flat=True),
         "MXFP4": dict(qk=32, group=1, sub=32, a=1.0, b=0.0, even=False, flat=True, pow2=True)}
-for _k in KIND.values(): _k.setdefault("qk", QK); _k.setdefault("flat", False); _k.setdefault("pow2", False)
+# the K types: value = d * ls * level - dmin * lm, a scale and an offset for every 16 or 32 columns (Q6_K: a signed scale, no offset)
+KQ = {"Q4_K": dict(levels=16, sub=32, zero=0), "Q5_K": dict(levels=32, sub=32, zero=0), "Q6_K": dict(levels=64, sub=16, zero=32)}
+for _k in KQ: KIND[_k] = dict(group=1, sub=KQ[_k]["sub"], a=0.0, b=1.0, even=False, affine=True)
+for _k in KIND.values(): _k.setdefault("qk", QK); _k.setdefault("flat", False); _k.setdefault("pow2", False); _k.setdefault("affine", False)
 
 
 def grid_of(kind):
@@ -137,6 +140,34 @@ def pack(kind, d, ls, idx, neg):
         h = ((ls >> 4) << (2 * np.arange(8, dtype=np.uint32))).sum(-1).astype(np.uint16)
         q = idx.reshape(n, 8, 32); return np.concatenate([D, b(h), nib(ls & 15), b((q[..., :16] | (q[..., 16:] << 4)).astype(np.uint8))], 1)
     raise ValueError(kind)
+
+
+def unpack_k(kind, blocks):
+    """raw blocks -> d [n], dmin [n], ls [n, subs], lm [n, subs], level [n, 256]"""
+    n = len(blocks); f16 = lambda a: a.copy().view(np.float16)[:, 0].astype(np.float32)
+    if kind == "Q6_K":
+        ql = blocks[:, :128].reshape(n, 2, 64); qh = blocks[:, 128:192].reshape(n, 2, 32)
+        lo = np.concatenate([ql & 15, ql >> 4], -1); hi = np.concatenate([(qh >> (2 * k)) & 3 for k in range(4)], -1)
+        ls = blocks[:, 192:208].copy().view(np.int8).astype(np.int64)
+        return f16(blocks[:, 208:210]), np.zeros(n, np.float32), ls, np.zeros_like(ls), (lo | (hi << 4)).reshape(n, QK).astype(np.int64)
+    a, b, c = (blocks[:, 4 + 4 * k:8 + 4 * k] for k in range(3))
+    ls = np.concatenate([a & 63, (c & 15) | ((a >> 2) & 48)], -1).astype(np.int64); lm = np.concatenate([b & 63, (c >> 4) | ((b >> 2) & 48)], -1).astype(np.int64)
+    q = blocks[:, -128:].reshape(n, 4, 32); idx = np.concatenate([q & 15, q >> 4], -1)
+    if kind == "Q5_K": idx = idx | (bits(blocks[:, 16:48], 8).transpose(0, 2, 1).reshape(n, 4, 64) << 4)
+    return f16(blocks[:, :2]), f16(blocks[:, 2:4]), ls, lm, idx.reshape(n, QK).astype(np.int64)
+
+
+def pack_k(kind, d, dmin, ls, lm, idx):
+    n = len(d); half = lambda x: x.astype(np.float16).reshape(n, 1).view(np.uint8); q = idx.astype(np.uint8)
+    if kind == "Q6_K":
+        g = q.reshape(n, 2, 128); lo, hi = g & 15, g >> 4; h = hi.reshape(n, 2, 4, 32)
+        ql = lo[..., :64] | (lo[..., 64:] << 4); qh = h[:, :, 0] | (h[:, :, 1] << 2) | (h[:, :, 2] << 4) | (h[:, :, 3] << 6)
+        return np.concatenate([ql.reshape(n, 128), qh.reshape(n, 64), ls.astype(np.int8).view(np.uint8), half(d)], 1)
+    ls, lm = ls.astype(np.uint8), lm.astype(np.uint8); g = q.reshape(n, 4, 64); lo = g & 15
+    sc = np.concatenate([(ls[:, :4] & 63) | ((ls[:, 4:] >> 4) << 6), (lm[:, :4] & 63) | ((lm[:, 4:] >> 4) << 6), (ls[:, 4:] & 15) | ((lm[:, 4:] & 15) << 4)], 1)
+    out = [half(d), half(dmin), sc]
+    if kind == "Q5_K": out.append(unbits((q >> 4).reshape(n, 8, 32).transpose(0, 2, 1), np.uint8))
+    return np.concatenate(out + [(lo[..., :32] | (lo[..., 32:] << 4)).reshape(n, 128)], 1)
 
 
 class Mat:
@@ -248,9 +279,67 @@ class Mat:
                     f((self.sg < 0).to(torch.uint8), QK))
 
 
+class MatK(Mat):
+    """the K types: every value is s * level - m, with s = d * ls and m = dmin * lm for its 16 or 32 columns"""
+
+    def __init__(self, kind, raw, W, H, dev, damp):
+        self.kind, self.c, self.shape = kind, KIND[kind], W.shape; B, N, K = W.shape; self.qk = QK; self.nb = K // QK; self.k = KQ[kind]
+        t = lambda a, ty: torch.from_numpy(np.ascontiguousarray(a).astype(ty)).to(dev); d, dm, ls, lm, idx = unpack_k(kind, raw)
+        self.d, self.dm = (t(x, np.float32).view(B, N, self.nb) for x in (d, dm)); self.ls, self.lm = (t(x, np.float32).view(B, N, -1) for x in (ls, lm))
+        self.unit = t(idx, np.float32).view(B, N, K) - self.k["zero"]
+        self.W = W.to(dev).float(); H = H.to(dev).float(); m = H.diagonal(dim1=-2, dim2=-1).mean(-1).clamp_min(1e-20)
+        self.H = H / m[:, None, None]; self.H.diagonal(dim1=-2, dim2=-1).add_(damp); self.Q = self.value(); self.resync()
+
+    def parts(self):
+        """per column: (scale before d, offset before dmin)"""
+        s = self.c["sub"]; return self.ls.repeat_interleave(s, -1) * self.unit, self.lm.repeat_interleave(s, -1)
+
+    def value(self): a, b = self.parts(); return self.d.repeat_interleave(QK, -1) * a - self.dm.repeat_interleave(QK, -1) * b
+
+    def codes(self, short=0):
+        z, top = -self.k["zero"], self.k["levels"] - 1 - self.k["zero"]; sub = self.c["sub"]; per = QK // sub
+        s, m = self.d.repeat_interleave(per, -1) * self.ls, self.dm.repeat_interleave(per, -1) * self.lm
+        for a in self.windows(1):
+            # one column has one best real value, and the levels are evenly spaced: the nearest one is the best one
+            h = self.H[:, a, a][:, None]; q = self.Q[..., a]; r = self.R[..., a]; sa, ma = s[..., a // sub], m[..., a // sub]
+            k = torch.round((q - r / h + ma) / torch.where(sa == 0, torch.ones_like(sa), sa)).clamp(z, top); x = sa * k - ma; dl = x - q
+            take = (dl * dl * h + 2 * dl * r < -1e-9) & (sa != 0) & (k != self.unit[..., a]); self.put(a, a + 1, x[..., None], take)
+            self.unit[..., a] = torch.where(take, k, self.unit[..., a])
+
+    def scales(self):
+        sub = self.c["sub"]; per = QK // sub; six = self.kind == "Q6_K"
+        # Q6_K's scale has 256 steps: the 33 around the one it has are tried (each sweep can move on from there)
+        lv = torch.arange(-16, 17, device=self.Q.device).float() if six else torch.arange(64, device=self.Q.device).float()
+        for a in self.windows(sub):
+            # every scale the block can store, each with the offset that suits it best
+            i, b = a // sub, a + sub; u = self.unit[..., a:b]; H = self.H[:, a:b, a:b]; R = self.R[..., a:b]; d, dm = self.d[..., i // per], self.dm[..., i // per]
+            uH = u @ H; uu, ur = (uH * u).sum(-1), (u * R).sum(-1); L = (self.ls[..., i, None] + lv).clamp(-128, 127) if six else lv.expand(*d.shape, -1); ds = d[..., None] * (L - self.ls[..., i, None]); lm = self.lm[..., i, None].expand_as(ds); do = torch.zeros_like(ds)
+            if not six:
+                uo, oo, ro = uH.sum(-1), H.sum((-2, -1))[:, None].clamp_min(1e-30), R.sum(-1); safe = torch.where(dm == 0, torch.ones_like(dm), dm)[..., None]
+                lm = torch.where(dm[..., None] == 0, lm, torch.round(lm + (ds * uo[..., None] + ro[..., None]) / oo[..., None] / safe).clamp(0, 63)); do = dm[..., None] * (lm - self.lm[..., i, None])
+            cost = ds * ds * uu[..., None] + 2 * ds * ur[..., None]
+            if not six: cost = cost + do * do * oo[..., None] - 2 * ds * do * uo[..., None] - 2 * do * ro[..., None]
+            m, k = cost.min(-1); take = m < -1e-9; nl, no = L.gather(-1, k[..., None])[..., 0], lm.gather(-1, k[..., None])[..., 0]
+            self.put(a, b, (d * nl)[..., None] * u - (dm * no)[..., None], take); self.ls[..., i] = torch.where(take, nl, self.ls[..., i]); self.lm[..., i] = torch.where(take, no, self.lm[..., i])
+        A, O = self.parts()
+        for a in self.windows(QK):  # the block's own scale and offset together, at the f16 values they are stored as
+            i, b = a // QK, a + QK; x, o = A[..., a:b], O[..., a:b]; H = self.H[:, a:b, a:b]; R = self.R[..., a:b]; d, dm = self.d[..., i], self.dm[..., i]
+            xH = x @ H; xx, xr = (xH * x).sum(-1), (x * R).sum(-1); xo, oo, ro = (xH * o).sum(-1), ((o @ H) * o).sum(-1), (o * R).sum(-1)
+            det = xx * oo - xo * xo; both = det > 1e-6 * xx * oo; safe = torch.where(both, det, torch.ones_like(det))
+            gd = torch.where(both, (-xr * oo + ro * xo) / safe, -xr / xx.clamp_min(1e-30)); go = torch.where(both, (ro * xx - xr * xo) / safe, torch.zeros_like(det))
+            nd, no = (d + gd).half().float(), (dm + go).half().float(); e, g = nd - d, no - dm
+            take = (e * e * xx + g * g * oo - 2 * e * g * xo + 2 * e * xr - 2 * g * ro < -1e-9) & torch.isfinite(nd) & torch.isfinite(no) & (no >= 0) & (nd != 0)
+            self.put(a, b, nd[..., None] * x - no[..., None] * o, take); self.d[..., i] = torch.where(take, nd, d); self.dm[..., i] = torch.where(take, no, dm)
+        self.Q = self.value(); self.resync()
+
+    def raw(self):
+        f = lambda t, w: t.reshape(-1, w).cpu().numpy(); n = QK // self.c["sub"]
+        return pack_k(self.kind, self.d.reshape(-1).cpu().numpy(), self.dm.reshape(-1).cpu().numpy(), f(self.ls, n).astype(np.int64), f(self.lm, n).astype(np.int64), f(self.unit + self.k["zero"], QK))
+
+
 def improve(kind, raw, W, H, dev="cpu", sweeps=4, damp=0.3, tol=0.002):
     """raw blocks of matrices W [B, N, K] with input Hessians H [B, K, K] -> (new raw blocks, loss before [B], after [B])"""
-    m = Mat(kind, raw, W, H, dev, damp); first = last = m.loss(); keep = raw
+    m = (MatK if KIND[kind]["affine"] else Mat)(kind, raw, W, H, dev, damp); first = last = m.loss(); keep = raw
     if KIND[kind]["flat"]: m.restart(); last = m.loss().clamp_min(first)  # the start is chosen on the diagonal; the sweeps must still win
     for _ in range(sweeps):
         m.scales(); m.codes(); m.scales(); now = m.loss()
