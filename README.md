@@ -291,8 +291,9 @@ NariQ authors.
 
 - **A rival is ahead on Qwen 4.** ISTA DASLab's GSQ-RCO file is closer to the full model than our 3-bit file. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
-- **Only the main layers are planned.** The word tables and small matrices are copied from the llama.cpp file. On Qwen 4 the joining matrices matter a lot,
-  and our files squeeze them too hard.
+- **Small parts and tables are not planned.** Since 22 December the program keeps the small matrices between layers (`hc_*` on Qwen 4) at 8 bits, inside
+  the same file size. That is tested on a tiny made-up model only. Our released Qwen 4 files are older and squeeze them too hard. Word tables are
+  copied from the llama.cpp file.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
 - **The packaged program has made one file**, on a processor, from a 0.6B model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
 - **Two full-size models have come out ahead, one has not.** Expect some models to tie or lose. The report tells you.
