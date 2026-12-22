@@ -241,7 +241,7 @@ def make(a, say=print, tell=None):
 
     def do_round():
         with open(W("plan.json"), encoding="utf-8") as f:
-            if not set(json.load(f)["types"]) & {"IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4"}:
+            if not set(json.load(f)["types"]) & {"IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q4_K", "Q5_K", "Q6_K"}:
                 return {"used": False, "why": "the plan has no type this rounding works on"}
         core.python("iq_round.py", ["--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", rx, "--report", W("round.json")], W("logs", "round.log"), ll.env())
         r = measure.kld(ll, ref, wiki["valid"], {"plan": plan, "rounded": rounded}, work, pchunks, tctx, "probe")
