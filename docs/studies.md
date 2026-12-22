@@ -295,9 +295,10 @@ measured on the Uncensored version: the two models differ in 78 of the 340 plann
 ## 19. Against a GSQ-RCO file
 
 ISTA DASLab publish [Qwen 4 35B-A3B at IQ3_XXS](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF), made with GSQ rounding and RCO's choice of
-types. We scored it on the same texts, against the same full model. Sizes leave out the n-gram table: theirs is stored at 8 bits, ours at 4.
+types. We scored it on the same texts, against the same full model. Every file has its full word table (the n-gram table): 21.8 GB at 8 bits in
+theirs, 11.5 GB at 4 bits in ours. The full download is 37.3 GB for theirs, in two files, and 25.8 GB for ours, in one.
 
-| File | Size without the table | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
+| File | Model part | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
 |---|---|---|---|---|---|
 | **ISTA DASLab, GSQ-RCO** | 15.53 GB | **0.1158 ± 0.0016** | **86.8%** | **0.1279 ± 0.0027** | 168 t/s |
 | Our plan at their size, ordinary rounding, their word tables | 15.53 GB | 0.1381 ± 0.0018 | 85.4% | 0.1577 ± 0.0031 | 170 t/s |
@@ -310,7 +311,7 @@ it does not compare the two plans alone. Our plan with our rounding at that size
 
 The same file by ISTA DASLab, with the parts WickTrim doesn't plan (word tables and small matrices) taken from our file.
 
-| File | Size without the table | KLD, wikitext-2 | Same top word | KLD, source code |
+| File | Model part | KLD, wikitext-2 | Same top word | KLD, source code |
 |---|---|---|---|---|
 | ISTA DASLab, as published | 15.53 GB | **0.1158 ± 0.0016** | **86.8%** | **0.1279 ± 0.0027** |
 | Their planned layers, everything else from our file | 14.36 GB | 0.1651 ± 0.0020 | 83.8% | 0.1849 ± 0.0036 |
