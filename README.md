@@ -83,7 +83,7 @@ same weights with an importance matrix.
 | Muse Glimmer 1.5 30B | 11.50 GB (IQ3_XXS) | **0.068** | 0.105 | better, on the second try (the first: 0.345) |
 | Muse Glimmer 1.5 30B | 16.94 GB (Q4_K_M) | **0.008** | 0.017 | better, 54 against 52 tokens a second |
 | Muse Glimmer 1.5 30B | 19.81 GB (Q5_K_M) | **0.003** | 0.005 | better, 48 against 46 tokens a second |
-| Muse Glimmer 1.5 30B | 15.26 GB (IQ4_XS) | **0.014** | 0.022 | closer, but **too slow**: 89% of the speed, not published |
+| Muse Glimmer 1.5 30B | 15.26 GB (IQ4_XS) | **0.014** | 0.022 | **failed on speed**: closer, but 89% of the speed; not published |
 | Muse Glimmer 1.5 30B, first try | 15.26 GB (IQ4_XS) | 0.125 | **0.022** | **worse**, made before we checked prices on real layers |
 | Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
@@ -105,11 +105,16 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 |---|---|---|---|
 | **ISTA DASLab, GSQ-RCO** | 15.53 GB | **0.116** | **0.128** |
 | Our plan at their size, without our learned rounding | 15.53 GB | 0.138 | 0.158 |
-| Their planned layers, with our word tables and small matrices | 14.36 GB | 0.165 | 0.185 |
+| Their planned layers, with everything else from our file | 14.36 GB | 0.165 | 0.185 |
 | Our released 3-bit file | 14.29 GB | 0.160 | 0.189 |
 
-Their file has learned rounding and our plan in the second row does not, so this doesn't compare the two plans alone. The third row shows that
-the parts WickTrim doesn't plan yet account for much of their lead ([study 19](docs/studies.md#19-against-a-gsq-rco-file)).
+Their file has learned rounding and our plan in the second row does not, so this doesn't compare the two plans alone. The rows
+are in [study 19](docs/studies.md#19-against-a-gsq-rco-file).
+
+**Most of their lead comes from one small group of tensors that WickTrim doesn't plan yet**, the joining matrices (`hc_*`). Our file keeps them at
+IQ3_XXS in 0.13 GB, as llama.cpp's recipe does, and theirs at Q8_0 in 0.36 GB. With their joining matrices put into our file, its KLD fell from 0.161 to
+0.109 on wikitext, and from 0.189 to 0.133 on code. That is a mixed test file, not one of ours and not a release. Our released Qwen 4 files still have the
+squeezed matrices ([study 22](docs/studies.md#22-which-part-makes-the-difference)).
 
 ### All our studies
 
@@ -129,8 +134,10 @@ the parts WickTrim doesn't plan yet account for much of their lead ([study 19](d
 | [Cascade 3 at 14 GB](docs/studies.md#17-cascade-3-at-14-gb) | Do real prices and rounding fix it? | **better** | 78% closer than our own plain mix of that size. The rounding did it |
 | [Qwen 4 35B-A3B, four sizes](docs/studies.md#18-qwen-4-at-four-sizes) | Does it hold from 3 to 5 bits? | **better** | 40%, 36%, 41% and 22% closer. The last three write 3% to 6% slower |
 | [Against a GSQ-RCO file](docs/studies.md#19-against-a-gsq-rco-file) | Are we ahead of the best rival? | **worse** | our plan, without rounding, drifts 19% more at the same size |
-| [Their file, our tables](docs/studies.md#20-their-file-with-our-tables) | Where does their lead come from? | much of it is outside the plan | with our word tables and small matrices it is about level with ours |
-| [Glimmer 1.5, three more sizes](docs/studies.md#21-glimmer-at-three-more-sizes) | Does the fix hold at 4 and 5 bits? | **better, too slow** | 52% and 37% closer at Q4_K_M and Q5_K_M sizes. The IQ4_XS size writes 11% slower |
+| [Their file, our tables](docs/studies.md#20-their-file-with-our-tables) | Where does their lead come from? | **outside the plan** | with the unplanned parts of our file it is about level with ours |
+| [Glimmer 1.5, three more sizes](docs/studies.md#21-glimmer-at-three-more-sizes) | Does the fix hold at 4 and 5 bits? | **better, failed on speed** | 52% and 37% closer at Q4_K_M and Q5_K_M sizes. The IQ4_XS size writes 11% slower |
+| [Which part makes the difference](docs/studies.md#22-which-part-makes-the-difference) | Which unplanned part gives them the lead? | **the joining matrices** | they take our file from 0.161 to 0.109. The word tables hardly matter |
+| [Fewer bits for rows read least](docs/studies.md#23-fewer-bits-for-rows-read-least) | Can the word table mix 8 and 2 bits? | **no gain** yet | a small cost in drift, but the plain 4-bit table is smaller and as good |
 | [Learned rounding](docs/studies.md#11-learned-rounding) | Better codes at the same types and bytes? | **better** | another 10% on wikitext. On code, about the size of the error |
 | [Tuning with forward passes](docs/studies.md#12-tuning-with-forward-passes) | Can the finished file be tuned cheaply? | **no gain** | 4% closer on a small model, nothing on Qwen 4 |
 | [This program](docs/studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
@@ -283,7 +290,8 @@ NariQ authors.
 
 - **A rival is ahead on Qwen 4.** ISTA DASLab's GSQ-RCO file is closer to the full model than our 3-bit file. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
-- **Only the main layers are planned.** The word tables and small matrices are copied from the llama.cpp file, and on Qwen 4 they matter.
+- **Only the main layers are planned.** The word tables and small matrices are copied from the llama.cpp file. On Qwen 4 the joining matrices matter a lot,
+  and our files squeeze them too hard.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
 - **The packaged program has made one file**, on a processor, from a 0.6B model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
 - **Two full-size models have come out ahead, one has not.** Expect some models to tie or lose. The report tells you.
@@ -295,7 +303,7 @@ NariQ authors.
 
 ## What is next
 
-Full-size runs with this program, the word tables and small matrices as part of the plan, finished files judged on held-out jobs, and speed as part of the plan.
+Full-size runs with this program, the joining matrices and other small parts as part of the plan, finished files judged on held-out jobs, and speed as part of the plan.
 
 ## In this repository
 

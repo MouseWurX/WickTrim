@@ -30,7 +30,9 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 18 | [Qwen 4 at four sizes](#18-qwen-4-at-four-sizes) | Qwen 4 35B-A3B | 22 Dec | **better** at all four; three of them write slower |
 | 19 | [Against a GSQ-RCO file](#19-against-a-gsq-rco-file) | Qwen 4 35B-A3B | 22 Dec | **worse** |
 | 20 | [Their file with our tables](#20-their-file-with-our-tables) | Qwen 4 35B-A3B | 22 Dec | their lead shrinks to about nothing |
-| 21 | [Glimmer at three more sizes](#21-glimmer-at-three-more-sizes) | Muse Glimmer 1.5 30B | 22 Dec | **better** at two; the third was closer but too slow |
+| 21 | [Glimmer at three more sizes](#21-glimmer-at-three-more-sizes) | Muse Glimmer 1.5 30B | 22 Dec | **better** at two; the third **failed on speed** |
+| 22 | [Which part makes the difference](#22-which-part-makes-the-difference) | Qwen 4 35B-A3B | 22 Dec | the joining matrices explain the gap of study 19 |
+| 23 | [Fewer bits for rows read least](#23-fewer-bits-for-rows-read-least) | Qwen 4 35B-A3B | 22 Dec | **no gain** yet over a plain 4-bit table |
 
 ## 1. Better rounding on trellis codes
 
@@ -242,7 +244,7 @@ shrink it, against the same file with its table untouched.
 | Only the rows seen in our own chats | up to 89% of the rows | 0.553 | 0.737 |
 | No table | all of it | 1.687 | 1.803 |
 
-Dropping rows that are rarely read costs far too much. Fewer bits is a real trade.
+Dropping rows that are rarely read costs far too much. Fewer bits is a real trade. Study 23 tries fewer bits for some rows only.
 
 ## 17. Cascade 3 at 14 GB
 
@@ -314,8 +316,8 @@ The same file by ISTA DASLab, with the parts WickTrim doesn't plan (word tables 
 | Their planned layers, everything else from our file | 14.36 GB | 0.1651 ± 0.0020 | 83.8% | 0.1849 ± 0.0036 |
 | Our released 3-bit file | 14.29 GB | 0.1600 ± 0.0020 | 84.1% | 0.1893 ± 0.0036 |
 
-Their lead is gone: ours is 3% lower on wikitext, and the gap on code is within the error. So the parts we leave alone account for much of it. We
-have not yet measured which of them matters most.
+Their lead is gone: ours is 3% lower on wikitext, and the gap on code is within the error. So the parts we leave alone account for much of it.
+Study 22 finds out which.
 
 ## 21. Glimmer at three more sizes
 
@@ -336,6 +338,41 @@ Muse Glimmer 1.5 30B with the corrected prices of study 13, on one A100. Each fi
 - **37%, 52% and 37% closer** on wikitext, and 28%, 47% and 32% on code.
 - **The IQ4_XS size failed our speed rule.** It writes at 89% of llama.cpp's speed and the rule asks for at least 97%, so it was not published.
 - **Not compared:** ISTA DASLab's GSQ-RCO files of this model.
+
+## 22. Which part makes the difference
+
+Study 20 the other way round: our released 3-bit Qwen 4 file, with one group of parts at a time taken from ISTA DASLab's file. This ran on another card, so
+the two starting files score slightly differently from study 19.
+
+| Our 3-bit file with | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|
+| nothing swapped | 0.1609 ± 0.0020 | 83.7% | 0.1890 ± 0.0036 |
+| their n-gram table (8 bits) | 0.1592 ± 0.0020 | 83.8% | 0.1876 ± 0.0036 |
+| their token table | 0.1589 ± 0.0020 | 83.8% | 0.1885 ± 0.0036 |
+| **their joining matrices** | **0.1086 ± 0.0015** | **87.0%** | **0.1328 ± 0.0027** |
+| all three | 0.1069 ± 0.0015 | 87.1% | 0.1303 ± 0.0027 |
+| ISTA DASLab's own file | 0.1165 ± 0.0016 | 86.7% | 0.1284 ± 0.0027 |
+
+- **The joining matrices are nearly the whole gap.** They are small tensors named `hc_*`. Our file keeps them at IQ3_XXS in 0.13 GB, as llama.cpp's
+  recipe does. Theirs keeps them at Q8_0 in 0.36 GB.
+- **The two word tables hardly matter**: each swap is within the error.
+- **This is a mixed test file, not a release**, and part of it is their work, so it is not a win over their file. Our released Qwen 4 files still have the
+  squeezed matrices. New files with better ones are unproven in our lab, as we have yet to test.
+
+## 23. Fewer bits for rows read least
+
+We counted which of the 160 million rows of Qwen 4's n-gram table are read in 78 million tokens of varied Latin-script text and code, then rounded the
+rows read least to 2 bits and kept the others at 8. The rest of the file is our released 3-bit file.
+
+| Rows at 2 bits | Table size | KLD, wikitext-2 | KLD, source code |
+|---|---|---|---|
+| none | 21.76 GB | 0.1592 ± 0.0020 | 0.1876 ± 0.0036 |
+| the 34 million never read | 18.39 GB | 0.1606 ± 0.0020 | 0.1857 ± 0.0035 |
+| the 86 million read least | 13.17 GB | 0.1651 ± 0.0021 | 0.1871 ± 0.0035 |
+| all 160 million | 5.76 GB | 0.1773 ± 0.0023 | 0.2074 ± 0.0039 |
+
+The plain 4-bit table of our released file takes 11.52 GB, less than either mix, and scores 0.1609. So the mix has no advantage yet. The sizes of the two mixes
+are worked out, not from real files: a table with two types needs support that llama.cpp doesn't have.
 
 ## Tried, with no result
 
