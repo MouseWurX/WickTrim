@@ -99,14 +99,15 @@ In the last row, llama.cpp's own planner reached 0.463 at the same size, and its
 ### Against GSQ-RCO
 
 [ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
-**is closer to the full model than ours**. Sizes here leave out the n-gram table, which sits in main memory.
+**is closer to the full model than ours**. Every file has its full word table (the n-gram table), which can stay in main
+memory, so the table shows the model part and the word table side by side.
 
-| File | Size without the table | KLD, wikitext-2 | KLD, source code |
-|---|---|---|---|
-| **ISTA DASLab, GSQ-RCO** | 15.53 GB | **0.116** | **0.128** |
-| Our plan at their size, without our learned rounding | 15.53 GB | 0.138 | 0.158 |
-| Their planned layers, with everything else from our file | 14.36 GB | 0.165 | 0.185 |
-| Our released 3-bit file | 14.29 GB | 0.160 | 0.189 |
+| File | Full download | Model part + word table | KLD, wikitext-2 | KLD, source code |
+|---|---|---|---|---|
+| **ISTA DASLab, GSQ-RCO** | 37.3 GB, two files | 15.5 + 21.8 GB (8 bits) | **0.116** | **0.128** |
+| Our plan at their size, without our learned rounding | 37.3 GB | 15.5 + 21.8 GB (8 bits) | 0.138 | 0.158 |
+| Their planned layers, with everything else from our file | 25.9 GB | 14.4 + 11.5 GB (4 bits) | 0.165 | 0.185 |
+| Our released 3-bit file | 25.8 GB, one file | 14.3 + 11.5 GB (4 bits) | 0.160 | 0.189 |
 
 Their file has learned rounding and our plan in the second row does not, so this doesn't compare the two plans alone. The rows
 are in [study 19](docs/studies.md#19-against-a-gsq-rco-file).
