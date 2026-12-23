@@ -112,10 +112,12 @@ against a BF16 file you converted from the original weights.
 - **What that means for scores.** None of the 163 questions we judge finished models on was used for the prices, but some tuning questions are of
   the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine. The prices
   and the rounding never read either.
-- **Two plans did lean on the Wikipedia test text.** Glimmer's prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
-  ([script](../runs/glimmer-layer-check/glimprobe.sh)). The three mixed Cascade files (15.19, 16.00 and 17.00 GB) were planned from the scores of our finished
-  files on that same part. So the Wikipedia scores of these files may look a little better than on text we never used. Their code scores don't have this problem, and neither
-  do the plans of Qwen 4 and of the other Cascade files.
+- **The Glimmer plans did lean on the Wikipedia test text.** Their prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
+  ([script](../runs/glimmer-layer-check/glimprobe.sh)). So Glimmer's Wikipedia scores may look a little better than on text we never used. Its code scores don't have this problem.
+- **Cascade's layer check used another part.** Its single layers were scored on wikitext-2's validation part ([script](../runs/cascade-14gb/casround.sh)), which shares no
+  paragraph with the test part. The 14.31 GB plan used nothing from the test part. The three mixed files (15.19, 16.00 and 17.00 GB) used four numbers from it, the finished files'
+  own scores, to weigh one type against another ([`casplan.py`](../runs/cascade-sizes/casplan.py)). With those files' code scores in their place, the 15.19 GB plan comes out the same, and 9 and 18 of
+  the 46 weights change in the other two.
 - **The Qwen 4 prices were measured on another version.** They come from Qwen 4 35B-A3B Uncensored. The plans were then used on Qwen's own
   weights. Its joining matrices were raised to 8 bits or more afterwards, outside the plan.
 - **Half of the rounding text is our own source code.** The rounding read 24 pieces of wikitext-2's train part and 24 of [Bob](https://github.com/MouseWurX/Bob)'s source, fetched at a fixed
