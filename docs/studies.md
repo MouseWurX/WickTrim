@@ -48,6 +48,9 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 36 | [The program with the stop check](#36-the-program-with-the-stop-check) | Qwen3 0.6B | 23 Dec | closer on text and code, but **slower** than the file from llama.cpp's planner |
 | 37 | [NemoChonk with smaller types outside the experts](#37-nemochonk-with-smaller-types-outside-the-experts) | NemoChonk Nano 95B-A7B | 23 Dec | **better** than Xylolabs' 2-bit file, and 0.9 GB smaller; released |
 | 38 | [Three bigger sizes of NemoChonk](#38-three-bigger-sizes-of-nemochonk) | NemoChonk Nano 95B-A7B | 23 Dec | **better** at 40 GB than two makers' 41.4 GB files; no rival scored near 34 or 46 GB; released |
+| 39 | [What Glimmer's parts really cost](#39-what-glimmers-parts-really-cost) | Muse Glimmer 1.5 30B | 23 Dec | the prices were wrong inside the layers too; a new plan is **better** by 14% |
+| 40 | [Glimmer planned again at three sizes](#40-glimmer-planned-again-at-three-sizes) | Muse Glimmer 1.5 30B | 23 Dec | **better** than Xylolabs' files on code, **worse** on Wikipedia; two of three on hold |
+| 41 | [Forward tune on the remade Glimmer file](#41-forward-tune-on-the-remade-glimmer-file) | Muse Glimmer 1.5 30B | 23 Dec | **better**, most on Wikipedia; released |
 
 ## 1. Better rounding on trellis codes
 
@@ -202,7 +205,7 @@ only 0.42 on new text. Stronger damping (0.3 in place of 0.01) brought new text 
 
 Tuning a finished file's norms and scales without gradients. On llama.cpp's IQ2_XXS of Qwen3.5 4B it helped a little (0.5585 to
 0.5346). On our Qwen 4 files it did not: at 3 bits no round helped; at 4 bits the tuned file tied the untuned one
-(0.0662 against 0.0661). Nothing was released from it.
+(0.0662 against 0.0661). Nothing was released from it. It did help a Glimmer file later ([study 41](#41-forward-tune-on-the-remade-glimmer-file)).
 
 ## 13. Plain GGUF, dense: corrected prices
 
@@ -216,6 +219,7 @@ Muse Glimmer 1.5 30B again, 11.50 GB, with the price list put on the scale of th
 
 The six layers were measured on the same wikitext test, so the code column is the cleaner check of the plan. This program measures its
 layers on a separate part of wikitext-2. Study 21 tries larger sizes.
+This was our released 3-bit file until [study 41](#41-forward-tune-on-the-remade-glimmer-file) replaced it.
 
 ## 14. The program, start to finish
 
@@ -753,6 +757,109 @@ The same fresh texts; the 29.83 GB file scored the same as in study 34, so both 
 - **Speeds** are the middle of three rounds in turns on one A100, against each other. We timed no plain file and no rival there.
 - The prices were off by up to 78 times between layers, against a limit of 8, and were corrected with eight layers before any plan, as in study 33. Those layers were scored on our two usual texts, so go by the fresh scores.
 - The 34 and 46 GB plans can be [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes).
+
+## 39. What Glimmer's parts really cost
+
+Xylolabs' file beat ours at the same size (studies [29](#29-glimmer-beside-public-gsq-rco-files) and [34](#34-two-files-on-fresh-text)), and its header shows more bytes for feed-forward and fewer for attention, a mix
+that our prices called worse. Our check in study 9 had only ever measured whole layers. So we squeezed twelve groups of matrices to IQ2_XXS one at a time, starting from Xylolabs' types, and compared what each really
+cost with what our prices said. Everything here has llama.cpp's ordinary rounding. One A100, $3.53.
+
+| Group | Our prices said | KLD added, wikitext-2 | KLD added, source code |
+|---|---|---|---|
+| Attention, front third | 0.0255 | 0.0113 (0.44 times) | 0.0051 (0.20) |
+| Attention, middle third | 0.0624 | 0.0697 (1.12) | 0.0472 (0.76) |
+| Attention, back third | 0.0345 | 0.0572 (1.66) | 0.0431 (1.25) |
+| Feed-forward, front third | 0.0132 | 0.0129 (0.98) | 0.0047 (0.36) |
+| Feed-forward, middle third | 0.0624 | 0.1012 (1.62) | 0.0711 (1.14) |
+| Feed-forward, back third | 0.1478 | 0.1468 (0.99) | 0.1015 (0.69) |
+
+Six more groups, by kind of matrix, are in the script's scores. With all twelve in the prices, we planned again at the bytes of our file:
+
+| 11.50 GB, ordinary rounding | KLD, wikitext-2 | KLD, source code |
+|---|---|---|
+| our first plan (study 13) | 0.0802 ± 0.0012 | 0.0556 ± 0.0013 |
+| Xylolabs' types (11.48 GB) | 0.0752 ± 0.0011 | 0.0529 ± 0.0012 |
+| **new plan** | **0.0689 ± 0.0010** | **0.0465 ± 0.0011** |
+
+- **The prices were wrong inside the layers too.** The new plan drifts 14% less than our first on wikitext and 16% less on code, before any learned rounding.
+- **These two texts helped to price the new plan**, so they flatter it. Study 40 has fresh ones.
+- Two other ways to use the measurements, one more careful and one for code only, came out within 2% on wikitext and 6% on code.
+- Scripts and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimsplit.sh`), [`glimmer-split`](../runs/scores/glimmer-split-wiki.tsv).
+
+## 40. Glimmer planned again at three sizes
+
+The new prices at 11.50 GB, and at the sizes of Xylolabs' next two files. All matrices were rounded with our learned rounding, on a text that was now one third C and C++. One A100, $11.19. First on our usual texts, which helped with the plan:
+
+| Size | File | KLD, wikitext-2 | KLD, source code | Writing speed |
+|---|---|---|---|---|
+| 11.50 GB | **WickTrim** | 0.0710 ± 0.0012 | **0.0355 ± 0.0010** | 106% |
+| | the same plan, ordinary rounding | **0.0689 ± 0.0010** | 0.0465 ± 0.0011 | |
+| | llama.cpp IQ3_XXS | 0.1073 ± 0.0015 | 0.0820 ± 0.0018 | |
+| 12.42 GB | **WickTrim** | **0.0477 ± 0.0009** | **0.0248 ± 0.0007** | 115% |
+| | the same plan, ordinary rounding | 0.0485 ± 0.0009 | 0.0327 ± 0.0009 | |
+| 12.70 GB | llama.cpp IQ3_S | 0.0661 ± 0.0009 | 0.0507 ± 0.0012 | |
+| 14.10 GB | **WickTrim** | **0.0230 ± 0.0005** | **0.0134 ± 0.0004** | 98% |
+| | the same plan, ordinary rounding | 0.0250 ± 0.0004 | 0.0170 ± 0.0004 | |
+| 13.86 GB | llama.cpp Q3_K_M | 0.0632 ± 0.0009 | 0.0520 ± 0.0013 | |
+
+Then on the fresh texts of [study 34](#34-two-files-on-fresh-text), which neither the plan nor the rounding read. Our first file scored the same as it did there, so both runs are one test:
+
+| Download | File | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|---|
+| 11.48 GB | Xylolabs, IQ2_XS | **0.0850 ± 0.0013** | 0.0928 ± 0.0019 | 0.1006 ± 0.0018 |
+| 11.50 GB | **WickTrim, new plan** | 0.1090 ± 0.0018 | **0.0735 ± 0.0017** | **0.0943 ± 0.0018** |
+| 11.50 GB | WickTrim, first file | 0.1006 ± 0.0016 | 0.1015 ± 0.0021 | 0.1171 ± 0.0022 |
+| 12.42 GB | Xylolabs, IQ3_XXS | **0.0562 ± 0.0009** | 0.0656 ± 0.0015 | 0.0670 ± 0.0013 |
+| 12.42 GB | **WickTrim** | 0.0747 ± 0.0014 | **0.0515 ± 0.0013** | **0.0662 ± 0.0014** |
+| 14.10 GB | Xylolabs, Q3_K_XL | **0.0308 ± 0.0006** | 0.0351 ± 0.0010 | 0.0384 ± 0.0008 |
+| 14.10 GB | **WickTrim** | 0.0344 ± 0.0007 | **0.0263 ± 0.0008** | **0.0321 ± 0.0007** |
+
+- **Better than Xylolabs' files on C code, by 21% to 25%, and worse on Wikipedia, by 28%, 33% and 11%.** On other code ours drift 6%, 1% and 17% less; the 1% is within the error.
+- **The rounding helped code and not Wikipedia.** At 11.50 GB it took 24% off the drift on code and added 3% on wikitext. We suspect the new rounding text. That is unproven in our lab, as we have yet to test.
+- All three got 10 of 10 short questions right, and none of their 4 long replies looped.
+- New plans for the Q4_K_M and Q5_K_M sizes, with ordinary rounding, came out 3% closer to 11% further than the ones we published, so those files stay.
+- **The 12.42 and 14.10 GB files are not released** until we know why Wikipedia lags. The 11.50 GB one went on to study 41.
+- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimre.sh`, `glimplan.py`, `fresh.json`), [`glimmer-remade`](../runs/scores/glimmer-remade-wiki.tsv).
+
+## 41. Forward tune on the remade Glimmer file
+
+[`forward_tune.py`](../src/wicktrim/scripts/forward_tune.py) is the step of [study 12](#12-tuning-with-forward-passes): it compares how loud each channel is in the full model and in the finished file, and turns the file's channels up or
+down to match. No training, and the same types, bytes and speed. It worked from text of its own, half wikitext-2 and half code in 14 languages, and kept two of three rounds. We had decided beforehand to keep the tuned file only if
+it drifted less on all three fresh texts.
+
+| 11.50 GB | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|
+| before | 0.1090 ± 0.0018 | 0.0735 ± 0.0017 | 0.0943 ± 0.0018 |
+| **after, released** | **0.0975 ± 0.0017** | **0.0720 ± 0.0017** | **0.0910 ± 0.0018** |
+
+- **11% less drift on Wikipedia, 2% on C code and 4% on other code.** The first is well past the error, the other two are within it.
+- **Beside Xylolabs' file of the same size**: 15% more drift on Wikipedia, 22% less on C code and 10% less on other code. For plain English theirs is the better file, for code ours.
+- **Beside our first file**, which it replaces: 29% and 22% less drift on code, and about level on Wikipedia (3% less, within the error).
+- **Beside ISTA DASLab's IQ3_S**, which takes the same room on the card: 9%, 35% and 29% less.
+- It writes at the same speed as before the tune (99.9%). It got 10 of 10 short questions right and none of its 4 long replies looped, the same as before.
+- It is the first tune that was worth releasing. On two Qwen 4 files it had found nothing.
+
+We also scored both files on 14 programming languages, one public project each, 8 pieces of 2,048 tokens (7 for CUDA). "Clear" means the gap is outside the 95% range of the piece by piece difference:
+
+| Language | WickTrim | Xylolabs, IQ2_XS | Difference |
+|---|---|---|---|
+| Bash | 0.0299 | 0.0406 | 26% less, clear |
+| C++ | 0.0607 | 0.0776 | 22% less, clear |
+| Rust | 0.0628 | 0.0795 | 21% less, clear |
+| C# | 0.0498 | 0.0613 | 19% less, clear |
+| CUDA | 0.0471 | 0.0579 | 19% less |
+| TypeScript | 0.0539 | 0.0645 | 16% less, clear |
+| C | 0.0687 | 0.0804 | 15% less |
+| PowerShell | 0.0488 | 0.0570 | 14% less, clear |
+| SQL | 0.0252 | 0.0284 | 11% less, clear |
+| Go | 0.1123 | 0.1257 | 11% less, clear |
+| JavaScript | 0.0399 | 0.0439 | 9% less |
+| Python | 0.0846 | 0.0917 | 8% less, clear |
+| Java | 0.0370 | 0.0400 | 7% less |
+| HTML and CSS | 0.0951 | 0.0898 | 6% more |
+
+Ours drifts less in 13 of 14, clearly in 9, and 13% less over all of them together (0.0584 ± 0.0009 against 0.0671 ± 0.0008). The samples are small and there are 14 comparisons, so one clear row alone means little.
+We measured closeness here, not whether the code works. Script and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimcode.sh`, `fresh.json`).
 
 ## Tried, with no result
 

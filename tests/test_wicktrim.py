@@ -333,7 +333,7 @@ def test_the_published_plans_come_out_of_the_published_prices():
     import sys
     p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
     lines = [x for x in p.stdout.split("\n") if x]
-    assert p.returncode == 0 and len(lines) == 15 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
+    assert p.returncode == 0 and len(lines) == 16 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
 
 
 def test_the_in_between_qwen4_plans_come_out_as_used():
@@ -395,3 +395,25 @@ def test_a_remade_plan_is_the_one_reported(tmp_path):
 def test_the_file_to_beat_has_a_name_of_its_own():
     assert make.beat_name("x/other-IQ3_S.gguf", {}) == "other-IQ3_S"
     assert make.beat_name("WickTrim.gguf", {}) == "WickTrim (to beat)"
+
+
+def test_forward_tune_turns_the_right_channels_by_the_right_amount():
+    np = pytest.importorskip("numpy")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("forward_tune", os.path.join(core.FOLDER, "forward_tune.py"))
+    T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
+    # Q8_0: 32 weights a block, one f16 scale in front of 32 whole numbers
+    scales, codes = np.array([[1.0, 2.0], [0.5, 4.0]], np.float16), np.arange(128, dtype=np.int8).reshape(2, 2, 32)
+    raw = np.concatenate([scales[..., None].view(np.uint8), codes.view(np.uint8)], -1).reshape(2, -1)
+    assert T.scale_rows("Q8_0", 34, 2, raw, np.array([1.25, 0.8]))
+    blocks = raw.reshape(2, 2, 34)
+    assert np.allclose(np.ascontiguousarray(blocks[..., :2]).view(np.float16)[..., 0], [[1.25, 2.5], [0.4, 3.2]], atol=2e-3)
+    assert (blocks[..., 2:].view(np.int8) == codes).all()      # the codes stay as they are
+    assert not T.scale_rows("Q1_X", 34, 2, raw, np.ones(2))    # a type it does not know is left alone
+    gain = lambda full, squeezed: T.gains(full, squeezed, 0.5, 0.8, 1.25)
+    assert np.allclose(gain(np.array([1.0, 16.0, 1.21, 0.01]), np.ones(4)), [1, 1.25, 1.21 ** 0.25, 0.8])
+    names = {f"blk.0.{n}.weight": 4 for n in ("attn_norm", "ffn_norm", "attn_q", "ffn_up", "ffn_down")} | {"output_norm.weight": 4, "output.weight": 4}
+    sound = {n: np.ones(4) for n in names if "norm" not in n}
+    edits = T.plan_edits(names, sound, sound, gain)
+    assert {n: how for n, (how, _) in edits.items()} == {"blk.0.attn_norm.weight": "norm", "blk.0.ffn_norm.weight": "norm", "blk.0.ffn_up.weight": "rows", "output_norm.weight": "norm"}
+    assert all((g == 1).all() for _, g in edits.values())      # a file that sounds like the full model is not touched

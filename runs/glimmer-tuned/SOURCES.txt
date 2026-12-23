@@ -1,0 +1,33 @@
+Texts for scoring only, gathered Dec 23 2026. Never use them for planning, importance matrices or rounding.
+code-c.txt      C and C++: facebook/zstd 81d77af0 lib/, libuv/libuv 284d9408 src/, google/leveldb 29465588 (BSD-3-Clause, MIT, BSD-3-Clause); pieces of 8,000 letters in turns
+code-more.txt   Python, Rust, TypeScript: pallets/flask 49943b5a src/, BurntSushi/ripgrep 3e85c6c1, vuejs/core 13245929 packages/ (BSD-3-Clause, MIT, MIT)
+langs.txt       14 languages, 16,384 of this model's tokens each, in the order of langs.json; pieces of 6,000 letters from different files. Scoring only.
+  Python: psf/requests 76dfda3dbbe3
+  JavaScript: expressjs/express 43fca52d28a4
+  TypeScript: vitejs/vite 46e06b19a2c4
+  Rust: serde-rs/serde 0233d4172335
+  Go: gin-gonic/gin fb80bbdcf8d2
+  C#: JamesNK/Newtonsoft.Json 52fa3aef1f2c
+  Java: google/gson e44a74aa3147
+  SQL: theory/pgtap 21ceed193bf3
+  Bash: nvm-sh/nvm bf07ca57ce61
+  PowerShell: pester/Pester 3c2bdb56b5f2
+  HTML and CSS: twbs/bootstrap ad6718ee1e62
+  C: lz4/lz4 ac0ff49f1804
+  C++: nlohmann/json 9361e014d6e1
+  CUDA: NVIDIA/cuda-samples 0ec046d5e99d
+  tune Python: pallets/click 656c391b60c9
+  tune JavaScript: lodash/lodash 2b5e6f7399a7
+  tune TypeScript: colinhacks/zod 03e2223d5bdf
+  tune Rust: tokio-rs/bytes 67edc2b999d6
+  tune Go: spf13/cobra 7e347144575b
+  tune C#: App-vNext/Polly 2f2627dd1dc7
+  tune Java: apache/commons-lang 9f8fbc028f3d
+  tune SQL: pgpartman/pg_partman e0a6c384a6c7
+  tune Bash: bats-core/bats-core 5b252c171df0
+  tune PowerShell: dahlbyk/posh-git bbc5ac380018
+  tune HTML and CSS: picocss/pico a07563ddc856
+  tune C: curl/curl 23e48933cd38
+  tune C++: fmtlib/fmt 3c181ab82609
+  tune CUDA: moderngpu/moderngpu 267cc8d02c03
+tune-calib.txt, tune-check.txt   for the forward tune only: half wikitext-2 train, half code of the 'tune' repositories above, in turns. No piece is in both, none is in a scoring text.
