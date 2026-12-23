@@ -94,7 +94,8 @@ same weights with an importance matrix.
 | Qwen3 0.6B, quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
 
 llama.cpp's Qwen 4 files gain from the same small matrices too. With them, and at our files' bytes, they score 0.235, 0.087 and 0.041 at IQ3_XXS, IQ4_XS and
-Q5_K_M, so ours are still 53%, 45% and 23% closer. At Q4_K_M theirs scores 0.075, in a file 0.25 GB smaller than ours
+Q5_K_M, so ours are still 53%, 45% and 23% closer. At Q4_K_M theirs scores 0.075, in a file 0.25 GB smaller than ours. Those files also
+wrote 3% to 10% faster than ours
 ([study 24](docs/studies.md#24-qwen-4-with-better-joining-matrices)).
 
 The 14.31 GB Cascade file is measured against the better of two plain mixes we made from standard types. The larger 17.98 GB llama.cpp

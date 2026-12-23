@@ -403,12 +403,12 @@ those of study 18. The added bytes come on top, so we also gave llama.cpp's file
 | 36.97 GB | llama.cpp Q5_K_M, same matrices | 0.0407 ± 0.0006 | 91.4% | 0.0456 ± 0.0011 | 110 t/s |
 
 - **59%, 51%, 56% and 29% closer than llama.cpp's own files** on wikitext, and 49%, 46%, 53% and 28% on code, for 0.4% to 1.4% more bytes.
-- **llama.cpp's files gain too**, by 8% to 12% on wikitext. Against those, at the same bytes, ours are 53%, 45%, 50% and 23% closer on wikitext, and 43%, 34%,
+- **llama.cpp's files gain too**, by 8% to 11% on wikitext. Against those, at the same bytes, ours are 53%, 45%, 50% and 23% closer on wikitext, and 43%, 34%,
   43% and 20% on code. The Q4_K_M figures here are for our file without the 8-bit embeddings.
 - **The gain is largest at 3 bits**, 32% over our file of study 18, and smallest at 5 bits, 10%.
 - **At 3 bits we are about level with ISTA DASLab's file**: 0.110 against 0.116 on wikitext and 0.134 against 0.128 on code. Their file scored almost
   the same (0.117 and 0.128) on this type of card in study 22. The matrices' types come from their file.
-- **Speeds are single runs**, up to 5% off either way. The 5-bit file missed our rule of 97%, and we published it with that noted.
+- **Speeds are single runs**, up to 5% off either way. llama.cpp's files with the same matrices wrote faster than ours at every size. The 5-bit file missed our rule of 97%, and we published it with that noted.
 - **Not made with the program in this repository.** It keeps these matrices at 8 bits too, but takes their bytes out of the plan, so its files stay at the
   llama.cpp file's size. That is unproven at full size in our lab, as we have yet to test.
 
