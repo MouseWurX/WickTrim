@@ -31,6 +31,8 @@ Muse-Glimmer-1.5-30B-WICK-4-R-Q4_K_M.gguf: 0 of 416 planned weights differ (budg
 Muse-Glimmer-1.5-30B-WICK-5-R-Q5_K_M.gguf: 0 of 416 planned weights differ (budget 17,764,890,624 bytes)
 Nemotron-Labs-Cascade-3-30B-A3B-WICK-M-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,605,366,784 bytes)
 NemoChonk-Nano-95B-A7B-Preview-WICK-2-R-IQ2_XXS.gguf: 0 of 56 planned weights differ (budget 24,360,517,632 bytes)
+NemoChonk-Nano-95B-A7B-Preview-WICK-34GB-R-IQ2_M.gguf: 0 of 56 planned weights differ (budget 34,000,000,000 bytes for the whole file)
+NemoChonk-Nano-95B-A7B-Preview-WICK-46GB-R-IQ3_M.gguf: 0 of 56 planned weights differ (budget 46,000,000,000 bytes for the whole file)
 Nemotron-Labs-Cascade-3-30B-A3B-WICK-15GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,206,000,000 bytes)
 Nemotron-Labs-Cascade-3-30B-A3B-WICK-16GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 16,006,000,000 bytes)
 Nemotron-Labs-Cascade-3-30B-A3B-WICK-17GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 17,006,000,000 bytes)
@@ -39,6 +41,10 @@ Nemotron-Labs-Cascade-3-30B-A3B-WICK-17GB-R-MXFP4.gguf: 0 of 46 planned weights 
 The 14.31 GB Cascade file is missing because one input of its plan, how much the rounding helped each weight, was not kept. With the average
 in its place, 2 of its 46 weights come out differently. The last three files are put together from pieces of the 14.31, 17.98 and 18.90 GB ones. Their plan
 ([`casplan.py`](../runs/cascade-sizes/casplan.py)) also starts from those files' measured scores and from the 14.31 GB file's types, and its budget is for the whole file.
+
+Two NemoChonk files are not in the list because they have no plan of their own. The 27.32 GB file has the experts of the 29.83 GB one, with everything else at one of three mixes we tried
+([`nemosmall.py`](../runs/nemochonk-sizes/nemosmall.py)). The 39.99 GB file has every expert at IQ3_XXS. The 33.99 and 45.92 GB plans are made by [`plan.py`](../runs/nemochonk-sizes/plan.py), which also
+reads the 29.83 GB file's types and the scores of three layers with only half of their experts squeezed.
 
 The four in-between Qwen 4 files (24.08, 25.09, 27.24 and 29.40 GB) have a script of their own, because their planner favoured matrices that were already
 rounded in our other files:

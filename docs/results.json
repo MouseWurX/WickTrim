@@ -23,5 +23,9 @@
       {"size": "17.98 GB, MXFP4 experts", "gb": 18, "wicktrim": 0.0526, "stock": 0.0747, "nudge": -6},
       {"size": "18.90 GB, IQ4_NL experts", "gb": 18.9, "wicktrim": 0.0366, "stock": 0.0403, "nudge": 8},
       {"size": "22.57 GB, Q5_0 experts", "gb": 22.6, "wicktrim": 0.0315, "stock": 0.0320}]}
-  ]
+  ],
+  "nemochonk": {"name": "NemoChonk 95B", "makers": [
+    {"name": "Unsloth", "ink": "#990f3d", "files": [[26.8, 0.262891, 0, -14], [41.4, 0.050899, 0, -14]]},
+    {"name": "Xylolabs GSQ-RCO", "ink": "#b06a00", "files": [[28.2, 0.133125, 22, -10], [41.4, 0.037184, 30, 5]]},
+    {"name": "WickTrim", "ink": "#00889c", "files": [[27.3, 0.127962, -32, 5], [29.8, 0.114293, 0, 24], [34, 0.070938, 0, 24], [40, 0.032168, -6, 24], [45.9, 0.018727, 0, -12]]}]}
 }

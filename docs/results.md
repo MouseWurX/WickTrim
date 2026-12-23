@@ -34,6 +34,8 @@ same weights with an importance matrix.
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
 | Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
 | NemoChonk Nano 95B-A7B Preview | 29.83 GB (IQ2_XXS) | **0.094** | 0.585 at 28.72 GB, for a plain mix we made | better, same speed. A weak yardstick: see the rivals below |
+| NemoChonk Nano 95B-A7B Preview | 39.99 GB (IQ3_XXS) | **0.029** | 0.090 for the same types | better, from our rounding alone |
+| NemoChonk Nano 95B-A7B Preview | 45.92 GB (IQ3_M) | **0.016** | none of this size | nothing to compare with |
 | Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
 | Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
 | Qwen3 0.6B, with the stop check, planned for code too | 0.35 GB (IQ3_XXS) | **0.270** | 0.801 | better than this file; slower than the one from llama.cpp's planner |
@@ -73,9 +75,14 @@ Glimmer's plan had used single-layer scores on that same wikitext, and NemoChonk
 | Muse Glimmer 1.5 30B | ISTA DASLab, the same room on the card | **0.101** against 0.107 | **0.102** against 0.111 | **0.117** against 0.128 | better |
 | Muse Glimmer 1.5 30B | Xylolabs, the same file size | 0.101 against **0.085** | 0.102 against **0.093** | 0.117 against **0.101** | worse |
 | NemoChonk Nano 95B-A7B | Xylolabs, 1.6 GB smaller | **0.114** against 0.133 | **0.200** against 0.838 | **0.160** against 0.526 | better |
+| NemoChonk Nano 95B-A7B, 27.32 GB | Xylolabs, 0.9 GB bigger | **0.128** against 0.133 | **0.215** against 0.838 | **0.171** against 0.526 | better; picked on these texts |
+| NemoChonk Nano 95B-A7B, 39.99 GB | Xylolabs, 1.4 GB bigger | **0.032** against 0.037 | **0.076** against 0.079 | **0.057** against 0.060 | better, narrowly on code |
+| NemoChonk Nano 95B-A7B, 39.99 GB | Unsloth, 1.4 GB bigger | **0.032** against 0.051 | **0.076** against 0.089 | **0.057** against 0.061 | better |
+
+Our 33.99 GB NemoChonk file scores 0.071, 0.144 and 0.108 there, and our 45.92 GB one 0.019, 0.048 and 0.035. We scored no other maker's file near those sizes.
 
 So we are comparable to the best public files: ahead of some and behind others. All the files we scored are in studies
-[29](studies.md#29-glimmer-beside-public-gsq-rco-files), [30](studies.md#30-qwen-4-beside-public-gsq-rco-files), 33, 34 and [35](studies.md#35-four-more-sizes-of-qwen-4). The Qwen 4 rows gave every file the same 8-bit word table, so ours
+[29](studies.md#29-glimmer-beside-public-gsq-rco-files), [30](studies.md#30-qwen-4-beside-public-gsq-rco-files), 33, 34, [35](studies.md#35-four-more-sizes-of-qwen-4), 37 and [38](studies.md#38-three-bigger-sizes-of-nemochonk). The Qwen 4 rows gave every file the same 8-bit word table, so ours
 scores a little lower here than elsewhere on this page. ISTA DASLab also report how their files do on job benchmarks, which we have not run.
 
 **Qwen 4, in detail.** [ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
@@ -133,6 +140,8 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Glimmer beside public GSQ-RCO files](studies.md#29-glimmer-beside-public-gsq-rco-files) | Are we ahead on a second model? | **better** and **worse** | 8% closer than ISTA DASLab's, 6% further than Xylolabs' |
 | [NemoChonk at 2 bits](studies.md#33-nemochonk-at-2-bits) | Does it work on a 95B model? | **better** | 66% closer on code than Xylolabs' file, for 1.6 GB more. On wikitext 12%, which we call about level |
 | [Two files on fresh text](studies.md#34-two-files-on-fresh-text) | Do the scores hold on text no plan has read? | **better** and **worse** | NemoChonk holds up. Glimmer falls further behind Xylolabs' file |
+| [NemoChonk with smaller types outside the experts](studies.md#37-nemochonk-with-smaller-types-outside-the-experts) | Can the parts outside the experts shrink? | **better** | 2.5 GB saved for 7% to 12% more drift; still closer than Xylolabs' bigger file |
+| [Three bigger sizes of NemoChonk](studies.md#38-three-bigger-sizes-of-nemochonk) | Does it hold at 3 bits? | **better** at 40 GB | 4% to 13% closer than Xylolabs' file, 1.4 GB smaller. No rival scored near 34 or 46 GB |
 | [Qwen 4 beside public GSQ-RCO files](studies.md#30-qwen-4-beside-public-gsq-rco-files) | And with two makers on Qwen 4? | **better**, **level** and **worse** | closer at the same size, level with ISTA DASLab's at the same room on the card, behind Xylolabs' next size on code |
 | [Four more sizes of Qwen 4](studies.md#35-four-more-sizes-of-qwen-4) | Does it hold between 2 and 4 bits? | **better** | 49% to 62% closer than llama.cpp's files, two of them slower. Xylolabs' slightly bigger files are closer on code |
 | [This program, head and embeddings planned](studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
@@ -148,4 +157,4 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | eight sizes with learned rounding; the Uncensored files are on the same page | 24.08, 25.09, 26.09, 27.24, 29.40, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding | 11.50, 15.26, 16.94 and 19.81 GB |
 | [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | seven sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 15.19, 16.00, 17.00, 17.98, 18.90 and 22.57 GB |
-| [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) | one size with learned rounding; bigger ones are being made | 29.83 GB |
+| [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) | five sizes with learned rounding | 27.32, 29.83, 33.99, 39.99 and 45.92 GB |
