@@ -56,7 +56,7 @@ lost or broke, and a rival's file, are in [Results](#results). The 14 GB Cascade
 ## News
 
 - **23 December 2026.** [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) at 17.98 GB: 30% closer than llama.cpp's file of the same types, bytes and speed, from
-  our rounding alone. A larger one, at 22.57 GB, was a tie, so we did not publish it.
+  our rounding alone. A larger one, at 22.57 GB, is level on wikitext and 9% closer on code.
 - **23 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at IQ4_XS size, 31% closer than llama.cpp's and 99% as fast. It replaces a plan that was too slow to publish.
 - **23 December 2026.** The program now plans the output head and the word embeddings too. On Qwen3 0.6B that made its file 39% closer at the same size
   ([study 25](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned)). At full size it is unproven in our lab, as we have yet to test.
@@ -96,7 +96,7 @@ same weights with an importance matrix.
 | Muse Glimmer 1.5 30B, slower plan | 15.26 GB (IQ4_XS) | **0.014** | 0.022 | **failed on speed**: closer, but 89% of the speed; not published |
 | Muse Glimmer 1.5 30B, first try | 15.26 GB (IQ4_XS) | 0.125 | **0.022** | **worse**, made before we checked prices on real layers |
 | Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | **0.053** | 0.075 | better, same speed; rounding only |
-| Nemotron-Labs Cascade 3 30B-A3B | 22.57 GB (Q5_0 experts) | 0.032 | 0.032 | tie; not published |
+| Nemotron-Labs Cascade 3 30B-A3B | 22.57 GB (Q5_0 experts) | 0.032 | 0.032 | level here, 9% closer on code (0.0121 against 0.0133), same speed |
 | Nemotron-Labs Cascade 3 30B-A3B, plan only | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
 | Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
@@ -164,7 +164,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Learned rounding](docs/studies.md#11-learned-rounding) | Better codes at the same types and bytes? | **better** | another 10% on wikitext. On code, about the size of the error |
 | [Tuning with forward passes](docs/studies.md#12-tuning-with-forward-passes) | Can the finished file be tuned cheaply? | **no gain** | 4% closer on a small model, nothing on Qwen 4 |
 | [This program](docs/studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
-| [Cascade 3, rounding only](docs/studies.md#26-cascade-3-with-rounding-only) | Does our rounding help llama.cpp's own types? | **better, tie** | 30% closer with 4-bit experts. No clear gain with 5-bit ones |
+| [Cascade 3, rounding only](docs/studies.md#26-cascade-3-with-rounding-only) | Does our rounding help llama.cpp's own types? | **better, tie** | 30% closer with 4-bit experts. With 5-bit ones, level on wikitext and 9% closer on code |
 | [Glimmer 1.5, a faster plan](docs/studies.md#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Can the slow size be made fast? | **better** | 31% closer at 99% of the speed |
 | [This program, head and embeddings planned](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
 | [Mixed types on a cut model](docs/studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |

@@ -35,7 +35,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 23 | [Fewer bits for rows read least](#23-fewer-bits-for-rows-read-least) | Qwen 4 35B-A3B | 22 Dec | **no gain** yet over a plain 4-bit table |
 | 24 | [Qwen 4 with better joining matrices](#24-qwen-4-with-better-joining-matrices) | Qwen 4 35B-A3B | 22 Dec | **better** at all four sizes; the 5-bit file writes slower |
 | 25 | [The program, with the head and embeddings planned](#25-the-program-with-the-head-and-embeddings-planned) | Qwen3 0.6B | 23 Dec | **better**, on a small model |
-| 26 | [Cascade 3 with rounding only](#26-cascade-3-with-rounding-only) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** at 18 GB, a **tie** at 23 GB |
+| 26 | [Cascade 3 with rounding only](#26-cascade-3-with-rounding-only) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** at 18 GB; at 23 GB a **tie** on wikitext and 9% closer on code |
 | 27 | [Glimmer at IQ4_XS size with a faster plan](#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Muse Glimmer 1.5 30B | 22 Dec | **better**, and fast enough |
 
 ## 1. Better rounding on trellis codes
@@ -441,11 +441,11 @@ the same in each pair. One A100.
 |---|---|---|---|---|---|---|
 | 17.98 GB | **MXFP4 experts, our rounding** | **0.0526 ± 0.0008** | **89.9%** | **0.0243 ± 0.0009** | 200 t/s, 100% | better |
 | | llama.cpp, MXFP4 experts | 0.0747 ± 0.0009 | 88.3% | 0.0282 ± 0.0011 | 200 t/s | |
-| 22.57 GB | Q5_0 experts, our rounding | 0.0315 ± 0.0006 | 92.5% | 0.0121 ± 0.0006 | 202 t/s, 100% | tie, not published |
+| 22.57 GB | Q5_0 experts, our rounding | 0.0315 ± 0.0006 | 92.5% | 0.0121 ± 0.0006 | 202 t/s, 100% | tie on wikitext, 9% closer on code |
 | | llama.cpp, Q5_0 experts | 0.0320 ± 0.0006 | 92.5% | 0.0133 ± 0.0007 | 202 t/s | |
 
 - **30% closer at 4 bits**, and 14% on code. In study 10 a plan of types without rounding tied at this size.
-- **At 5 bits both gains are within the error**, so that file was not published.
+- **At 5 bits the gain is small**: 2% on wikitext, which is within the error, and 9% on code, about the size of the error. It costs no bytes and no speed.
 - **Not the best at its size, as far as we know.** Experts at IQ4_NL would make a file about 0.9 GB larger than our 17.98 GB one, and we have not scored that in the same test.
 - All four files got 9 of 10 simple questions right and none got stuck in a loop.
 
