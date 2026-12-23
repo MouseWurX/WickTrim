@@ -61,7 +61,11 @@ bash runs/repeat-cascade-18gb.sh /big/disk/cascade
 our run, so neither are they here.
 
 **Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 50 minutes by our estimate.
-Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less, so an hour and a half is our estimate. The script asks for 128 GB of memory and 400 GB of disk.
+Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less, so an hour and a half is our estimate. Plan for 128 GB of memory and 400 GB of disk.
+
+**Software:** Linux, Python 3.11 or newer with PyTorch for CUDA, the CUDA compiler (`nvcc`), git and a C++ compiler. The script checks all of this
+before it downloads anything large, and lists what is missing. In a container, as root, it installs git and the compiler itself. It gets cmake and the Python
+packages from pip, so use a virtual environment if you need this Python for other work. RunPod's PyTorch CUDA "devel" image has `nvcc` and PyTorch but no cmake.
 
 **Expected:**
 
@@ -71,7 +75,7 @@ Our run made this file and the 22.57 GB one, with more tests, for $4.51, in abou
 | llama.cpp, same types | 0.0747 ± 0.0009 | 0.0282 ± 0.0011 | 17,980,128,864 |
 
 The script prints your numbers beside these. Scoring repeats well: our published file got the same digits in a second run on another A100.
-The rounding is less certain, because graphics cards add in a different order from run to run. Expect scores that agree within the error, not a file that is equal byte for byte. **This short script has run from start to finish on a tiny made-up model only. At full size it is unproven in our lab,
+The rounding is less certain, because graphics cards add in a different order from run to run. Expect scores that agree within the error, not a file that is equal byte for byte. **This short script has run from start to finish on a tiny made-up model only (its first try on a rented card stopped early, because cmake was missing; that is fixed). At full size it is unproven in our lab,
 as we have yet to test**; the longer one it was cut down from made the published file.
 
 It is a test of the rounding. There is no plan in this file, since every expert has the same type.

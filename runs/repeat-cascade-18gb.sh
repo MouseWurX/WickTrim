@@ -7,8 +7,10 @@
 # nothing private in it. The only difference from the stock file is the learned rounding. ./cascade-18-23gb/cassize.sh is the script
 # that made the published one; this does the same steps with the same settings, without the rental, upload and speed parts.
 #
-# Needs: Linux, one NVIDIA card with 80 GB (we used an A100), the CUDA compiler (nvcc), cmake, git, Python 3.11 or newer with
-# PyTorch for CUDA, 128 GB of memory, 400 GB of disk. About an hour and a half on that card, by our estimate. Nothing is uploaded and no account is needed.
+# Needs: Linux, one NVIDIA card with 80 GB (we used an A100), the CUDA compiler (nvcc), Python 3.11 or newer with PyTorch for CUDA,
+# git, a C++ compiler, 128 GB of memory, 400 GB of disk. It checks these first and lists what is missing. cmake and the Python packages
+# come from pip, so use a virtual environment if this Python is also used for other work. About an hour and a half on that card, by our
+# estimate. Nothing is uploaded and no account is needed.
 # If it stops, run it again: finished steps are kept.
 #
 # docs/reproduce.md has the scores to expect and what may differ.
@@ -39,8 +41,38 @@ checkout() { # checkout DIR URL COMMIT
   git init -q "$1" && git -C "$1" remote add origin "$2" && git -C "$1" fetch -q --depth 1 origin "$3" && git -C "$1" checkout -q FETCH_HEAD
 }
 
+step "what this computer has"
+# everything that is missing is listed at once, before anything large is downloaded
+need=()
+have() { command -v "$1" > /dev/null; }
+have git && have g++ && have make || {
+  # as root, which is usual in a rented container, it installs them; otherwise it only tells you
+  if [ "$(id -u)" = 0 ] && have apt-get; then
+    run apt sh -c "apt-get update && apt-get install -y git build-essential"
+  else
+    need+=("git, g++ and make (Debian, Ubuntu: sudo apt-get install git build-essential)")
+  fi
+}
+have nvcc || { [ -x /usr/local/cuda/bin/nvcc ] && PATH=$PATH:/usr/local/cuda/bin; } || need+=("nvcc, the CUDA compiler (NVIDIA's CUDA toolkit, or a CUDA 'devel' image)")
+mib=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2> /dev/null | head -1) || true
+[ "${mib:-0}" -ge 78000 ] || need+=("an NVIDIA card with 80 GB (nvidia-smi shows ${mib:-none} MiB)")
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || need+=("Python 3.11 or newer")
+python3 -m pip --version > /dev/null 2>&1 || need+=("pip for python3")
+python3 -c 'import torch; assert torch.cuda.is_available()' 2> /dev/null || need+=("PyTorch for python3 that sees the card (pytorch.org)")
+free=$(df -Pk "$W" | awk 'NR == 2 { print int($4 / 1e6) }')
+[ -f "$W/fetched" ] || [ "$free" -ge 330 ] || need+=("330 GB of free disk at $W (it has $free)")
+ram=$(awk '/^MemTotal/ { print int($2 / 1e6) }' /proc/meminfo)
+[ "$ram" -ge 96 ] || echo "  only $ram GB of memory: our runs had 128 GB or more, so this may stop on the way"
+[ ${#need[@]} = 0 ] || { echo "missing:"; printf '  - %s\n' "${need[@]}"; exit 1; }
+
 step "Python packages"
-run pip python3 -m pip install numpy sentencepiece protobuf safetensors "transformers==5.26.0" accelerate "huggingface-hub>=2.4,<3" tiktoken
+PKGS=(numpy sentencepiece protobuf safetensors "transformers==5.26.0" accelerate "huggingface-hub>=2.4,<3" tiktoken)
+have cmake || PKGS+=(cmake) # many PyTorch images have no cmake; pip has it too
+# the PyTorch that is here stays: without this, pip may swap it for one that does not see the card
+python3 -m pip freeze 2> /dev/null | grep -iE '^(torch|torchvision|torchaudio)==' > "$W/torch.txt" || true
+run pip python3 -m pip install -c "$W/torch.txt" "${PKGS[@]}"
+have cmake || PATH=$PATH:$(python3 -c 'import os, cmake; print(os.path.join(cmake.CMAKE_BIN_DIR))')
+have cmake || { echo "missing: cmake, and pip could not provide it"; exit 1; }
 
 step "the engine, built for this card"
 U=$W/engine
@@ -48,7 +80,8 @@ B=$U/build/bin
 if [ ! -f "$U/built" ]; then
   checkout "$U" https://github.com/MouseWurX/lamplight.git "$ENGINE"
   run markers bash "$S/ll_parse_special.sh" "$U"
-  run cmake cmake -S "$U" -B "$U/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF
+  ARCH=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d '. ') # this card only: a much shorter build
+  run cmake cmake -S "$U" -B "$U/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES="$ARCH" -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF
   run build cmake --build "$U/build" -j "$(nproc)" --target llama-quantize llama-imatrix llama-perplexity llama-completion
   touch "$U/built"
 fi
