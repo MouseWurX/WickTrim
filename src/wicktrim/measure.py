@@ -18,8 +18,9 @@ def parse_kld(log):
 
 
 def kld(ll, ref, text, files, work, chunks, ctx, name):
-    """{file label: {kld, pm, same_top}} against the full model on one text. The full model's odds are saved once"""
-    d = os.path.join(work, "kld-" + name)
+    """{file label: {kld, pm, same_top}} against the full model on one text. The full model's odds are saved once, and a
+    score is used again only while it is newer than the file it is about"""
+    d = os.path.join(work, f"kld-{name}-{ctx}x{chunks}")
     os.makedirs(d, exist_ok=True)
     base, exe, env, out = os.path.join(d, "base.kld"), ll["llama-perplexity"], ll.env("llama-perplexity"), {}
     if not os.path.isfile(base):
@@ -27,9 +28,9 @@ def kld(ll, ref, text, files, work, chunks, ctx, name):
         os.replace(base + ".part", base)
     for label, f in files.items():
         log = os.path.join(d, label + ".log")
-        for _ in range(2):   # a run can end before llama.cpp's log thread writes the closing lines: read it once more
+        for again in (False, True):   # a run can end before llama.cpp's log thread writes the closing lines: read it once more
             r = None
-            if os.path.isfile(log):
+            if os.path.isfile(log) and (again or os.path.getmtime(log) >= os.path.getmtime(f)):
                 with open(log, encoding="utf-8", errors="replace") as h:
                     r = parse_kld(h.read())
             if r is None:

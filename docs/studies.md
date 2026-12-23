@@ -2,7 +2,7 @@
 
 All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
-names the result file behind it. Study 14 was made with the program in this repository; the others used the same
+names the result file behind it. Studies 14 and 25 were made with the program in this repository; the others used the same
 method, or an earlier form of it, on rented cards.
 
 KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
@@ -34,6 +34,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 22 | [Which part makes the difference](#22-which-part-makes-the-difference) | Qwen 4 35B-A3B | 22 Dec | the joining matrices explain the gap of study 19 |
 | 23 | [Fewer bits for rows read least](#23-fewer-bits-for-rows-read-least) | Qwen 4 35B-A3B | 22 Dec | **no gain** yet over a plain 4-bit table |
 | 24 | [Qwen 4 with better joining matrices](#24-qwen-4-with-better-joining-matrices) | Qwen 4 35B-A3B | 22 Dec | **better** at all four sizes; the 5-bit file writes slower |
+| 25 | [The program, with the head and embeddings planned](#25-the-program-with-the-head-and-embeddings-planned) | Qwen3 0.6B | 23 Dec | **better**, on a small model |
 
 ## 1. Better rounding on trellis codes
 
@@ -411,6 +412,23 @@ those of study 18. The added bytes come on top, so we also gave llama.cpp's file
 - **Speeds are single runs**, up to 5% off either way. llama.cpp's files with the same matrices wrote faster than ours at every size. The 5-bit file missed our rule of 97%, and we published it with that noted.
 - **Not made with the program in this repository.** It keeps these matrices at 8 bits too, but takes their bytes out of the plan, so its files stay at the
   llama.cpp file's size. That is unproven at full size in our lab, as we have yet to test.
+
+## 25. The program, with the head and embeddings planned
+
+The run of study 14 again, on the same model, text, llama.cpp and size, with one change: the output head and the word embeddings are priced and planned with
+the layers. In study 14 they stayed at the types of the llama.cpp file. A quick run on a 4-core processor, 40 minutes, 0.35 GB.
+
+| File | KLD | Same top word | "The capital of France is" |
+|---|---|---|---|
+| **WickTrim, head and embeddings planned** | **0.2179 ± 0.0054** | **75.1%** | **Paris** |
+| WickTrim, study 14 | 0.3572 ± 0.0089 | 70.3% | France |
+| llama.cpp planner | 0.4630 ± 0.0089 | 65.6% | **Paris** |
+| llama.cpp IQ3_XXS | 0.7697 ± 0.0132 | 57.6% | the capital of France |
+
+- **39% closer than study 14**, 53% closer than llama.cpp's planner and 72% closer than its IQ3_XXS file, at the same bytes. It wrote no slower than either.
+- **The plan moved bits out of the head.** It went from Q5_K to IQ4_XS, which freed 24 MB for the layers. The embeddings stayed at IQ3_S.
+- **Expect less on a large model.** On this one the head and embeddings are half of the file. On a 30B model they are a few percent. That is unproven in our
+  lab, as we have yet to test.
 
 ## Tried, with no result
 

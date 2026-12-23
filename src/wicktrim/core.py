@@ -8,7 +8,7 @@ import threading
 
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts")
 # every script the program runs, and what those import
-SCRIPTS = ("bits_pick.py", "imatrix_gaps.py", "trellis/hess_hf.py", "trellis/iq_round.py", "trellis/plain_correct.py",
+SCRIPTS = ("bits_pick.py", "imatrix_gaps.py", "trellis/hess_hf.py", "trellis/iq_round.py", "trellis/parts_drift.py", "trellis/plain_correct.py",
            "trellis/plain_drift.py", "trellis/plain_plan.py", "trellis/plain_probe.py", "trellis/trl_run.py", "trellis/wick_mask.py")
 
 

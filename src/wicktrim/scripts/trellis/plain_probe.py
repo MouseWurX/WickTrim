@@ -42,7 +42,8 @@ def main():
     ap.add_argument("--regex", type=int, default=None, help="print a --tensor-type pattern for exactly the tables' tensors of this layer")
     a = ap.parse_args()
     if a.regex is not None:  # the probe quantizes what the tables priced, nothing more (Cascade: experts only)
-        names = sorted({l.split("\t")[0] for p in a.err for l in open(p, encoding="utf-8") if l.startswith(f"blk.{a.regex}.")})
+        # a tensor the tables hold only at 8 bits or more (no gradient to price it, plain_drift.py) stays there in the probe too
+        names = sorted({f[0] for p in a.err for f in (l.split("\t") for l in open(p, encoding="utf-8")) if f[0].startswith(f"blk.{a.regex}.") and f[1] not in ("Q8_0", "BF16", "F16", "F32", "F64")})
         if not names: sys.exit(f"plain_probe: no tensor of layer {a.regex} in the tables")
         print("^(" + "|".join(re.escape(n) for n in names) + ")$"); return
     err = read_err(a.err)

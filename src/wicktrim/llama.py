@@ -97,6 +97,19 @@ def joining(q8, names, unseen=(), share=0.015):
     return out
 
 
+HEAD, EMBED = "output.weight", "token_embd.weight"
+
+
+def part_types(width):
+    """what the output head and the word embeddings may become, by the width of their rows"""
+    return ("IQ3_S", "IQ4_XS", "Q5_K", "Q6_K", "Q8_0") if width % 256 == 0 else ("Q4_0", "Q5_0", "Q8_0")
+
+
+def squeezed(st, plan):
+    """{kind: type} of the weights a file stores under 8 bits though nobody planned them. Layers of one kind count once"""
+    return {re.sub(r"^blk\.\d+\.", "", n): t for n, (t, _, sh) in st.items() if n not in plan and t not in PLAIN and t != "Q8_0" and len([x for x in sh if x > 1]) > 1}
+
+
 def pattern(names):
     """one short regular expression that matches exactly these layer tensors: layers with the same parts share a group"""
     by = {}

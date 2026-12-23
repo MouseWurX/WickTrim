@@ -49,11 +49,13 @@ lost or broke, and a rival's file, are in [Results](#results). The 14 GB Cascade
 
 > [!NOTE]
 > This is an early release. The 30B-class results below were made with the scripts in this repository, driven by our own rental
-> kits. The packaged program itself has so far made one small file from start to finish, on a processor. Read [Limits](#limits) before you
+> kits. The packaged program itself has so far run from start to finish on small models only, on a processor. Read [Limits](#limits) before you
 > rely on it.
 
 ## News
 
+- **23 December 2026.** The program now plans the output head and the word embeddings too. On Qwen3 0.6B that made its file 39% closer at the same size
+  ([study 25](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned)). At full size it is unproven in our lab, as we have yet to test.
 - **23 December 2026.** New [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) files at all four sizes, with the small joining
   matrices at 8 bits or more: 29% to 59% closer than llama.cpp's files. The idea came from ISTA DASLab's file, and ours is now about level with it at 3 bits
   ([the numbers](#against-gsq-rco)).
@@ -91,7 +93,8 @@ same weights with an importance matrix.
 | Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
 | Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
-| Qwen3 0.6B, quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
+| Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
+| Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
 
 llama.cpp's Qwen 4 files gain from the same small matrices too. With them, and at our files' bytes, they score 0.235, 0.087 and 0.041 at IQ3_XXS, IQ4_XS and
 Q5_K_M, so ours are still 53%, 45% and 23% closer. At Q4_K_M theirs scores 0.075, in a file 0.25 GB smaller than ours. Those files also
@@ -102,7 +105,7 @@ The 14.31 GB Cascade file is measured against the better of two plain mixes we m
 file is still closer to the full model than it is. The rounding did the work there, and what the plan adds is unknown
 ([study 17](docs/studies.md#17-cascade-3-at-14-gb)).
 
-In the last row, llama.cpp's own planner reached 0.463 at the same size, and its file did answer the question.
+In the last two rows, llama.cpp's own planner reached 0.463 at the same size, and its file answered the question.
 
 ### Against GSQ-RCO
 
@@ -153,6 +156,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Learned rounding](docs/studies.md#11-learned-rounding) | Better codes at the same types and bytes? | **better** | another 10% on wikitext. On code, about the size of the error |
 | [Tuning with forward passes](docs/studies.md#12-tuning-with-forward-passes) | Can the finished file be tuned cheaply? | **no gain** | 4% closer on a small model, nothing on Qwen 4 |
 | [This program](docs/studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
+| [This program, head and embeddings planned](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
 | [Mixed types on a cut model](docs/studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |
 | [The n-gram table](docs/studies.md#16-the-n-gram-table) | Can Qwen 4's word table shrink? | **worse** | when rows are dropped. Fewer bits is a trade: 5.1 GB for 0.054 KLD |
 
@@ -267,6 +271,9 @@ estimate of drift, with $`n`$ the words that reached the layer:
 \mathrm{drift}(\Delta W) = \frac{n}{2 \cdot \mathrm{words}}\,\mathrm{tr}\!\left(H_{out}\,\Delta W\,H_{in}\,\Delta W^\top\right)
 ```
 
+The output head and the word embeddings sit outside the layers. The head's price is the real KL divergence with only the head squeezed, and an embedding's
+comes from the gradient at each word read.
+
 **Check.** The estimate prices each layer alone, and on one model it ranked the layers wrongly by up to 702 times. So six single layers are squeezed
 for real. If the estimates and the measurements disagree by more than 8 times, the prices are put on the measured scale first.
 
@@ -302,12 +309,13 @@ NariQ authors.
 
 - **A rival is level on Qwen 4.** ISTA DASLab's GSQ-RCO file and our 3-bit file are about as close to the full model. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
-- **Small parts and tables are not planned.** Since 22 December the program keeps the small matrices between layers (`hc_*` on Qwen 4) at 8 bits, inside
-  the same file size. The program has done that on a tiny made-up model only. Our Qwen 4 files show that
-  keeping these matrices helps, but they were made with our own kits, which added the bytes on top and kept some of the matrices at 16 bits. Word tables are
-  copied from the llama.cpp file.
+- **The newest part of the plan is hardly tested.** The program now also plans the output head and the word embeddings, and keeps small matrices between layers
+  (`hc_*` on Qwen 4) at 8 bits where there is room, all inside the same file size. It has done so on small models only, and is unproven in our lab, as we have
+  yet to test, at full size. None of our published files were made this way. Our Qwen 4 files show that
+  keeping these matrices helps, but they were made with our own kits, which added the bytes on top and kept some of the matrices at 16 bits. A separate word
+  table, like Qwen 4's, is still copied from the llama.cpp file, and the report names every weight that is squeezed without a plan.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
-- **The packaged program has made one file**, on a processor, from a 0.6B model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
+- **The packaged program has run on small models only**, on a processor: a 0.6B model twice, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
 - **Two full-size models have come out ahead, one has not.** Expect some models to tie or lose. The report tells you.
 - **Your own prompts** have been tested up to the measuring step, not through a finished file.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
@@ -317,7 +325,7 @@ NariQ authors.
 
 ## What is next
 
-Full-size runs with this program, the small parts, head and word tables as part of the plan, finished files judged on held-out jobs, and speed as part of the plan.
+Full-size runs with this program, the big word table as part of the plan, finished files judged on held-out jobs, and speed as part of the plan.
 
 ## In this repository
 
