@@ -314,7 +314,7 @@ def test_every_function_the_guide_names_is_there():
 
 
 def test_links_between_our_pages_lead_somewhere():
-    for page in ("README.md", "CONTRIBUTING.md", "CREDITS.md", "docs/method-to-code.md", "docs/reproduce.md", "docs/studies.md", "runs/README.md", "src/wicktrim/scripts/README.md"):
+    for page in ("README.md", "CONTRIBUTING.md", "CREDITS.md", "docs/limits.md", "docs/method.md", "docs/method-to-code.md", "docs/news.md", "docs/reproduce.md", "docs/results.md", "docs/studies.md", "runs/README.md", "src/wicktrim/scripts/README.md"):
         s = open(os.path.join(HERE, page), encoding="utf-8").read()
         for to in re.findall(r"\]\((?!https?:|mailto:)([^)\s]+)\)", s):
             path, _, spot = to.partition("#")

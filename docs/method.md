@@ -1,0 +1,67 @@
+# How WickTrim works
+
+This is the short version of the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper). [From the method to the code](method-to-code.md)
+names the function behind each step.
+
+```mermaid
+flowchart LR
+    A[Read<br/>what each weight sees<br/>and what it affects] --> B[Price<br/>every weight at<br/>every type]
+    B --> C[Check<br/>six layers<br/>for real]
+    C --> D[Plan<br/>least drift for<br/>the exact bytes]
+    D --> E[Round<br/>better codes,<br/>same bytes]
+    E --> F[Test<br/>against llama.cpp's<br/>own files]
+```
+
+**Drift is the currency.** Every choice is judged by how far it moves the model's next-word odds from the full model's, not by how
+close the stored numbers look.
+
+**Read.** A layer computes $`y = Wx`$. How much a rounding error $`\Delta W`$ hurts depends on what comes in and on what the output is used
+for, so the model reads text once and records both sides for every weight matrix:
+
+```math
+H_{in} = \mathbb{E}\,[x x^\top] \qquad\qquad H_{out} = \mathbb{E}\,[g g^\top]
+```
+
+Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, only the words the model wrote itself
+count: not the prompt, and not the chat template. The paper calls this the Masked Job Fisher.
+
+**Price.** llama.cpp writes every weight matrix at every candidate type, from about 2 to 8 bits. The two records turn each rounding error into an
+estimate of drift, with $`n`$ the words that reached the layer:
+
+```math
+\mathrm{drift}(\Delta W) = \frac{n}{2 \cdot \mathrm{words}}\,\mathrm{tr}\!\left(H_{out}\,\Delta W\,H_{in}\,\Delta W^\top\right)
+```
+
+The output head and the word embeddings sit outside the layers. The head's price is the real KL divergence with only the head squeezed, and an embedding's
+comes from the gradient at each word read.
+
+**Check.** The estimate prices each layer alone, and on one model it ranked the layers wrongly by up to 702 times. So six single layers are squeezed
+for real. If the estimates and the measurements disagree by more than 8 times, the prices are put on the measured scale first.
+
+**Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
+drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
+
+**Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
+act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
+
+**Test.** The finished file meets llama.cpp's files of the same size, on text no earlier step has read.
+
+| The report says | When |
+|---|---|
+| better | closer than every other file of its size, by more than the error of the test |
+| slower | the same, but it writes more than 3% slower than another file |
+| tie | no clear difference: use the llama.cpp file |
+| worse | another file of that size is closer: use that one |
+| broken | it fails a simple question the full model answers |
+
+## How it relates to other work
+
+| | Chooses types | Scores a choice by | Rounding | Runs in stock llama.cpp |
+|---|---|---|---|---|
+| llama.cpp recipes | by a fixed recipe | nothing | importance matrix | yes |
+| **WickTrim** | per tensor, exact bytes | two-sided drift, checked on real layers | importance matrix, then our learned rounding | yes |
+| [NariQ](https://arxiv.org/abs/2611.26157) | per tensor, exact bytes | masked loss | YAQA on trellis codes | no |
+| [RCO](https://arxiv.org/abs/2605.00649) with [GSQ](https://arxiv.org/abs/2604.18556) | by its planner, for a target of bits | its own score | learned, by gradient | yes |
+
+At 3 bits our files are [comparable to the public GSQ-RCO files: ahead of some and behind others](results.md#against-gsq-rco). We have not measured WickTrim against files published by the
+NariQ authors.

@@ -40,6 +40,8 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 28 | [Cascade 3 with IQ4_NL experts](#28-cascade-3-with-iq4_nl-experts) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** for our rounding; llama.cpp's IQ4_NL beats our 17.98 GB file for 0.9 GB more |
 | 29 | [Glimmer beside public GSQ-RCO files](#29-glimmer-beside-public-gsq-rco-files) | Muse Glimmer 1.5 30B | 23 Dec | **better** than ISTA DASLab's, **worse** than Xylolabs' |
 | 30 | [Qwen 4 beside public GSQ-RCO files](#30-qwen-4-beside-public-gsq-rco-files) | Qwen 4 35B-A3B | 23 Dec | **better** at the same size of model part, **level** with ISTA DASLab's at the same room on the card, **worse** on code than Xylolabs' next size |
+| 31 | [Cascade 3 at in-between sizes](#31-cascade-3-at-in-between-sizes) | Nemotron-Labs Cascade 3 30B | 23 Dec | **better** than public files of 16 and 17 GB; measured, not released |
+| 32 | [The same mix at 18 GB](#32-the-same-mix-at-18-gb) | Nemotron-Labs Cascade 3 30B | 23 Dec | **no gain** over our 17.98 GB file |
 
 ## 1. Better rounding on trellis codes
 
@@ -542,6 +544,40 @@ Bold scores are the lowest at 3 bits.
   fits your card, it is the closer 3-bit file.
 - **At 4 bits, about level too**: ISTA DASLab's Q4_K_S is 3% lower on wikitext and level on code. Our IQ4_XS size is 1.4 GB smaller in the model part and 0.5 GB on the card.
 - Ours wrote as fast as ISTA DASLab's IQ3_XXS and Q4_K_S (100% and 101%). Xylolabs' files were not timed.
+
+## 31. Cascade 3 at in-between sizes
+
+Three of our Cascade files hold the same experts, rounded at three types: Q2_0, MXFP4 and IQ4_NL. So a file of another size can be put together by taking each expert tensor from one of
+them, with nothing rounded again. The planner chose which, from the layer-by-layer prices of the 14.31 GB file. We found no llama.cpp file at these sizes, so four public files of about
+the same size stood beside them, in one run on one A100.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|---|
+| 13.85 GB | [netprojects](https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF) LayerFit Q2_0_M | 0.2535 ± 0.0025 | 78.7% | 0.0893 ± 0.0020 |
+| 14.31 GB | ours, released | 0.1246 ± 0.0014 | 84.7% | 0.0542 ± 0.0014 |
+| 15.19 GB | **mix**: 18 expert tensors at Q2_0, 24 at MXFP4, 4 at IQ4_NL | **0.1130 ± 0.0013** | 85.6% | **0.0477 ± 0.0012** |
+| 16.00 GB | **mix**: 13, 28 and 5 | **0.0981 ± 0.0012** | 86.4% | **0.0423 ± 0.0012** |
+| 16.00 GB | netprojects LayerFit Q2_0_L | 0.1579 ± 0.0018 | 83.3% | 0.0554 ± 0.0012 |
+| 17.00 GB | **mix**: 7, 32 and 7 | **0.0778 ± 0.0009** | 87.9% | **0.0317 ± 0.0009** |
+| 17.04 GB | [Xylolabs](https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-GGUF) Q3_M | 0.1045 ± 0.0011 | 86.2% | 0.0451 ± 0.0012 |
+| 17.12 GB | [FiskQ](https://huggingface.co/0xref/Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF) MXFP4 | 0.0993 ± 0.0014 | 86.5% | 0.0543 ± 0.0012 |
+
+- **At 16 GB, 38% less drift** than netprojects' file on wikitext and 24% less on code.
+- **At 17 GB, 26% less** than Xylolabs' file on wikitext and 30% less on code, and 22% and 42% less than FiskQ's.
+- **At 15.2 GB** we found no public file to compare with. It drifts 9% less than our 14.31 GB file on wikitext and 12% less on code, for 0.9 GB more.
+- **The last gigabyte matters most.** Even llama.cpp's own 17.98 GB file (0.0747) is a little closer on wikitext than our 17 GB mix, so take an 18 GB file wherever it fits.
+- Each mix got 9 of 10 short questions right, and none of its 4 long replies looped. They write as fast as our 17.98 GB file. They are measured but not released.
+
+## 32. The same mix at 18 GB
+
+In the same run, a fourth mix had the bytes of our 17.98 GB file, which keeps every expert at MXFP4: 3 expert tensors at Q2_0, 19 at MXFP4 and 24 at IQ4_NL.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|---|
+| 17.98 GB | **ours, every expert at MXFP4** | **0.0526 ± 0.0008** | 89.9% | 0.0243 ± 0.0009 |
+| 17.98 GB | the mix | 0.0556 ± 0.0008 | 89.8% | 0.0233 ± 0.0008 |
+
+**No gain.** The mix drifts 6% more on wikitext and is level on code. The planner had expected 0.0447. All four mixes drifted 18% to 32% more than their prices said.
 
 ## Tried, with no result
 
