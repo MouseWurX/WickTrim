@@ -1,0 +1,27 @@
+# Limits
+
+- **We are not ahead of every rival.** On Glimmer, Xylolabs' GSQ-RCO file of our 3-bit size is 6% closer on wikitext and 11% on code. On Qwen 4, ISTA DASLab's file is about level with ours, and Xylolabs' next size up is closer on code. Our plan with our learned rounding at
+  their size is unproven in our lab, as we have yet to test.
+- **Nobody outside has repeated a result yet**, as far as we know. [docs/reproduce.md](reproduce.md) has what you need to be the first.
+- **Part of the text behind the prices is private**, so our prices can't be measured again by others, only used. The jobs in it are not the ones we judge
+  models on, but some are of the same kind. The Qwen 4 prices were measured on the Uncensored version of the model.
+- **The rounding text is half code**, our own public source. A model that sees other text may gain less.
+- **The newest part of the plan is hardly tested.** The program now also plans the output head and the word embeddings, and keeps small matrices between layers
+  (`hc_*` on Qwen 4) at 8 bits where there is room, all inside the same file size. It has done so on small models only, and is unproven in our lab, as we have
+  yet to test, at full size. None of our published files were made this way. Our Qwen 4 files show that
+  keeping these matrices helps, but they were made with our own run scripts, which added the bytes on top and kept some of the matrices at 16 bits. A separate word
+  table, like Qwen 4's, is still copied from the llama.cpp file, and the report names every weight that is squeezed without a plan.
+- **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
+- **The packaged program has run on small models only**, on a processor: a 0.6B model twice, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
+- **All three full-size models have files that came out ahead**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
+- **Your own prompts** have been tested up to the measuring step, not through a finished file.
+- **llama.cpp's own planner** has been compared on the 0.6B model only.
+- **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none.
+- **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet. Our
+  Qwen 4 files write at 96% to 106% of the speed of llama.cpp's on a rented A100, in single runs that can be 5% off, and our first plan for a 4-bit Glimmer file was 11% slower
+  on another A100. The one we published in its place came from timing four plans on the card, which the
+  program doesn't do.
+
+## What is next
+
+Full-size runs with this program, the big word table as part of the plan, finished files judged on held-out jobs, and speed as part of the plan.

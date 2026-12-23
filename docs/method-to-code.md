@@ -1,6 +1,6 @@
 # From the method to the code
 
-Where each step of [the method](../README.md#method) is written, so you can read it without searching. All scripts are in
+Where each step of [the method](method.md) is written, so you can read it without searching. All scripts are in
 [`src/wicktrim/scripts/`](../src/wicktrim/scripts). Each opens with a note on what it reads, what it writes and which function to start with.
 
 In a hurry, read three functions: `drift_one` (what a rounding error costs), `pick` (how the bytes are spent) and `Mat.codes` (how a

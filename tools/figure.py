@@ -1,55 +1,58 @@
 #!/usr/bin/env python3
-"""Draw the README's results figure from docs/results.json, for light and dark pages.
+"""Draw the README's graphs from docs/results.json: one for each model, ours and llama.cpp's files as two lines.
 
-    python tools/figure.py"""
+    python tools/figure.py
+
+They are the same drawings as on our model pages."""
 import json
 import os
 from xml.sax.saxutils import escape
 
 DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
-LOOKS = {"light": dict(page="#ffffff", ink="#191919", soft="#666666", grid="#e7e7e7", stock="#8c8c8c", ours="#c2700c"),
-         "dark": dict(page="#0d1117", ink="#efefef", soft="#9c9c9c", grid="#303030", stock="#7d7d7d", ours="#d98a1f")}
-WIDTH, LEFT, RIGHT, TOP, ROW, BAR = 860, 250, 150, 84, 66, 16
+PAGE, INK, SOFT, GRID, OURS, OURS_INK, STOCK = "#fff4f0", "#1a1817", "#5b524e", "#e8cfc8", "#00889c", "#006d7d", "#990f3d"
+WIDTH, HEIGHT, LEFT, RIGHT, FLOOR, TOP = 760, 462, 84, 690, 372, 116
 
 
-def draw(rows, c):
-    top = 0.3   # the axis, in KLD
-    x = lambda v: LEFT + (WIDTH - LEFT - RIGHT) * v / top
-    end = TOP + ROW * len(rows)
-    said = "; ".join(f"{r['model']}, {r['size']}: llama.cpp {r['stock']:.3f}, WickTrim {r['wicktrim']:.3f}" for r in rows)
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {end + 34}" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
-           f"<title>KL divergence from the full model at about the same file size, lower is closer. {escape(said)}</title>", f'<rect width="{WIDTH}" height="{end + 34}" fill="{c["page"]}"/>']
+def text(x, y, s, size=15, ink=INK, anchor="middle", bold=False):
+    weight = ' font-weight="700"' if bold else ""
+    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{ink}" text-anchor="{anchor}"{weight}>{escape(s)}</text>'
 
-    def text(at, y, s, size=13, ink="ink", anchor="start", weight=400):
-        out.append(f'<text x="{at:.1f}" y="{y:.1f}" font-size="{size}" fill="{c[ink]}" text-anchor="{anchor}" font-weight="{weight}">{escape(s)}</text>')
 
-    def bar(y, v, colour):
-        w, r = x(v) - LEFT, 4
-        out.append(f'<path d="M{LEFT} {y}h{w - r:.1f}a{r} {r} 0 0 1 {r} {r}v{BAR - 2 * r}a{r} {r} 0 0 1 -{r} {r}h-{w - r:.1f}z" fill="{c[colour]}"/>')
+def alt(model):
+    return f"{model['name']}: error compared with the full model, lower is better. " + "; ".join(
+        f"{r['gb']:g} GB file: WickTrim {r['wicktrim']:.3f}, llama.cpp {r['stock']:.3f}" for r in model["files"]) + "."
 
-    text(16, 28, "Distance from the full model, at about the same file size", 17, weight=600)
-    for at, colour, name in ((16, "ours", "WickTrim"), (110, "stock", "llama.cpp")):
-        out.append(f'<rect x="{at}" y="43" width="12" height="12" rx="3" fill="{c[colour]}"/>')
-        text(at + 19, 54, name, ink="soft")
-    text(WIDTH - 16, 54, "mean KLD on wikitext-2, lower is closer", ink="soft", anchor="end")
-    for v in (0, 0.1, 0.2, 0.3):
-        out.append(f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{TOP - 8}" y2="{end}" stroke="{c["grid"]}"/>')
-        text(x(v), end + 20, f"{v:g}", 12, "soft", "middle")
-    for i, r in enumerate(rows):
-        y = TOP + ROW * i + 8
-        text(16, y + 14, r["model"], weight=600)
-        text(16, y + 32, r["size"], 12, "soft")
-        bar(y, r["wicktrim"], "ours")
-        bar(y + BAR + 2, r["stock"], "stock")
-        text(x(r["wicktrim"]) + 8, y + 13, f"{r['wicktrim']:.3f}", weight=600)
-        text(x(r["stock"]) + 8, y + BAR + 15, f"{r['stock']:.3f}", ink="soft")
-        text(WIDTH - 16, y + 23, r["note"], 15, anchor="end", weight=600)
+
+def draw(model):
+    rows, step = model["files"], model["step"]
+    most, low, high = max(r["stock"] for r in rows), rows[0]["gb"], rows[-1]["gb"]
+    X = lambda r: LEFT + 36 + (r["gb"] - low) / (high - low) * (RIGHT - LEFT - 36)
+    Y = lambda v: FLOOR - v / most * (FLOOR - TOP)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">',
+           f"<title>{escape(alt(model))}</title>", f'<rect width="{WIDTH}" height="{HEIGHT}" rx="8" fill="{PAGE}"/>',
+           text(24, 36, f"{model['name']}: error compared with the full model", 19, anchor="start", bold=True), text(24, 60, "Lower is better", ink=SOFT, anchor="start"),
+           f'<circle cx="32" cy="84" r="6" fill="{OURS}"/>', text(47, 89, "WickTrim", anchor="start"), f'<circle cx="142" cy="84" r="6" fill="{STOCK}"/>', text(157, 89, "llama.cpp", anchor="start")]
+    for i in range(int(most / step + 0.001) + 1):
+        y = Y(i * step)
+        out += [f'<line x1="{LEFT}" x2="736" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID if i else "#8a7f7a"}"/>', text(LEFT - 10, y + 5, f"{i * step:g}", 13, SOFT, "end")]
+    there = [f"{X(r):.1f} {Y(r['stock']):.1f}" for r in rows]
+    back = [f"{X(r):.1f} {Y(r['wicktrim']):.1f}" for r in reversed(rows)]
+    out.append(f'<path d="M{" L".join(there + back)} Z" fill="{OURS}" fill-opacity="0.12"/>')
+    for key, ink in (("stock", STOCK), ("wicktrim", OURS)):
+        out.append(f'<polyline points="{" ".join(f"{X(r):.1f},{Y(r[key]):.1f}" for r in rows)}" fill="none" stroke="{ink}" stroke-width="3" stroke-linejoin="round"/>')
+        out += [f'<circle cx="{X(r):.1f}" cy="{Y(r[key]):.1f}" r="6" fill="{ink}" stroke="{PAGE}" stroke-width="2"/>' for r in rows]
+    for r in rows:
+        x = X(r) + r.get("nudge", 0)  # keeps the numbers of two files of nearly the same size apart
+        out += [text(x, FLOOR + 25, f"{r['gb']:g} GB", bold=True), text(x, FLOOR + 50, f"{r['wicktrim']:.3f}", ink=OURS_INK, bold=True), text(x, FLOOR + 73, f"{r['stock']:.3f}", ink=STOCK)]
+    out += [text(14, FLOOR + 25, "Download", 13, SOFT, "start"), text(14, FLOOR + 50, "WickTrim", 13, OURS_INK, "start"), text(14, FLOOR + 73, "llama.cpp", 13, STOCK, "start")]
     return "\n".join(out) + "\n</svg>\n"
 
 
 if __name__ == "__main__":
     with open(os.path.join(DOCS, "results.json"), encoding="utf-8") as f:
-        rows = json.load(f)["rows"]
-    for look, c in LOOKS.items():
-        with open(os.path.join(DOCS, f"results-{look}.svg"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(draw(rows, c))
+        models = json.load(f)["models"]
+    os.makedirs(os.path.join(DOCS, "graphs"), exist_ok=True)
+    for model in models:
+        with open(os.path.join(DOCS, "graphs", model["file"] + ".svg"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(draw(model))
+        print(alt(model))
