@@ -1,5 +1,5 @@
 {
-  "about": "Full-size runs of 21 to 23 December 2026, our best published file at each size: mean KL divergence from the full BF16 model on wikitext-2's test part, lower is closer. Both files of a row spend the same bytes, except on Qwen 4, where ours are 0.4% to 1.4% bigger (the llama.cpp files are 25.82, 30.85, 33.29 and 36.81 GB), and the 14.31 GB Cascade file: llama.cpp has no file of its size, so it stands beside the better of two plain mixes we made from llama.cpp's types. Source: the technical report. 'gb' is the rounded size the graph shows, 'step' the distance between its grid lines, 'nudge' moves a label sideways.",
+  "about": "Full-size runs of 21 to 23 December 2026, our best published file at each size: mean KL divergence from the full BF16 model on wikitext-2's test part, lower is closer. Both files of a row spend the same bytes, except on Qwen 4, where ours are 0.4% to 1.4% bigger (the llama.cpp files are 25.82, 30.85, 33.29 and 36.81 GB), and the 14.31 GB Cascade file: llama.cpp has no file of its size, so it stands beside the better of two plain mixes we made from llama.cpp's types. 'stock' is null where llama.cpp has no file of that size. Source: the technical report. 'gb' is the rounded size the graph shows, 'step' the distance between its grid lines, 'nudge' moves a label sideways.",
   "models": [
     {"name": "Qwen 4 35B", "file": "qwen4", "step": 0.1, "files": [
       {"size": "26.09 GB, IQ3_XXS", "gb": 26.1, "wicktrim": 0.1097, "stock": 0.2658},
@@ -13,8 +13,11 @@
       {"size": "19.81 GB, Q5_K_M", "gb": 19.8, "wicktrim": 0.0033, "stock": 0.0052}]},
     {"name": "Cascade 3 30B", "file": "cascade", "step": 0.2, "files": [
       {"size": "14.31 GB, Q2_0 and MXFP4 experts", "gb": 14.3, "wicktrim": 0.1246, "stock": 0.5716},
-      {"size": "17.98 GB, MXFP4 experts", "gb": 18, "wicktrim": 0.0526, "stock": 0.0747, "nudge": -10},
-      {"size": "18.90 GB, IQ4_NL experts", "gb": 18.9, "wicktrim": 0.0366, "stock": 0.0403, "nudge": 16},
+      {"size": "15.19 GB, Q2_0, MXFP4 and IQ4_NL experts", "gb": 15.2, "wicktrim": 0.112955, "stock": null},
+      {"size": "16.00 GB, Q2_0, MXFP4 and IQ4_NL experts", "gb": 16, "wicktrim": 0.0981, "stock": null},
+      {"size": "17.00 GB, Q2_0, MXFP4 and IQ4_NL experts", "gb": 17, "wicktrim": 0.0778, "stock": null},
+      {"size": "17.98 GB, MXFP4 experts", "gb": 18, "wicktrim": 0.0526, "stock": 0.0747, "nudge": -6},
+      {"size": "18.90 GB, IQ4_NL experts", "gb": 18.9, "wicktrim": 0.0366, "stock": 0.0403, "nudge": 8},
       {"size": "22.57 GB, Q5_0 experts", "gb": 22.6, "wicktrim": 0.0315, "stock": 0.0320}]}
   ]
 }

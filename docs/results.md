@@ -24,6 +24,9 @@ same weights with an importance matrix.
 | Nemotron-Labs Cascade 3 30B-A3B | 18.90 GB (IQ4_NL experts) | **0.037** | 0.040 | better; rounding only |
 | Nemotron-Labs Cascade 3 30B-A3B | 22.57 GB (Q5_0 experts) | 0.032 | 0.032 | level here, 9% closer on code (0.0121 against 0.0133), same speed |
 | Nemotron-Labs Cascade 3 30B-A3B, plan only | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
+| Nemotron-Labs Cascade 3 30B-A3B | 17.00 GB (mixed experts) | **0.078** | none of this size | better than the public files we found, same speed |
+| Nemotron-Labs Cascade 3 30B-A3B | 16.00 GB (mixed experts) | **0.098** | none of this size | better than the public file we found, same speed |
+| Nemotron-Labs Cascade 3 30B-A3B | 15.19 GB (mixed experts) | **0.113** | none of this size | no public file to compare with |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
 | Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
 | Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
@@ -107,7 +110,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Cascade 3, rounding only](studies.md#26-cascade-3-with-rounding-only) | Does our rounding help llama.cpp's own types? | **better, tie** | 30% closer with 4-bit experts. With 5-bit ones, level on wikitext and 9% closer on code |
 | [Glimmer 1.5, a faster plan](studies.md#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Can the slow size be made fast? | **better** | 31% closer at 99% of the speed |
 | [Cascade 3 with IQ4_NL experts](studies.md#28-cascade-3-with-iq4_nl-experts) | Is our 18 GB file the best near its size? | **better**, but | our rounding helps there too, but a stock file 0.9 GB larger beats our 18 GB one |
-| [Cascade 3 at in-between sizes](studies.md#31-cascade-3-at-in-between-sizes) | Can finished files be mixed into new sizes? | **better**, not released | 22% to 38% closer than public files of 16 and 17 GB, with nothing rounded again |
+| [Cascade 3 at in-between sizes](studies.md#31-cascade-3-at-in-between-sizes) | Can finished files be mixed into new sizes? | **better** | 22% to 38% closer than public files of 16 and 17 GB, with nothing rounded again |
 | [The same mix at 18 GB](studies.md#32-the-same-mix-at-18-gb) | Does mixing beat one type for all experts? | **no gain** | 6% further on wikitext than our 18 GB file, level on code |
 | [Glimmer beside public GSQ-RCO files](studies.md#29-glimmer-beside-public-gsq-rco-files) | Are we ahead on a second model? | **better** and **worse** | 8% closer than ISTA DASLab's, 6% further than Xylolabs' |
 | [Qwen 4 beside public GSQ-RCO files](studies.md#30-qwen-4-beside-public-gsq-rco-files) | And with two makers on Qwen 4? | **better**, **level** and **worse** | closer at the same size, level with ISTA DASLab's at the same room on the card, behind Xylolabs' next size on code |
@@ -123,4 +126,4 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 |---|---|---|
 | [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the Uncensored files are on the same page | 26.09, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding | 11.50, 15.26, 16.94 and 19.81 GB |
-| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 17.98, 18.90 and 22.57 GB |
+| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | seven sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 15.19, 16.00, 17.00, 17.98, 18.90 and 22.57 GB |

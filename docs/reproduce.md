@@ -30,10 +30,14 @@ Muse-Glimmer-1.5-30B-WICK-4-R-IQ4_XS.gguf: 0 of 416 planned weights differ (budg
 Muse-Glimmer-1.5-30B-WICK-4-R-Q4_K_M.gguf: 0 of 416 planned weights differ (budget 15,056,910,336 bytes)
 Muse-Glimmer-1.5-30B-WICK-5-R-Q5_K_M.gguf: 0 of 416 planned weights differ (budget 17,764,890,624 bytes)
 Nemotron-Labs-Cascade-3-30B-A3B-WICK-M-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,605,366,784 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-15GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,206,000,000 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-16GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 16,006,000,000 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-17GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 17,006,000,000 bytes)
 ```
 
 The 14.31 GB Cascade file is missing because one input of its plan, how much the rounding helped each weight, was not kept. With the average
-in its place, 2 of its 46 weights come out differently.
+in its place, 2 of its 46 weights come out differently. The last three files are put together from pieces of the 14.31, 17.98 and 18.90 GB ones. Their plan
+([`casplan.py`](../runs/cascade-sizes/casplan.py)) also starts from those files' measured scores and from the 14.31 GB file's types, and its budget is for the whole file.
 
 ## 2. The whole method on a small model
 

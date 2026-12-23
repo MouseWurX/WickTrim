@@ -9,7 +9,8 @@ weights came out at another type than in the published file: 0 means the same pl
 
 What this proves: the plans follow from the prices by the code in this repository. What it does not: the prices themselves, which
 need the model, a large card and our private tuning text. Cascade's 14.3 GB file is not in the list, because one of its inputs
-was not kept; its 18.0 GB (R) and 22.6 GB files have no plan. See docs/reproduce.md."""
+was not kept; its 18.0 GB (R), 18.9 GB and 22.6 GB files have no plan. Its 15.2, 16 and 17 GB files
+are mixed from finished ones, planned by runs/cascade-sizes/casplan.py. See docs/reproduce.md."""
 
 import argparse
 import glob
@@ -21,7 +22,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS, RUNS = os.path.join(HERE, "src", "wicktrim", "scripts"), os.path.join(HERE, "runs")
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(RUNS, "cascade-sizes")]
+import casplan  # noqa: E402
 from gguf_types import tensor_types  # noqa: E402
 
 BITS = {"IQ2_XXS": 2.0625, "IQ2_S": 2.5625, "IQ3_XXS": 3.0625, "IQ3_S": 3.4375, "IQ4_XS": 4.25, "Q4_K": 4.5, "Q5_K": 5.5, "Q6_K": 6.5625, "Q8_0": 8.5}
@@ -47,6 +49,10 @@ FILES = {
         (CASCADE + "Nemotron-Labs-Cascade-3-30B-A3B-WICK-M-MXFP4.gguf", 46 * 339247104, "prices/cascade/WICK-M-MXFP4.txt", None),
     ],
 }
+
+# the mixes of our finished Cascade files: published file, its name in plans.json, the size asked for in GB
+MIXES = "https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF/resolve/ae4779d690bf4a19995887ce56f7d95eba0f7a70/Nemotron-Labs-Cascade-3-30B-A3B-WICK-"
+SIZES = [(MIXES + "15GB-R-MXFP4.gguf", "15", 15.2), (MIXES + "16GB-R-MXFP4.gguf", "16", 16.0), (MIXES + "17GB-R-MXFP4.gguf", "17", 17.0)]
 
 
 def run(script, *args):
@@ -110,6 +116,14 @@ def main():
                 differ = sum(plan[n].upper() != there[n] for n in sizes)
                 wrong += differ
                 print(f"{os.path.basename(url)}: {differ} of {len(sizes)} planned weights differ (budget {b:,} bytes)")
+    with open(os.path.join(RUNS, "cascade-sizes", "plans.json")) as f:
+        kept = json.load(f)
+    for url, name, gb in SIZES:
+        plan = casplan.plan(gb)[2]
+        there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else {n: t for t in ("Q2_0", "IQ4_NL") for n in kept[name][t]}
+        differ = sum(plan[n] != (there[n] if a.online else there.get(n, "MXFP4")) for n in plan)
+        wrong += differ
+        print(f"{os.path.basename(url)}: {differ} of {len(plan)} planned weights differ (budget {casplan.budget(gb):,} bytes)")
     sys.exit(1 if wrong else 0)
 
 

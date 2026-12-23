@@ -26,6 +26,7 @@ those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
 | Glimmer 1.5 30B | WICK-4-R Q4_K_M, WICK-5-R Q5_K_M | the same | [glimmer-4-5bit](glimmer-4-5bit) | [`6597080a`](https://github.com/MouseWurX/Bob/commit/6597080a108b5def6e216f0367139060f50c2bb6) | [wiki](scores/glimmer-4-5bit-wiki.tsv), [code](scores/glimmer-4-5bit-code.tsv): R-4K, R-5 |
 | Cascade 3 30B | WICK-M MXFP4 | [prices/cascade](prices/cascade) | [prices](prices/prices.sh), llama.cpp's rounding | [`a643946c`](https://github.com/MouseWurX/Bob/commit/a643946cea4bb913baa7ea60003cf84c188e639c) | on its model page |
 | Cascade 3 30B | WICK-14GB-R MXFP4 | [prices/cascade](prices/cascade), corrected with its own layer check | [cascade-14gb](cascade-14gb) | [`3b4c2d18`](https://github.com/MouseWurX/Bob/commit/3b4c2d18f49e325eb02c11f469d9859cb02935e9) | [wiki](scores/cascade-14gb-wiki.tsv), [code](scores/cascade-14gb-code.tsv): WICK |
+| Cascade 3 30B | WICK-15GB-R, WICK-16GB-R, WICK-17GB-R MXFP4 | [prices/cascade](prices/cascade), corrected with the 14 GB file's layer check | [cascade-sizes](cascade-sizes), experts copied from the 14, 18 and 19 GB files | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e) | [wiki](scores/cascade-sizes-wiki.tsv), [code](scores/cascade-sizes-code.tsv): MIX-15, MIX-16, MIX-17 |
 | Cascade 3 30B | WICK-18GB-R MXFP4, WICK-23GB-R Q5_0 | none: every expert has one type | [cascade-18-23gb](cascade-18-23gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-18-23gb-wiki.tsv), [code](scores/cascade-18-23gb-code.tsv): R-18, R-23 |
 | Cascade 3 30B | WICK-19GB-R IQ4_NL | none: every expert has one type | [cascade-19gb](cascade-19gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-iq4nl-wiki.tsv), [code](scores/cascade-iq4nl-code.tsv): R-NL |
 
@@ -34,6 +35,7 @@ word (%), and the perplexity ratio. STOCK rows are llama.cpp's own files at the 
 a first try that wrote too slowly to publish. `qwen4-parts`, `qwen4-head-check` and `glimmer-head-check` are checks that swap one small
 part of a file at a time. `glimmer-gsq-rco` is our two files beside eight public ones ([script](glimmer-gsq-rco), [study 29](../docs/studies.md#29-glimmer-beside-public-gsq-rco-files)),
 and `qwen4-gsq-rco` three beside seven ([script](qwen4-gsq-rco), [study 30](../docs/studies.md#30-qwen-4-beside-public-gsq-rco-files)); T8 in a name means the shared 8-bit word table.
+MIX-18 in `cascade-sizes` was not published ([study 32](../docs/studies.md#32-the-same-mix-at-18-gb)); its other rows are in [study 31](../docs/studies.md#31-cascade-3-at-in-between-sizes).
 The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
 
 ## How to read these scripts
