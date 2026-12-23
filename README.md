@@ -109,7 +109,7 @@ same weights with an importance matrix.
 | Muse Glimmer 1.5 30B, slower plan | 15.26 GB (IQ4_XS) | **0.014** | 0.022 | **failed on speed**: closer, but 89% of the speed; not published |
 | Muse Glimmer 1.5 30B, first try | 15.26 GB (IQ4_XS) | 0.125 | **0.022** | **worse**, made before we checked prices on real layers |
 | Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | **0.053** | 0.075 | better, same speed; rounding only |
-| Nemotron-Labs Cascade 3 30B-A3B | 18.90 GB (IQ4_NL experts) | **0.037** | 0.040 | better; rounding only. Not yet asked our short questions |
+| Nemotron-Labs Cascade 3 30B-A3B | 18.90 GB (IQ4_NL experts) | **0.037** | 0.040 | better; rounding only |
 | Nemotron-Labs Cascade 3 30B-A3B | 22.57 GB (Q5_0 experts) | 0.032 | 0.032 | level here, 9% closer on code (0.0121 against 0.0133), same speed |
 | Nemotron-Labs Cascade 3 30B-A3B, plan only | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
