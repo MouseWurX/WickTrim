@@ -42,6 +42,9 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 30 | [Qwen 4 beside public GSQ-RCO files](#30-qwen-4-beside-public-gsq-rco-files) | Qwen 4 35B-A3B | 23 Dec | **better** at the same size of model part, **level** with ISTA DASLab's at the same room on the card, **worse** on code than Xylolabs' next size |
 | 31 | [Cascade 3 at in-between sizes](#31-cascade-3-at-in-between-sizes) | Nemotron-Labs Cascade 3 30B | 23 Dec | **better** than public files of 16 and 17 GB; released |
 | 32 | [The same mix at 18 GB](#32-the-same-mix-at-18-gb) | Nemotron-Labs Cascade 3 30B | 23 Dec | **no gain** over our 17.98 GB file |
+| 33 | [NemoChonk at 2 bits](#33-nemochonk-at-2-bits) | NemoChonk Nano 95B-A7B | 23 Dec | **better** on code than both rivals' 2-bit files; about level with Xylolabs' on wikitext |
+| 34 | [Two files on fresh text](#34-two-files-on-fresh-text) | Muse Glimmer 1.5 30B, NemoChonk Nano 95B-A7B | 23 Dec | NemoChonk **better** than both rivals' 2-bit files; Glimmer **worse** than Xylolabs', **better** than ISTA DASLab's |
+| 35 | [Four more sizes of Qwen 4](#35-four-more-sizes-of-qwen-4) | Qwen 4 35B-A3B | 23 Dec | **better** than llama.cpp's at all four, two of them slower; ahead of ISTA DASLab's on wikitext, **worse** on code than Xylolabs' slightly bigger files |
 
 ## 1. Better rounding on trellis codes
 
@@ -580,6 +583,98 @@ In the same run, a fourth mix had the bytes of our 17.98 GB file, which keeps ev
 | 17.98 GB | the mix | 0.0556 ± 0.0008 | 89.8% | 0.0233 ± 0.0008 |
 
 **No gain, not released.** The mix drifts 6% more on wikitext and is level on code. The planner had expected 0.0447. All four mixes drifted 18% to 32% more than their prices said.
+
+## 33. NemoChonk at 2 bits
+
+[NemoChonk Nano 95B-A7B Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) is the largest model we have tried. Mistral ship its experts in MXFP4, already at about 4 bits, so the full model here is the
+[53 GB GGUF](https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF) that keeps them as shipped. 16 pieces of 2,048 tokens a text.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|---|
+| 29.83 GB | **WickTrim, IQ2_XXS size** | **0.0944 ± 0.0018** | **88.1%** | **0.1063 ± 0.0032** |
+| 28.21 GB | [Xylolabs](https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF), GSQ-RCO IQ2_XXS | 0.1073 | 87.2% | 0.3100 |
+| 26.76 GB | [Unsloth](https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF), UD-IQ2_XXS | 0.2418 | 81.0% | 0.1879 |
+| 29.83 GB | our plan, llama.cpp's rounding | 0.4651 ± 0.0062 | 73.5% | 0.3396 ± 0.0076 |
+| 28.72 GB | plain IQ2_XXS mix, made by us | 0.5854 ± 0.0074 | 70.5% | 0.3936 ± 0.0084 |
+
+- **On code, a clear lead**: 66% less drift than Xylolabs' file and 43% less than Unsloth's.
+- **On wikitext, about level with Xylolabs'.** Ours reads 12% lower, but its plan was corrected with eight layers scored on these same two texts. Study 34 has the same files on fresh text.
+- **Ours is the biggest of the three**, by 1.6 GB over Xylolabs' and 3.1 GB over Unsloth's. The experts take the same 24.36 GB in ours as in Xylolabs'. The rest is in the smaller parts,
+  which we keep at 8 bits. We have not tested what the same space would do for theirs.
+- **The prices ranked the layers wrongly again**, by up to 171 times, and this time we knew before planning. The corrected prices went into the first plan.
+- **Most of the gain is the rounding.** The plan alone took 21% off the plain mix's drift on wikitext and 14% on code. The rounding then took off 80% and 69%.
+- It writes as fast as the plain mix (99.8%). It got 10 of 10 short questions right, and none of its 4 long replies looped; the plain mix looped in one.
+- The plan can be [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans). Scripts and scores: [`runs/nemochonk-2bit`](../runs/nemochonk-2bit).
+
+## 34. Two files on fresh text
+
+Glimmer's plan had used scores on the wikitext test, and NemoChonk's on both tests. So we scored both files again on three texts that no price, plan or rounding of ours has read: Wikipedia articles as of April
+2026, C and C++ code (zstd, libuv, LevelDB), and other code (Flask, ripgrep and Vue, in Python, Rust and TypeScript). 32 pieces of 2,048 tokens each. These texts are harder than the older ones, so compare only within a table.
+
+| Glimmer 1.5 30B | Download | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|---|
+| Xylolabs, IQ2_XS | 11.48 GB | **0.0850 ± 0.0013** | **0.0928 ± 0.0019** | **0.1006 ± 0.0018** |
+| **WickTrim, IQ3_XXS size** | 11.50 GB | 0.1006 ± 0.0016 | 0.1015 ± 0.0021 | 0.1171 ± 0.0022 |
+| Xylolabs, IQ3_XXS | 12.42 GB | 0.0562 ± 0.0009 | 0.0656 ± 0.0015 | 0.0670 ± 0.0013 |
+| ISTA DASLab, IQ3_XXS | 12.63 GB | 0.1687 ± 0.0027 | 0.1633 ± 0.0032 | 0.1887 ± 0.0032 |
+| ISTA DASLab, IQ3_S | 13.44 GB | 0.1067 ± 0.0018 | 0.1106 ± 0.0024 | 0.1277 ± 0.0024 |
+| Xylolabs, Q3_K_XL | 14.10 GB | 0.0308 ± 0.0006 | 0.0351 ± 0.0010 | 0.0384 ± 0.0008 |
+
+| NemoChonk Nano 95B-A7B | Download | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|---|
+| Unsloth, UD-IQ2_XXS | 26.76 GB | 0.2629 ± 0.0032 | 0.3355 ± 0.0049 | 0.2456 ± 0.0038 |
+| Xylolabs, IQ2_XXS | 28.21 GB | 0.1331 ± 0.0019 | 0.8383 ± 0.0081 | 0.5261 ± 0.0061 |
+| **WickTrim, IQ2_XXS size** | 29.83 GB | **0.1143 ± 0.0015** | **0.1997 ± 0.0033** | **0.1596 ± 0.0028** |
+| Xylolabs, IQ3_XXS | 41.38 GB | 0.0372 ± 0.0006 | 0.0793 ± 0.0016 | 0.0604 ± 0.0012 |
+| Unsloth, UD-IQ3_XXS | 41.40 GB | 0.0509 ± 0.0009 | 0.0887 ± 0.0017 | 0.0615 ± 0.0014 |
+
+- **NemoChonk is ahead of both 2-bit rivals on all three texts**: 14%, 76% and 70% less drift than Xylolabs' file, which is 1.6 GB smaller, and 57%, 40% and 35% less than Unsloth's, 3.1 GB smaller.
+- **On Glimmer, Xylolabs' file is better at our size.** Ours drifts 18%, 9% and 16% more. Study 29 said 6% and 12%.
+- **Against ISTA DASLab's Glimmer file with the same room on the card (IQ3_S), ours is still ahead**: 6%, 8% and 8% less drift, all past the error.
+- **The old wikitext test flattered our Glimmer file.** A plan checked on its own test would do that, though the new text may also differ in other ways. We take the fresh scores as the result.
+- Our other files have no score on these texts. How they do there is unproven in our lab, as we have yet to test.
+- Script, sources of the texts and raw scores: [`runs/fresh-text`](../runs/fresh-text).
+
+## 35. Four more sizes of Qwen 4
+
+Four sizes between llama.cpp's 2-bit and 4-bit files, with the method and the joining matrices of [study 24](#24-qwen-4-with-better-joining-matrices). The planned matrices get the bytes that ISTA DASLab's files of
+these sizes give them. Many of them are the same as in our 3- and 4-bit files, so those were copied and not rounded again: [the planner](../runs/qwen4-in-between/plan.py) added a small cost to each matrix it would have to round anew.
+That put the priced drift 0.3% to 1.1% above planning each size freely. The llama.cpp files have the same joining matrices too. One H200.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
+|---|---|---|---|---|---|
+| 24.08 GB | **WickTrim, IQ2_M size** | **0.1833 ± 0.0023** | **83.3%** | **0.2051 ± 0.0039** | 100% |
+| 24.11 GB | llama.cpp IQ2_M, same matrices | 0.3745 ± 0.0035 | 75.3% | 0.3247 ± 0.0052 | |
+| 25.09 GB | **WickTrim, Q2_K size** | **0.1402 ± 0.0019** | **85.6%** | **0.1743 ± 0.0035** | 95% |
+| 25.41 GB | llama.cpp Q2_K, same matrices | 0.3649 ± 0.0037 | 76.4% | 0.3333 ± 0.0057 | |
+| 27.24 GB | **WickTrim, IQ3_S size** | **0.0860 ± 0.0012** | **88.3%** | **0.1081 ± 0.0023** | 99% |
+| 27.64 GB | llama.cpp IQ3_S, same matrices | 0.1688 ± 0.0019 | 83.3% | 0.1664 ± 0.0031 | |
+| 29.40 GB | **WickTrim, Q3_K_M size** | **0.0583 ± 0.0008** | **90.4%** | **0.0719 ± 0.0016** | 92% |
+| 29.16 GB | llama.cpp Q3_K_M, same matrices | 0.1484 ± 0.0018 | 84.6% | 0.1506 ± 0.0029 | |
+
+And beside GSQ-RCO files, each with the same 8-bit word table. A star marks a score from the run of study 30, on another card:
+
+| On the card | File | KLD, wikitext-2 | KLD, source code |
+|---|---|---|---|
+| 11.89 GB | ISTA DASLab, IQ2_S | 0.2056 | 0.2102 |
+| 11.95 GB | **WickTrim, IQ2_M size** | 0.1812 | 0.2015 |
+| 12.48 GB | Xylolabs, IQ2_S | **0.1785** | **0.1839** |
+| 12.96 GB | ISTA DASLab, Q2_K_XL * | 0.1543 | 0.1652 |
+| 12.96 GB | **WickTrim, Q2_K size** | **0.1394** | 0.1689 |
+| 13.56 GB | Xylolabs, Q2_K_XL * | 0.1395 | **0.1474** |
+| 15.11 GB | ISTA DASLab, IQ3_S | 0.0935 | 0.1066 |
+| 15.11 GB | **WickTrim, IQ3_S size** | 0.0849 | 0.1055 |
+| 15.71 GB | Xylolabs, IQ3_S | **0.0848** | **0.0939** |
+| 17.27 GB | ISTA DASLab, Q3_K_XL * | 0.0697 | 0.0828 |
+| 17.27 GB | **WickTrim, Q3_K_M size** | **0.0571** | **0.0677** |
+
+- **49% to 62% closer than llama.cpp's files on wikitext**, and 35% to 52% on code. The first three are smaller than the llama.cpp file beside them, the last is 0.8% bigger.
+- **With the same room on the card as ISTA DASLab's files, ours are closer on wikitext** by 9% to 18%. On code the largest is 18% closer and the other three are about level (4% closer to 2% further).
+- **Xylolabs' files are closer on code**: ours drift 10% to 15% more. Theirs take 0.5 to 0.6 GB more on the card. Wikitext is level. We have not scored their Q3_K_XL.
+- **Two write slower**, at 95% and 92% of llama.cpp's speed. That was under the 97% we asked for at the time, and they were published with it noted.
+- **At 24 GB the plan alone scored 0.2180 and 0.2267.** The rounding took off 16% on wikitext and 10% on code.
+- They got 10 of 10 short questions right, and none of their 4 long replies looped. Our 3-bit file, scored again as a check, came back at 0.1098 and 0.1340 (0.1097 and 0.1342 before).
+- Scripts, type lists and scores: [`runs/qwen4-in-between`](../runs/qwen4-in-between).
 
 ## Tried, with no result
 

@@ -1,5 +1,10 @@
 # News
 
+- **23 December 2026.** Four more sizes of [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF): 24.08, 25.09, 27.24 and 29.40 GB, 49% to 62% closer than llama.cpp's files with the same small matrices.
+  Two of them write at 92% and 95% of the speed ([study 35](studies.md#35-four-more-sizes-of-qwen-4)).
+- **23 December 2026.** [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) at 29.83 GB, our first file of a 95B model. On fresh text it is 14% closer than Xylolabs' GSQ-RCO file on
+  Wikipedia and 70% to 76% on code, for 1.6 GB more ([study 34](studies.md#34-two-files-on-fresh-text)).
+- **23 December 2026.** On the same fresh text our 3-bit Glimmer file is further behind Xylolabs' than we had measured: 18%, 9% and 16% more drift, where the old tests said 6% and 12%.
 - **23 December 2026.** Our 17.98 GB Cascade 3 file, made again from public parts with one script, in 65 minutes for $2.27: the same scores ([how](reproduce.md#3-make-a-published-file-again)).
 - **23 December 2026.** Cascade 3 at 15.19, 16.00 and 17.00 GB, mixed from finished files with nothing rounded again: 22% to 38% closer than public files of 16 and 17 GB
   ([study 31](studies.md#31-cascade-3-at-in-between-sizes)). Now on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF), for cards that can't fit the 18 GB file.

@@ -332,4 +332,12 @@ def test_the_published_plans_come_out_of_the_published_prices():
     import sys
     p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
     lines = [x for x in p.stdout.split("\n") if x]
-    assert p.returncode == 0 and len(lines) == 12 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
+    assert p.returncode == 0 and len(lines) == 13 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
+
+
+def test_the_in_between_qwen4_plans_come_out_as_used():
+    import subprocess
+    import sys
+    p = subprocess.run([sys.executable, os.path.join(HERE, "runs", "qwen4-in-between", "plan.py")], capture_output=True, text=True)
+    off = re.findall(r"^\d+ GB: (\d+) of 340", p.stdout, re.M)
+    assert p.returncode == 0 and off == ["0", "0", "0", "1"], p.stdout + p.stderr

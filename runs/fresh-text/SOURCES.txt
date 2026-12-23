@@ -1,0 +1,67 @@
+Texts for scoring only, gathered Dec 23 2026. Never use them for planning, importance matrices or rounding.
+code-c.txt      C and C++: facebook/zstd 81d77af0 lib/, libuv/libuv 284d9408 src/, google/leveldb 29465588 (BSD-3-Clause, MIT, BSD-3-Clause); pieces of 8,000 letters in turns
+code-more.txt   Python, Rust, TypeScript: pallets/flask 49943b5a src/, BurntSushi/ripgrep 3e85c6c1, vuejs/core 13245929 packages/ (BSD-3-Clause, MIT, MIT)
+wiki-new.txt    English Wikipedia as of 1 April 2026 (dataset NeuML/wikipedia-20260401), CC BY-SA 4.0: one piece of 6,000 letters from each article. None is in wikitext-2.
+  23313974  Euthanasia and assisted suicide in Australia
+  66102830  Slow Horses
+  4451128  Kyle Whittingham
+  208101  Motion of no confidence
+  62414185  The Mandalorian and Grogu
+  66091538  Kaiju No. 8
+  56259223  Conservative wave
+  59649160  Alba Fyre
+  1710314  St Mary's University, Twickenham
+  31819810  Student Robotics
+  84607  Women's boxing
+  34935824  Pooja Hegde
+  2387806  Harry Potter
+  71888289  Shahar Tuchner
+  74730023  Johnny Kitagawa sexual abuse scandal
+  7719913  Levi's Stadium
+  209756  War Powers Resolution
+  43088478  David Perdue
+  5392961  Big Brother (Australian TV series)
+  63265580  Volkswagen ID.4
+  36041018  Carlos Correa
+  16812637  European windstorm
+  77673745  Borderlands 4
+  77672703  Heat 2
+  63271043  Next Gen (NASCAR)
+  74717601  Giorgos Gerapetritis
+  34944578  Turin–Lyon high-speed railway
+  63279436  Toyota GR Supra
+  77671445  Mafia: The Old Country
+  47786254  Koichi Yamadera
+  61086090  Warner Bros. Pictures
+  68898424  Characters of the Marvel Cinematic Universe: M–Z
+  44571392  Local Government Pension Scheme
+  209019  Moe (band)
+  47786981  Women at NASA
+  63258365  Te Pūkenga
+  208092  Food pyramid (nutrition)
+  30839926  Hanoi Metro
+  68897379  Characters of the Marvel Cinematic Universe: A–L
+  56279214  Parcels (band)
+  77645425  Arms embargoes on Israel since 2023
+  83986  US-designated state sponsors of terrorism
+  63259026  Catch! Teenieping
+  62417052  Subways of Your Mind
+  44843191  Aaron Pico
+  11438091  North Korea–Russia relations
+  54748975  Nelly Korda
+  85734  The Ring (magazine)
+  36041386  Max Fried
+  4022528  Andretti Global
+  2386846  System of National Accounts
+  67565771  Columbia Climate School
+  2384859  FC U Craiova 1948
+  680264  Urawa Red Diamonds
+  56253995  Tua Tagovailoa
+  85406  Ozzy Osbourne
+  680466  Wawa (company)
+  85423  Lima
+  40178883  INaturalist
+  23307802  Ólafur Arnalds
+  19029075  Oscar Ichazo
+  209892  Julian Barnes
+  1709435  Life-Size

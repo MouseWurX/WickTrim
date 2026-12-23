@@ -12,6 +12,10 @@ same weights with an importance matrix.
 | Qwen 4 35B-A3B | 31.07 GB (IQ4_XS) | **0.048** | 0.098 at 30.85 GB | better, 98% of the speed |
 | Qwen 4 35B-A3B | 33.74 GB (Q4_K_M) | **0.036** | 0.082 at 33.29 GB | better, no slower |
 | Qwen 4 35B-A3B | 36.97 GB (Q5_K_M) | **0.031** | 0.044 at 36.81 GB | better, but slower: 96% |
+| Qwen 4 35B-A3B | 24.08 GB (IQ2_M) | **0.183** | 0.374 at 24.11 GB, with our small matrices | better, same speed |
+| Qwen 4 35B-A3B | 25.09 GB (Q2_K) | **0.140** | 0.365 at 25.41 GB, the same | better, but slower: 95% |
+| Qwen 4 35B-A3B | 27.24 GB (IQ3_S) | **0.086** | 0.169 at 27.64 GB, the same | better, 99% of the speed |
+| Qwen 4 35B-A3B | 29.40 GB (Q3_K_M) | **0.058** | 0.148 at 29.16 GB, the same | better, but slower: 92% |
 | Qwen 4 35B-A3B Uncensored | 25.82 GB (IQ3_XXS) | **0.162** | 0.268 | better, same speed |
 | Qwen 4 35B-A3B Uncensored | 30.85 GB (IQ4_XS) | **0.066** | 0.096 | better, but writes at 92% to 99% of the speed, by card |
 | Muse Glimmer 1.5 30B | 11.50 GB (IQ3_XXS) | **0.068** | 0.105 | better, on the second try (the first: 0.345) |
@@ -29,6 +33,7 @@ same weights with an importance matrix.
 | Nemotron-Labs Cascade 3 30B-A3B | 15.19 GB (mixed experts) | **0.113** | none of this size | no public file to compare with |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
 | Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
+| NemoChonk Nano 95B-A7B Preview | 29.83 GB (IQ2_XXS) | **0.094** | 0.585 at 28.72 GB, for a plain mix we made | better, same speed. A weak yardstick: see the rivals below |
 | Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
 | Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
 
@@ -46,18 +51,29 @@ In the last two rows, llama.cpp's own planner reached 0.463 at the same size, an
 
 ## Against GSQ-RCO
 
-GSQ rounding with RCO's choice of types is the strongest rival we know of, and two groups publish files made with it: ISTA DASLab, who made both methods, and Xylolabs. At 3 bits:
+GSQ rounding with RCO's choice of types is the strongest rival we know of, and two groups publish files made with it: ISTA DASLab, who made both methods, and Xylolabs. At 3 bits, except where it says so:
 
 | Model | WickTrim against | KLD, wikitext-2 | KLD, source code | |
 |---|---|---|---|---|
 | Qwen 4 35B-A3B | ISTA DASLab, the same room on the card | **0.107** against 0.117 | 0.131 against 0.128 | about level |
 | Qwen 4 35B-A3B | Xylolabs, the same size of model part | **0.107** against 0.140 | **0.131** against 0.147 | better, but ours takes 0.4 GB more on the card |
 | Qwen 4 35B-A3B | Xylolabs, their next size, 0.7 GB more on the card | 0.107 against 0.105 | 0.131 against **0.117** | level on wikitext, worse on code |
+| Qwen 4 35B-A3B, four more sizes | ISTA DASLab, the same room on the card | 9% to 18% less | 18% less at one size, about level at three | better on wikitext |
+| Qwen 4 35B-A3B, three of them | Xylolabs, 0.5 to 0.6 GB more on the card | level | 10% to 15% more | worse on code |
 | Muse Glimmer 1.5 30B | ISTA DASLab, the same room on the card | **0.068** against 0.074 | **0.057** against 0.060 | better |
 | Muse Glimmer 1.5 30B | Xylolabs, the same file size | 0.068 against **0.064** | 0.057 against **0.050** | worse |
 
+Glimmer's plan had used single-layer scores on that same wikitext, and NemoChonk's on both texts. So we scored both again on three texts that nothing of ours has read
+([study 34](studies.md#34-two-files-on-fresh-text)). For these two models, go by this table:
+
+| Model | WickTrim against | KLD, Wikipedia 2026 | KLD, C code | KLD, other code | |
+|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B | ISTA DASLab, the same room on the card | **0.101** against 0.107 | **0.102** against 0.111 | **0.117** against 0.128 | better |
+| Muse Glimmer 1.5 30B | Xylolabs, the same file size | 0.101 against **0.085** | 0.102 against **0.093** | 0.117 against **0.101** | worse |
+| NemoChonk Nano 95B-A7B | Xylolabs, 1.6 GB smaller | **0.114** against 0.133 | **0.200** against 0.838 | **0.160** against 0.526 | better |
+
 So we are comparable to the best public files: ahead of some and behind others. All the files we scored are in studies
-[29](studies.md#29-glimmer-beside-public-gsq-rco-files) and [30](studies.md#30-qwen-4-beside-public-gsq-rco-files). The Qwen 4 rows gave every file the same 8-bit word table, so ours
+[29](studies.md#29-glimmer-beside-public-gsq-rco-files), [30](studies.md#30-qwen-4-beside-public-gsq-rco-files), 33, 34 and [35](studies.md#35-four-more-sizes-of-qwen-4). The Qwen 4 rows gave every file the same 8-bit word table, so ours
 scores a little lower here than elsewhere on this page. ISTA DASLab also report how their files do on job benchmarks, which we have not run.
 
 **Qwen 4, in detail.** [ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
@@ -113,7 +129,10 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Cascade 3 at in-between sizes](studies.md#31-cascade-3-at-in-between-sizes) | Can finished files be mixed into new sizes? | **better** | 22% to 38% closer than public files of 16 and 17 GB, with nothing rounded again |
 | [The same mix at 18 GB](studies.md#32-the-same-mix-at-18-gb) | Does mixing beat one type for all experts? | **no gain** | 6% further on wikitext than our 18 GB file, level on code |
 | [Glimmer beside public GSQ-RCO files](studies.md#29-glimmer-beside-public-gsq-rco-files) | Are we ahead on a second model? | **better** and **worse** | 8% closer than ISTA DASLab's, 6% further than Xylolabs' |
+| [NemoChonk at 2 bits](studies.md#33-nemochonk-at-2-bits) | Does it work on a 95B model? | **better** | 66% closer on code than Xylolabs' file, for 1.6 GB more. On wikitext 12%, which we call about level |
+| [Two files on fresh text](studies.md#34-two-files-on-fresh-text) | Do the scores hold on text no plan has read? | **better** and **worse** | NemoChonk holds up. Glimmer falls further behind Xylolabs' file |
 | [Qwen 4 beside public GSQ-RCO files](studies.md#30-qwen-4-beside-public-gsq-rco-files) | And with two makers on Qwen 4? | **better**, **level** and **worse** | closer at the same size, level with ISTA DASLab's at the same room on the card, behind Xylolabs' next size on code |
+| [Four more sizes of Qwen 4](studies.md#35-four-more-sizes-of-qwen-4) | Does it hold between 2 and 4 bits? | **better** | 49% to 62% closer than llama.cpp's files, two of them slower. Xylolabs' slightly bigger files are closer on code |
 | [This program, head and embeddings planned](studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
 | [Mixed types on a cut model](studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |
 | [The n-gram table](studies.md#16-the-n-gram-table) | Can Qwen 4's word table shrink? | **worse** | when rows are dropped. Fewer bits is a trade: 5.1 GB for 0.054 KLD |
@@ -124,6 +143,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 
 | Model | Files | Size |
 |---|---|---|
-| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the Uncensored files are on the same page | 26.09, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
+| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | eight sizes with learned rounding; the Uncensored files are on the same page | 24.08, 25.09, 26.09, 27.24, 29.40, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding | 11.50, 15.26, 16.94 and 19.81 GB |
 | [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | seven sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 15.19, 16.00, 17.00, 17.98, 18.90 and 22.57 GB |
+| [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) | one size with learned rounding; bigger ones are being made | 29.83 GB |
