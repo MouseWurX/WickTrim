@@ -32,7 +32,8 @@ those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
 In every score table the columns are: name, mean KL divergence from the full model, its error, how often both models pick the same next
 word (%), and the perplexity ratio. STOCK rows are llama.cpp's own files at the same type. The Glimmer IQ4_XS row of `glimmer-4-5bit` is
 a first try that wrote too slowly to publish. `qwen4-parts`, `qwen4-head-check` and `glimmer-head-check` are checks that swap one small
-part of a file at a time. The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
+part of a file at a time. `glimmer-gsq-rco` is our two files beside eight public ones ([script](glimmer-gsq-rco), [study 29](../docs/studies.md#29-glimmer-beside-public-gsq-rco-files)).
+The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
 
 ## How to read these scripts
 
