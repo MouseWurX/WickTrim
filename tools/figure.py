@@ -18,7 +18,7 @@ def draw(rows, c):
     end = TOP + ROW * len(rows)
     said = "; ".join(f"{r['model']}, {r['size']}: llama.cpp {r['stock']:.3f}, WickTrim {r['wicktrim']:.3f}" for r in rows)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {end + 34}" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
-           f"<title>KL divergence from the full model at the same file size, lower is closer. {escape(said)}</title>", f'<rect width="{WIDTH}" height="{end + 34}" fill="{c["page"]}"/>']
+           f"<title>KL divergence from the full model at about the same file size, lower is closer. {escape(said)}</title>", f'<rect width="{WIDTH}" height="{end + 34}" fill="{c["page"]}"/>']
 
     def text(at, y, s, size=13, ink="ink", anchor="start", weight=400):
         out.append(f'<text x="{at:.1f}" y="{y:.1f}" font-size="{size}" fill="{c[ink]}" text-anchor="{anchor}" font-weight="{weight}">{escape(s)}</text>')
@@ -27,8 +27,8 @@ def draw(rows, c):
         w, r = x(v) - LEFT, 4
         out.append(f'<path d="M{LEFT} {y}h{w - r:.1f}a{r} {r} 0 0 1 {r} {r}v{BAR - 2 * r}a{r} {r} 0 0 1 -{r} {r}h-{w - r:.1f}z" fill="{c[colour]}"/>')
 
-    text(16, 28, "Distance from the full model, at the same file size", 17, weight=600)
-    for at, colour, name in ((16, "ours", "WickTrim"), (110, "stock", "llama.cpp, same bytes")):
+    text(16, 28, "Distance from the full model, at about the same file size", 17, weight=600)
+    for at, colour, name in ((16, "ours", "WickTrim"), (110, "stock", "llama.cpp")):
         out.append(f'<rect x="{at}" y="43" width="12" height="12" rx="3" fill="{c[colour]}"/>')
         text(at + 19, 54, name, ink="soft")
     text(WIDTH - 16, 54, "mean KLD on wikitext-2, lower is closer", ink="soft", anchor="end")

@@ -33,6 +33,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 21 | [Glimmer at three more sizes](#21-glimmer-at-three-more-sizes) | Muse Glimmer 1.5 30B | 22 Dec | **better** at two; the third **failed on speed** |
 | 22 | [Which part makes the difference](#22-which-part-makes-the-difference) | Qwen 4 35B-A3B | 22 Dec | the joining matrices explain the gap of study 19 |
 | 23 | [Fewer bits for rows read least](#23-fewer-bits-for-rows-read-least) | Qwen 4 35B-A3B | 22 Dec | **no gain** yet over a plain 4-bit table |
+| 24 | [Qwen 4 with better joining matrices](#24-qwen-4-with-better-joining-matrices) | Qwen 4 35B-A3B | 22 Dec | **better** at all four sizes; the 5-bit file writes slower |
 
 ## 1. Better rounding on trellis codes
 
@@ -357,8 +358,8 @@ the two starting files score slightly differently from study 19.
 - **The joining matrices are nearly the whole gap.** They are small tensors named `hc_*`. Our file keeps them at IQ3_XXS in 0.13 GB, as llama.cpp's
   recipe does. Theirs keeps them at Q8_0 in 0.36 GB.
 - **The two word tables hardly matter**: each swap is within the error.
-- **This is a mixed test file, not a release**, and part of it is their work, so it is not a win over their file. Our released Qwen 4 files still have the
-  squeezed matrices. New files with better ones are unproven in our lab, as we have yet to test.
+- **This is a mixed test file, not a release**, and part of it is their work, so it is not a win over their file. Study 24 has our own files with
+  better matrices.
 
 ## 23. Fewer bits for rows read least
 
@@ -374,6 +375,42 @@ rows read least to 2 bits and kept the others at 8. The rest of the file is our 
 
 The plain 4-bit table of our released file takes 11.52 GB, less than either mix, and scores 0.1609. So the mix has no advantage yet. The sizes of the two mixes
 are worked out, not from real files: a table with two types needs support that llama.cpp doesn't have.
+
+## 24. Qwen 4 with better joining matrices
+
+The four files of study 18, with the joining matrices kept at more bits, made from Qwen's own weights: `hc_*` at Q8_0, and `ple_key`, `ple_value`,
+`ssm_beta_alpha` and `output_hc_*` at BF16. Those are the types in ISTA DASLab's file. The Q4_K_M size also has its word embeddings at Q8_0. The plan and the rounding are
+those of study 18. The added bytes come on top, so we also gave llama.cpp's files the same matrices. One A100, single speed runs.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
+|---|---|---|---|---|---|
+| 26.09 GB | **WickTrim, new matrices** | **0.1097 ± 0.0015** | **86.9%** | **0.1342 ± 0.0027** | 97 t/s, 106% |
+| 25.82 GB | WickTrim, study 18 | 0.1609 ± 0.0020 | 83.7% | 0.1890 ± 0.0036 | 91 t/s |
+| 25.82 GB | llama.cpp IQ3_XXS | 0.2658 ± 0.0027 | 79.3% | 0.2653 ± 0.0045 | 92 t/s |
+| 26.09 GB | llama.cpp IQ3_XXS, same matrices | 0.2354 ± 0.0026 | 80.8% | 0.2349 ± 0.0041 | 102 t/s |
+| 31.07 GB | **WickTrim, new matrices** | **0.0475 ± 0.0008** | **91.3%** | **0.0584 ± 0.0014** | 100 t/s, 98% |
+| 30.85 GB | WickTrim, study 18 | 0.0620 ± 0.0010 | 89.8% | 0.0908 ± 0.0020 | 97 t/s |
+| 30.85 GB | llama.cpp IQ4_XS | 0.0978 ± 0.0013 | 87.4% | 0.1084 ± 0.0023 | 102 t/s |
+| 31.07 GB | llama.cpp IQ4_XS, same matrices | 0.0871 ± 0.0012 | 87.9% | 0.0881 ± 0.0018 | 107 t/s |
+| 33.74 GB | **WickTrim, new matrices and 8-bit embeddings** | **0.0362 ± 0.0006** | **92.1%** | **0.0436 ± 0.0010** | 110 t/s, 104% |
+| 33.48 GB | WickTrim, new matrices only (not published) | 0.0374 ± 0.0006 | 92.1% | 0.0447 ± 0.0011 | 100 t/s |
+| 33.29 GB | WickTrim, study 18 | 0.0483 ± 0.0007 | 91.2% | 0.0630 ± 0.0014 | 95 t/s |
+| 33.29 GB | llama.cpp Q4_K_M | 0.0822 ± 0.0011 | 88.3% | 0.0929 ± 0.0019 | 106 t/s |
+| 33.48 GB | llama.cpp Q4_K_M, same matrices | 0.0753 ± 0.0011 | 88.9% | 0.0778 ± 0.0017 | 113 t/s |
+| 36.97 GB | **WickTrim, new matrices** | **0.0313 ± 0.0006** | **92.9%** | **0.0364 ± 0.0009** | 99 t/s, 96% |
+| 36.81 GB | WickTrim, study 18 | 0.0350 ± 0.0005 | 92.4% | 0.0425 ± 0.0010 | 98 t/s |
+| 36.81 GB | llama.cpp Q5_K_M | 0.0442 ± 0.0006 | 91.4% | 0.0508 ± 0.0012 | 103 t/s |
+| 36.97 GB | llama.cpp Q5_K_M, same matrices | 0.0407 ± 0.0006 | 91.4% | 0.0456 ± 0.0011 | 110 t/s |
+
+- **59%, 51%, 56% and 29% closer than llama.cpp's own files** on wikitext, and 49%, 46%, 53% and 28% on code, for 0.4% to 1.4% more bytes.
+- **llama.cpp's files gain too**, by 8% to 12% on wikitext. Against those, at the same bytes, ours are 53%, 45%, 50% and 23% closer on wikitext, and 43%, 34%,
+  43% and 20% on code. The Q4_K_M figures here are for our file without the 8-bit embeddings.
+- **The gain is largest at 3 bits**, 32% over our file of study 18, and smallest at 5 bits, 10%.
+- **At 3 bits we are about level with ISTA DASLab's file**: 0.110 against 0.116 on wikitext and 0.134 against 0.128 on code. Their file scored almost
+  the same (0.117 and 0.128) on this type of card in study 22. The matrices' types come from their file.
+- **Speeds are single runs**, up to 5% off either way. The 5-bit file missed our rule of 97%, and we published it with that noted.
+- **Not made with the program in this repository.** It keeps these matrices at 8 bits too, but takes their bytes out of the plan, so its files stay at the
+  llama.cpp file's size. That is unproven at full size in our lab, as we have yet to test.
 
 ## Tried, with no result
 

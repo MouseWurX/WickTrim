@@ -1,10 +1,10 @@
 {
-  "about": "Full-size runs of 21 and 22 December 2026, our best published file at each size: mean KL divergence from the full BF16 model on wikitext-2's test part, lower is closer. Both files of a row spend the same bytes. Source: the technical report of 22 December 2026. The 14.31 GB Cascade file is left out: llama.cpp has no file of its size.",
+  "about": "Full-size runs of 21 to 23 December 2026, our best published file at each size: mean KL divergence from the full BF16 model on wikitext-2's test part, lower is closer. Both files of a row spend the same bytes, except on Qwen 4, where ours are 0.4% to 1.4% bigger (the llama.cpp files are 25.82, 30.85, 33.29 and 36.81 GB). Source: the technical report. The 14.31 GB Cascade file is left out: llama.cpp has no file of its size.",
   "rows": [
-    {"model": "Qwen 4 35B-A3B", "size": "25.82 GB, IQ3_XXS", "stock": 0.2658, "wicktrim": 0.1600, "note": "40% less"},
-    {"model": "Qwen 4 35B-A3B", "size": "30.85 GB, IQ4_XS", "stock": 0.0978, "wicktrim": 0.0626, "note": "36% less"},
-    {"model": "Qwen 4 35B-A3B", "size": "33.29 GB, Q4_K_M", "stock": 0.0822, "wicktrim": 0.0489, "note": "41% less"},
-    {"model": "Qwen 4 35B-A3B", "size": "36.81 GB, Q5_K_M", "stock": 0.0442, "wicktrim": 0.03449, "note": "22% less"},
+    {"model": "Qwen 4 35B-A3B", "size": "26.09 GB, IQ3_XXS", "stock": 0.2658, "wicktrim": 0.1097, "note": "59% less"},
+    {"model": "Qwen 4 35B-A3B", "size": "31.07 GB, IQ4_XS", "stock": 0.0978, "wicktrim": 0.0475, "note": "51% less"},
+    {"model": "Qwen 4 35B-A3B", "size": "33.74 GB, Q4_K_M", "stock": 0.0822, "wicktrim": 0.0362, "note": "56% less"},
+    {"model": "Qwen 4 35B-A3B", "size": "36.97 GB, Q5_K_M", "stock": 0.0442, "wicktrim": 0.0313, "note": "29% less"},
     {"model": "Muse Glimmer 1.5 30B", "size": "11.50 GB, IQ3_XXS", "stock": 0.1053, "wicktrim": 0.0683, "note": "35% less"},
     {"model": "Muse Glimmer 1.5 30B", "size": "16.94 GB, Q4_K_M", "stock": 0.0169, "wicktrim": 0.0081, "note": "52% less"},
     {"model": "Muse Glimmer 1.5 30B", "size": "19.81 GB, Q5_K_M", "stock": 0.0052, "wicktrim": 0.0033, "note": "37% less"},
