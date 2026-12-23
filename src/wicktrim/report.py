@@ -9,6 +9,9 @@ WORDS = {"better": "Closer to the full model than every other file of its size t
          "broken": "Do not use this file. It fails a simple question the full model answers."}
 
 
+NAMES = {"output.weight": "the output head", "token_embd.weight": "the word embeddings"}
+
+
 def summary(i):
     return "\n".join([f"Result: {i['verdict'].upper()}. {WORDS[i['verdict']]}"] + [f"  - {w}" for w in i["why"]])
 
@@ -37,7 +40,13 @@ def write(folder, i):
           f"- Text read: {'wikitext-2' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2'}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
     if i.get("kept"):
-        L.append(f"- {i['kept']} small matrices between the layers were kept at 8 bits. The plan spent that much less, so the file is no bigger.")
+        L.append(f"- {i['kept']} small matrices were kept at 8 bits. The plan spent that much less, so the file is no bigger.")
+    if i.get("parts"):
+        L.append("- The parts outside the layers were planned too: " + ", ".join(f"{NAMES[n]} at {t}" for n, t in sorted(i["parts"].items())) + ".")
+    elif i.get("parts_why"):
+        L.append(f"- The output head and the word embeddings are as in the stock file: {i['parts_why']}.")
+    if i.get("unplanned"):
+        L.append("- Under 8 bits without a plan, as in the stock file: " + ", ".join(f"`{n}` at {t}" for n, t in sorted(i["unplanned"].items())) + ".")
     L.append({"good": "- The price list was checked against real layers and ranked them well enough to use as it was.",
               "corrected": "- The price list ranked some layers wrongly, so it was put on the scale of the layers that were measured for real.",
               "not checked": f"- The price list was not checked on real layers ({p.get('why', '')})."}[p["state"]])

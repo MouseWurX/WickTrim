@@ -181,6 +181,35 @@ def match_segments(model, by_blk, used, lin, exp, rows, lshape, cos, log):
             log(f"hess_hf: {k}: no GGUF tensor matches, even in row spans")
 
 
+class Parts:
+    """22 Dec (owner: "Is there other parts we didn't look at before?"): the output head and the word embeddings, which sit outside the layers and
+    were never priced. For every position read: the last hidden state (the head's input) and the gradient at the word's embedding, on the
+    processor in 16 bits. parts_drift.py turns them into a drift for each type, on plain_drift.py's scale"""
+    def __init__(self, m):
+        self.m, self.head, self.emb = m, m.get_output_embeddings(), m.get_input_embeddings(); self.on, self.h = False, None
+        self.rows = {k: [] for k in ("h", "g", "ids", "w")}; self.scale = {}
+        if self.head is not None: self.head.register_forward_pre_hook(self.see)
+    def see(self, mod, args):
+        if self.on: self.h = args[0].detach().reshape(-1, args[0].shape[-1])
+    def fit(self, what, a, b):
+        """b = s a, or None when it isn't (a brain that bends its odds after the head, or changes a word's embedding on the way in)"""
+        a, b = a.double().flatten(), b.double().flatten(); s = float(a @ b / (a @ a).clamp(min=1e-30)); off = float((b - s * a).norm() / b.norm().clamp(min=1e-30))
+        if off > 0.02: print(f"hess_hf: the {what} can't be priced: its output is not its weights times its input ({off:.1%} off)", flush=True); s = None
+        self.scale[what] = s
+    def keep(self, ids, e, logits, w):
+        if not self.scale:
+            i = slice(0, 64)
+            self.fit("embeddings", self.emb.weight.detach()[ids[i].to(self.emb.weight.device)].float().cpu(), e.detach()[0, i].float().cpu())
+            if self.head is None or self.h is None or len(self.h) != len(ids): self.scale["head"] = None; print("hess_hf: the head can't be priced: it was not run once a word", flush=True)
+            else: self.fit("head", F.linear(self.h[i].to(self.head.weight), self.head.weight).float().cpu(), logits.detach()[i].float().cpu())
+        if self.h is not None and len(self.h) == len(ids): self.rows["h"].append(self.h.bfloat16().cpu())
+        self.rows["g"].append(e.grad[0].bfloat16().cpu()); self.rows["ids"].append(ids.int().cpu()); self.rows["w"].append(w.float().cpu()); self.h = None
+    def save(self, path, tokens):
+        if not self.rows["ids"]: raise SystemExit("hess_hf: --parts: no chunk was read")
+        d = {k: torch.cat(v) for k, v in self.rows.items() if v}; d.update(scale=self.scale, tokens=tokens); torch.save(d, path + ".part"); os.replace(path + ".part", path)
+        print(f"hess_hf: head and embedding rows saved: {len(d['ids'])} words, {os.path.getsize(path) / 1e9:.2f} GB", flush=True)
+
+
 expert_modules_cache = {}
 # Dec 21 (owner: "can't we just use the data we collect to know the experts each type of job targets?"): the job type of
 # each row of the chunk being read (calib_text.py's "kinds"), and how many types. With them every expert also tallies,
@@ -508,6 +537,8 @@ def main():
     ap.add_argument("--match-gguf", default=None, help="find GGUF names by value in this file (see above)")
     ap.add_argument("--expert-gb", type=float, default=0.0, help="cap on expert sums per card, GB (0: half of the free card memory)")
     ap.add_argument("--only", default=None, help="record only GGUF names matching this regex (e.g. a canary's layers)")
+    ap.add_argument("--parts", default=None, metavar="FILE", help="also save what parts_drift.py needs to price the output head and the word embeddings: "
+                    "each position's last hidden state, its gradient at the word embedding, its word and its weight. Reads back to the embeddings, whatever --only says")
     ap.add_argument("--no-out", action="store_true", help="H_in only (LDLQ/GPTQ), no backward pass")
     ap.add_argument("--attn", default="sdpa", help="attention: sdpa (fused, little memory) or eager")
     ap.add_argument("--seed", type=int, default=0)
@@ -520,6 +551,7 @@ def main():
     a = ap.parse_args()
     if not (a.gguf_arch or a.match_gguf): raise SystemExit("hess_hf: give --gguf-arch or --match-gguf")
     if a.by_layer and not (a.no_out and a.devices <= 1): raise SystemExit("hess_hf: --by-layer needs --no-out and one card")
+    if a.parts and (a.no_out or a.by_layer): raise SystemExit("hess_hf: --parts needs the backward pass")
     from transformers import AutoTokenizer
     os.makedirs(a.out, exist_ok=True)
     cuda = torch.cuda.is_available()
@@ -571,7 +603,7 @@ def main():
             if d["H_out"] is None: d["H_out"] = torch.zeros(g.shape[1], g.shape[1], device=g.device)
             d["H_out"].addmm_(g.T, g); d["n_out"] += g.shape[0]
         return f
-    rec_dense = [True]; hooks = []
+    rec_dense = [True]; first_pass = [True]; hooks = []
     for name, mod in m.named_modules():
         if name in names or name in seg_hf:
             hooks.append(mod.register_forward_hook(fwd(name)))
@@ -579,7 +611,8 @@ def main():
     # 22 Dec (NemoChonk: 128 GB for one 2048-word chunk of a 60 GB brain): with --only, the backward pass starts at the
     # first measured layer. Nothing before it is measured, so the sums stay the same and those layers keep no memory
     late = None
-    if (a.only or a.group_names is not None) and not a.no_out and not a.by_layer:
+    parts = Parts(m) if a.parts and a.group_names is None else None
+    if (a.only or a.group_names is not None) and not a.no_out and not a.by_layer and not parts:
         at = [re.search(r"layers\.(\d+)\.", k + ".") for k in (*names, *exps, *seg_hf)]
         first = min(int(x[1]) for x in at) if all(at) else 0
         late = next((mod for nm, mod in m.named_modules() if re.search(rf"(^|\.)layers\.{first}$", nm)), None) if first else None
@@ -672,7 +705,9 @@ def main():
                     if len(sk) < a.ctx and len(sk): kk[len(sk):] = sk[-1]
                     ROW_KIND[0] = kk
                 e = emb(x).detach().requires_grad_(late is None)  # a leaf that needs grad, so the backward hooks fire
+                if parts and first_pass[0]: parts.on = True
                 logits = m(inputs_embeds=e, **ple_kw(x)).logits.float()
+                if parts: parts.on = False
                 if not torch.isfinite(logits).all():
                     first = int((~torch.isfinite(logits)).any(-1)[0].nonzero()[0])
                     bad.append(c); print(f"hess_hf: {tag}: chunk {c + 1}: odds not finite from position {first} of {a.ctx}; chunk left out", flush=True)
@@ -688,7 +723,9 @@ def main():
                     w = torch.ones(a.ctx); seg = wts[c * a.ctx + 1:(c + 1) * a.ctx + 1]; w[:len(seg)] = seg
                     ce = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="none")
                     loss = (ce * w.to(ce.device).sqrt()).sum()
-                loss.backward(); del loss, logits, e
+                loss.backward()
+                if parts and first_pass[0]: parts.keep(x[0], e, logits[0], w if wts is not None else torch.ones(a.ctx))
+                del loss, logits, e
             if c % 8 == 0 or c == n - 1: print(f"hess_hf: {tag}: chunk {c + 1}/{n} ({time.time() - t0:.0f} s)", flush=True)
 
     def probe(g):
@@ -800,7 +837,8 @@ def main():
     for gi, g in enumerate(groups):
         for name in g: start_rec(name)
         if gi == 0: probe(g)
-        read_text(f"pass {gi + 1}/{len(groups)}")
+        read_text(f"pass {gi + 1}/{len(groups)}"); first_pass[0] = False
+        if parts and gi == 0: parts.save(a.parts, n * a.ctx)
         rec_dense[0] = False  # dense linears are summed in the first read only
         for name in g: save_rec(name)
         if cuda: torch.cuda.empty_cache()

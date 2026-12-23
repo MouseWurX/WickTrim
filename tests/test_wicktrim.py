@@ -41,7 +41,7 @@ def test_planned_and_ladder():
     assert llama.ladder(st, n) == llama.NARROW and llama.ladder(st, n[:1]) == llama.WIDE
 
 
-def test_joining_matrices_are_kept(tmp_path):
+def test_joining_matrices_are_kept():
     q8 = {"token_embd.weight": ("Q8_0", 9000, [256, 64]), "output_hc_up.weight": ("Q8_0", 10, [32, 32]), "blk.0.ffn_gate_inp.weight": ("Q8_0", 60, [256, 8]),
           "blk.0.hc_attn_norm.weight": ("F32", 5, [256]), "blk.7.hc_attn_up.weight": ("Q8_0", 20, [32, 32])}
     for L in "01":
@@ -52,12 +52,24 @@ def test_joining_matrices_are_kept(tmp_path):
     assert got == [["output_hc_up.weight"], ["blk.0.hc_attn_up.weight", "blk.1.hc_attn_up.weight"], ["blk.0.ffn_gate_inp.weight"]]
     assert ["blk.0.ffn_gate_inp.weight"] not in llama.joining(q8, planned, {"blk.0.ffn_gate_inp.weight"})
     assert llama.joining({n: v for n, v in q8.items() if "attn_q" in n}, planned[::2]) == []
-    # their extra bytes come out of the plan's budget, as long as the plan still fits
+
+
+def test_small_matrices_and_the_plan_share_one_budget(tmp_path):
+    q8 = {"a": ("Q8_0", 5000, []), "b": ("Q8_0", 5000, []), "h": ("Q8_0", 400, []), "r": ("Q8_0", 60, []), "output.weight": ("Q8_0", 3000, [])}
     st = {n: (t, b // 2, s) for n, (t, b, s) in q8.items()}
-    p = tmp_path / "p.tsv"; p.write_text("blk.0.attn_q.weight\tIQ2_XXS\t1000\t1\nblk.0.attn_q.weight\tQ8_0\t5000\t0\nblk.1.attn_q.weight\tIQ2_XXS\t1000\t1\n", encoding="utf-8")
-    assert make.afford(got, q8, st, str(p), 5000) == (got, 5000 - 5 - 20 - 30)
-    assert make.afford(got, q8, st, str(p), 2030) == (got[:2], 2005)
-    assert make.afford(got, q8, st, str(p), 2000) == ([], 2000)
+    prices, more = tmp_path / "p.tsv", tmp_path / "parts.tsv"
+    rows = lambda least: "".join(f"{n}\tIQ2_XXS\t{b}\t1\n{n}\tQ8_0\t{q8[n][1]}\t0\n" for n, b in least.items())
+    small, names = [["h"], ["r"]], ["a", "b", "h"]   # h has a price, r has none
+    prices.write_text(rows({"a": 1000, "b": 1000, "h": 100}), encoding="utf-8")
+    assert make.settle(small, q8, st, names, [str(prices)]) == (small, {"a", "b"}, 5000 - 200 - 30)
+    prices.write_text(rows({"a": 2400, "b": 2390, "h": 100}), encoding="utf-8")   # room for h only
+    assert make.settle(small, q8, st, names, [str(prices)]) == (small[:1], {"a", "b"}, 4800)
+    prices.write_text(rows({"a": 2500, "b": 2500, "h": 100}), encoding="utf-8")   # no room: h goes back into the plan
+    assert make.settle(small, q8, st, names, [str(prices)]) == ([], {"a", "b", "h"}, 5200)
+    more.write_text(rows({"output.weight": 1000}), encoding="utf-8")              # the head can spare some, so both fit again
+    assert make.settle(small, q8, st, [*names, "output.weight"], [str(prices), str(more)]) == (small, {"a", "b", "output.weight"}, 6500 - 200 - 30)
+    prices.write_text(rows({"a": 4000, "b": 4000, "h": 100}), encoding="utf-8")
+    assert make.settle(small, q8, st, names, [str(prices)]) is None
 
 
 def test_pick_stock_stays_under():
@@ -93,6 +105,26 @@ def test_blend_spans():
     t, sp = text.blend([("PROMPT", "answer")], "x" * 9000, chars=6000)
     assert sp[0] == [0, 6, 0.0] and t[sp[1][0]:sp[1][1]] == "answer\n\n" and sp[1][2] == 1.0
     assert sp[-1][1] == len(t) >= 6000 and all(a[1] == b[0] for a, b in zip(sp, sp[1:]))
+
+
+def test_an_old_score_is_not_used_for_a_new_file(tmp_path, monkeypatch):
+    ran, f = [], tmp_path / "plan.gguf"
+
+    def run(cmd, log, env=None):
+        ran.append(log)
+        base = cmd[-1] if str(cmd[-1]).endswith(".part") else None
+        with open(base or log, "w", encoding="utf-8") as h:
+            h.write("Mean    KLD:   0.0412 ± 0.0020\n")
+    monkeypatch.setattr(core, "run", run)
+    ll = type("L", (), {"__getitem__": lambda s, k: k, "env": lambda s, *a: {}})()
+    score = lambda chunks=8: measure.kld(ll, "ref", "text", {"plan": str(f)}, str(tmp_path), chunks, 512, "probe")
+    f.write_text("a"); os.utime(f, (1, 1))
+    score(); score()
+    assert len(ran) == 2            # the full model once, the file once
+    os.utime(f, (4e9, 4e9)); score()
+    assert len(ran) > 2             # the file was written again after its score
+    n = len(ran); os.utime(f, (1, 1)); score(16)
+    assert len(ran) == n + 2        # another length of text: the full model's odds are made again too
 
 
 def test_parse_kld():
@@ -235,3 +267,27 @@ def test_weights_written_with_four_sizes_are_read(monkeypatch):
     scope = {"np": np, "_R": {}, "torch": type("P", (), {"from_numpy": staticmethod(lambda w: w)})}
     exec(body, scope)
     assert [scope["tensor"]("f", n)[0].shape for n in ("experts", "plain", "one", "old")] == [(4, 64, 256), (64, 256), (1, 256), (4, 64, 256)]
+
+
+def test_types_for_the_head_and_the_embeddings_fit_their_rows():
+    assert "IQ4_XS" in llama.part_types(2048) and all(t in ("Q4_0", "Q5_0", "Q8_0") for t in llama.part_types(1888))
+
+
+def test_squeezed_weights_nobody_planned_are_named():
+    st = {"blk.0.a.weight": ("IQ3_XXS", 1, [256, 8]), "blk.1.a.weight": ("IQ3_XXS", 1, [256, 8, 1, 1]), "blk.0.b.weight": ("Q8_0", 1, [256, 8]),
+          "blk.0.n.weight": ("F32", 1, [256]), "per_layer_token_embd.weight": ("Q4_0", 1, [128, 8]), "output.weight": ("Q6_K", 1, [256, 8])}
+    assert llama.squeezed(st, {"output.weight"}) == {"a.weight": "IQ3_XXS", "per_layer_token_embd.weight": "Q4_0"}
+
+
+def test_scripts_price_the_parts_the_way_the_model_feels_them(tmp_path):
+    """the head's price is its real KLD: a head that is not changed costs nothing, and one that is costs what the odds say"""
+    np, torch = pytest.importorskip("numpy"), pytest.importorskip("torch")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("parts_drift", core.script("parts_drift.py"))
+    P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
+    torch.manual_seed(0)
+    W, h, w = torch.randn(50, 64), torch.randn(200, 64), torch.ones(200)
+    assert abs(P.head_cost(W, W, h, w, 1.0, 200, 1000, "cpu")) < 1e-9
+    Q = W + 0.05 * torch.randn_like(W)
+    lp, lq = torch.log_softmax(h @ W.T, -1), torch.log_softmax(h @ Q.T, -1)
+    assert abs(P.head_cost(W, Q, h, w, 1.0, 200, 1000, "cpu") - float((lp.exp() * (lp - lq)).sum(-1).mean())) < 1e-5

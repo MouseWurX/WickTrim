@@ -48,6 +48,33 @@ def drift_one(W, Q, Hi, Ho, n, tokens, dev):
     return 0.5 * float(n) * float(((Ho.to(dev).double() @ D) * DH).sum()) / tokens
 
 
+KEPT = "Q8_0"
+
+
+def split_todo(todo, hess, must, out_factor, first_type, log=print):
+    """(tensors to measure, rows for the ones that stay at 8 bits). 22 Dec (owner: "Is there other parts we didn't look at before?"): the list of
+    planned weights is now every weight in the layers, so nothing is squeezed without a price. One that got no Hessian (a router or
+    an index that no gradient reaches) is an error if --must names it, and otherwise is written into the plan at 8 bits; one the
+    writer leaves alone by itself (a router) goes in as it is, so the plan's bytes are the file's"""
+    import gguf
+    go, rows, gone = [], [], []
+    for name, sz in todo:
+        p = os.path.join(hess, name + ".pt"); have = os.path.exists(p)
+        if re.search(must, name):
+            if not have: gone.append(name)
+            else: go.append((name, sz))
+            continue
+        if have and out_factor: have = torch.load(p, mmap=True).get("H_out") is not None
+        if have: go.append((name, sz)); continue
+        t = first_type[name]
+        if t.tensor_type.name in ("F64", "F32", "F16", "BF16"): rows.append(f"{name}\t{t.tensor_type.name}\t{int(t.n_bytes)}\t0\n"); continue
+        ne = [int(x) for x in t.shape]; ok = ne[0] % 32 == 0; ty = gguf.GGMLQuantizationType[KEPT if ok else "BF16"]; bs, ts = gguf.GGML_QUANT_SIZES[ty]
+        rows.append(f"{name}\t{ty.name}\t{int(np.prod(ne)) // bs * ts}\t0\n")
+    if gone: raise SystemExit(f"plain_drift: no Hessian for {len(gone)} tensor(s), e.g. {gone[:2]}")
+    if rows: log(f"plain_drift: {len(rows)} tensor(s) have no gradient to price them and stay at 8 bits or more: " + ", ".join(sorted({re.sub(r'^blk\.\d+\.', '', r.split(chr(9))[0]) for r in rows})), flush=True)
+    return go, rows
+
+
 def work(rank, dev, jobs, a, out_path):
     if dev.startswith("cuda"): torch.cuda.set_device(dev)
     torch.set_num_threads(max(1, os.cpu_count() // max(1, a.workers or a.devices)))
@@ -84,15 +111,17 @@ def main():
     ap.add_argument("--devices", type=int, default=1); ap.add_argument("--min-rows", type=int, default=128)
     ap.add_argument("--workers", type=int, default=0, help="workers (default one a card); more share the cards, since "
                     "reading the I-quant files back on the processor is the slow part (~50M weights a second a worker)")
+    ap.add_argument("--must", default=".", help="a tensor matching this without a Hessian stops the run (default: every one); others stay at 8 bits")
     a = ap.parse_args(); a.x = None
-    info = os.path.join(a.hess, "info.json")
-    a.tokens = (lambda d: d["chunks"] * d["ctx"])(json.load(open(info))) if os.path.exists(info) else 1
+    info = os.path.join(a.hess, "info.json"); info = json.load(open(info)) if os.path.exists(info) else {}
+    a.tokens = info["chunks"] * info["ctx"] if info else 1
     import gguf
     r = gguf.GGUFReader(a.ref); m = re.compile(a.match)
     done = {l.split("\t")[0] for l in open(a.out)} if os.path.exists(a.out) else set()
     todo = [(t.name, int(np.prod([int(x) for x in t.shape]))) for t in r.tensors if m.search(t.name) and sum(int(x) > 1 for x in t.shape) in (2, 3) and t.name not in done]
-    missing = [n for n, _ in todo if not os.path.exists(os.path.join(a.hess, n + ".pt"))]
-    if missing: raise SystemExit(f"plain_drift: no Hessian for {len(missing)} tensor(s), e.g. {missing[:2]}")
+    todo, kept = split_todo(todo, a.hess, a.must, info.get("out_factor", False), {t.name: t for t in gguf.GGUFReader(a.type[0]).tensors})
+    if kept:
+        with open(a.out, "a") as f: f.write("".join(kept))
     del r
     cards = torch.cuda.device_count() if torch.cuda.is_available() else 0
     nc = min(a.devices, cards)
