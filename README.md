@@ -24,7 +24,7 @@ is a plain GGUF file that runs in any app built on llama.cpp that supports the m
 
 ![Qwen 4 35B, error compared with the full model, lower is better. 24.1 GB file: WickTrim 0.183, llama.cpp 0.374. 25.1 GB: 0.140 and 0.365. 26.1 GB: 0.110 and 0.235. 27.2 GB: 0.086 and 0.169. 29.4 GB: 0.058 and 0.148. 31.1 GB: 0.048 and 0.087. 33.7 GB: 0.036 and 0.075. 37 GB: 0.031 and 0.041.](docs/graphs/qwen4.svg)
 
-![Glimmer 1.5 30B, error compared with the full model, lower is better. 11.5 GB file: WickTrim 0.068, llama.cpp 0.105. 15.3 GB: 0.015 and 0.022. 16.9 GB: 0.008 and 0.017. 19.8 GB: 0.003 and 0.005.](docs/graphs/glimmer.svg)
+![Glimmer 1.5 30B, error compared with the full model, lower is better. 15.3 GB file: WickTrim 0.015, llama.cpp 0.022. 16.9 GB: 0.008 and 0.017. 19.8 GB: 0.003 and 0.005.](docs/graphs/glimmer.svg)
 
 ![Cascade 3 30B, error compared with the full model, lower is better. 14.3 GB file: WickTrim 0.125, llama.cpp 0.572. 15.2 GB: WickTrim 0.113. 16 GB: 0.098. 17 GB: 0.078. 18 GB: 0.053 and 0.075. 18.9 GB: 0.037 and 0.040. 22.6 GB: 0.032 and 0.032.](docs/graphs/cascade.svg)
 
@@ -32,6 +32,7 @@ is a plain GGUF file that runs in any app built on llama.cpp that supports the m
 
 - **On Qwen 4**, a few small parts take more space in our files than llama.cpp gives them. We gave llama.cpp's files the same fix, so the graph shows what the rest is worth. The two are within 1.5% in size.
   On Glimmer and Cascade they are the same size.
+- **On Glimmer**, our 11.5 GB file is newer than this test. Its scores are in [the table below](#is-it-as-good-as-gsq-rco).
 - **On Cascade at 14.3 GB**, llama.cpp has no standard file. We made two plain mixes of its types and compared with the better one.
 - **On Cascade from 15.2 to 17 GB**, llama.cpp has no standard file either. These three are for cards that can't fit the 18 GB file. If it fits, take it: on
   Wikipedia text even llama.cpp's own 18 GB file is about level with our 17 GB one.
@@ -45,7 +46,7 @@ These are our best files. [All the results](docs/results.md) has every number, w
 | model | our files | which one to pick |
 |---|---|---|
 | **[Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF)** | 24, 25, 26, 27, 29, 31, 34 and 37 GB | the biggest one that fits. 11.5 GB of each can sit in ordinary memory |
-| **[Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF)** | 11.5, 15.3, 16.9 and 19.8 GB | the biggest one that fits |
+| **[Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF)** | 11.5, 15.3, 16.9 and 19.8 GB | the biggest one that fits. At 11.5 GB, ours for code, [Xylolabs'](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF) for plain English |
 | **[Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF)** | 14.3, 15.2, 16.0, 17.0, 18.0, 18.9 and 22.6 GB | 14.3 GB for a 16 GB card, 18.9 GB if you have the room |
 | **[Mistral 5 Nano "NemoChonk" 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF)** | 27.3, 29.8, 34.0, 40.0 and 45.9 GB | the biggest one that fits your card and ordinary memory together. Go to 40 GB if you can: it has about half the error of 34 GB |
 
@@ -149,15 +150,15 @@ We scored two more models on newer text that no file of ours was planned or roun
 
 | model | file | download | error, Wikipedia | error, C code | error, other code |
 |---|---|---|---|---|---|
-| Glimmer 1.5 30B | Xylolabs IQ2_XS | 11.5 GB | **0.085** | **0.093** | **0.101** |
-| | **ours** | 11.5 GB | 0.101 | 0.102 | 0.117 |
+| Glimmer 1.5 30B | Xylolabs IQ2_XS | 11.5 GB | **0.085** | 0.093 | 0.101 |
+| | **ours** | 11.5 GB | 0.097 | **0.072** | **0.091** |
 | | ISTA DASLab IQ3_S | 13.4 GB | 0.107 | 0.111 | 0.128 |
 | NemoChonk 95B, 2 bits | **ours** | 27.3 GB | **0.128** | **0.215** | **0.171** |
 | | Xylolabs IQ2_XXS | 28.2 GB | 0.133 | 0.838 | 0.526 |
 | NemoChonk 95B, 3 bits | **ours** | 40.0 GB | **0.032** | **0.076** | **0.057** |
 | | Xylolabs IQ3_XXS | 41.4 GB | 0.037 | 0.079 | 0.060 |
 
-On Glimmer, Xylolabs' file is the better one at our size. On NemoChonk ours are, and they are smaller. We did use this text to pick
+On Glimmer, Xylolabs' file is better for plain English and ours for code. On NemoChonk ours are better, and smaller. We did use this text to pick
 our 27.3 GB file out of three, so its small lead on Wikipedia could be partly luck.
 
 ISTA DASLab have also tested theirs on real tasks, and we haven't yet. The code of their [GSQ](https://github.com/IST-DASLab/GSQ) and
@@ -167,10 +168,10 @@ ISTA DASLab have also tested theirs on real tasks, and we haven't yet. The code 
 
 Yes. Everything our published files were made with is here:
 
-- **[Repeat it](docs/reproduce.md)**: rebuild fifteen of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores.
+- **[Repeat it](docs/reproduce.md)**: rebuild sixteen of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores.
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
-- **[See all 38 studies](docs/studies.md)**: what worked, what tied and what failed.
+- **[See all 41 studies](docs/studies.md)**: what worked, what tied and what failed.
 
 One part can't be repeated. Some of the text we used to measure which parts matter is private, so you can use those measurements but not make them again.
 [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).

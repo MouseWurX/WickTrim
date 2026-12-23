@@ -1,0 +1,125 @@
+{
+ "sizes": {
+  "11": {
+   "verdict": "not better than the file on the page on both texts",
+   "name": "Muse-Glimmer-1.5-30B-WICK-3-R-IQ3_XXS.gguf",
+   "gb": 11.499582752,
+   "wiki": [
+    0.071006,
+    0.001247,
+    89.987
+   ],
+   "code": [
+    0.035513,
+    0.000997,
+    96.062
+   ],
+   "stock": {
+    "type": "IQ3_XXS",
+    "gb": 11.499612704,
+    "wiki": [
+     0.10731,
+     0.001548,
+     87.586
+    ],
+    "code": [
+     0.081977,
+     0.001772,
+     94.184
+    ]
+   },
+   "speed_vs_stock": 1.0581617291185923,
+   "tps": 53.415927,
+   "ask": [
+    10,
+    0
+   ],
+   "ask_stock": [
+    10,
+    0
+   ],
+   "beats_xylolabs": false
+  },
+  "12": {
+   "verdict": "pass",
+   "name": "Muse-Glimmer-1.5-30B-WICK-12GB-R-IQ3_S.gguf",
+   "gb": 12.419974432,
+   "wiki": [
+    0.04769,
+    0.000931,
+    91.99
+   ],
+   "code": [
+    0.024831,
+    0.000741,
+    96.71
+   ],
+   "stock": {
+    "type": "IQ3_S",
+    "gb": 12.702698016,
+    "wiki": [
+     0.066069,
+     0.000931,
+     90.005
+    ],
+    "code": [
+     0.050725,
+     0.001201,
+     95.455
+    ]
+   },
+   "speed_vs_stock": 1.1518409835995491,
+   "tps": 54.355975,
+   "ask": [
+    10,
+    0
+   ],
+   "ask_stock": [
+    10,
+    0
+   ],
+   "beats_xylolabs": false
+  },
+  "14": {
+   "verdict": "pass",
+   "name": "Muse-Glimmer-1.5-30B-WICK-14GB-R-Q3_K_M.gguf",
+   "gb": 14.099948832,
+   "wiki": [
+    0.023035,
+    0.00051,
+    94.437
+   ],
+   "code": [
+    0.013371,
+    0.000419,
+    97.66
+   ],
+   "stock": {
+    "type": "Q3_K_M",
+    "gb": 13.85913808,
+    "wiki": [
+     0.063155,
+     0.000939,
+     90.341
+    ],
+    "code": [
+     0.052004,
+     0.001306,
+     95.51
+    ]
+   },
+   "speed_vs_stock": 0.9829060219027822,
+   "tps": 53.386497,
+   "ask": [
+    10,
+    0
+   ],
+   "ask_stock": [
+    10,
+    0
+   ],
+   "beats_xylolabs": false
+  }
+ },
+ "card": "NVIDIA A100 80GB PCIe"
+}

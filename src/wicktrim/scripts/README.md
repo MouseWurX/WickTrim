@@ -26,6 +26,7 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `kld_check.sh` | the KL divergence of any GGUF files from the full model |
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
 | `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |
+| `forward_tune.py` | adjusts how loud the channels of a finished file are, with forward passes only; same bytes and speed |
 | `plan_speed.py` | a plan that counts writing speed |
 | `plan_guard.py` | names the weights that were squeezed without a plan |
 | `quant_many.py`, `gguf_mix.py` | writes several files without doing the same work twice; swaps parts between files |
@@ -46,4 +47,4 @@ It has no class in a released Transformers, so `hess_hf.py` can't open it by its
 
 On the real weights, the class was compared with our engine on 8 pieces of text: a KL divergence of 0.0019 between the two. The
 measuring step read 192 pieces of 2048 words in 616 seconds on one H200, with 98.9 GB in use at the peak. Other cards are unproven in our lab, as we
-have yet to test. We have no finished WickTrim file of this model.
+have yet to test. Our files of this model are on its [page](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF).

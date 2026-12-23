@@ -89,6 +89,17 @@ for the prices. The goal is the one GSQ has; the search is ours ([CREDITS.md](..
 `make` in [`src/wicktrim/make.py`](../src/wicktrim/make.py) is the program: it runs the steps above one after the other. The runs that
 made our published files are in [`runs/`](../runs), and [reproduce.md](reproduce.md) says how to repeat them.
 
+## Tune: the channels of a finished file
+
+Not part of the program. One published file has it, Glimmer's WICK-3-RT.
+
+| In the method | Script | Function |
+|---|---|---|
+| how loud each channel is, in the full model and in ours | `forward_tune.py` | `probe` |
+| the gain for each channel, and where it can go for free | `forward_tune.py` | `gains`, `plan_edits` |
+| the gains folded into the norms and the blocks' scales | `forward_tune.py` | `apply_edits`, `scale_rows` |
+| a round stays only if the drift on other text falls | `forward_tune.py` | `main`, `paired` |
+
 | Also in the scripts folder | For |
 |---|---|
 | `calib_text.py`, `goal_chats.py`, `ultra_jobs.py` | the text of our large runs |
