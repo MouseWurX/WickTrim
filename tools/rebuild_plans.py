@@ -54,6 +54,10 @@ FILES = {
 MIXES = "https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF/resolve/ae4779d690bf4a19995887ce56f7d95eba0f7a70/Nemotron-Labs-Cascade-3-30B-A3B-WICK-"
 SIZES = [(MIXES + "15GB-R-MXFP4.gguf", "15", 15.2), (MIXES + "16GB-R-MXFP4.gguf", "16", 16.0), (MIXES + "17GB-R-MXFP4.gguf", "17", 17.0)]
 
+# NemoChonk: the experts get the bytes that the experts of Xylolabs' 2-bit file take
+NEMO = "https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF/resolve/fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c/NemoChonk-Nano-95B-A7B-Preview-"
+NEMOCHONK = [(NEMO + "WICK-2-R-IQ2_XXS.gguf", 24360517632, "nemochonk-2bit/WICK-2-IQ2_XXS.txt")]
+
 
 def run(script, *args):
     p = subprocess.run([sys.executable, os.path.join(SCRIPTS, script), *map(str, args)], capture_output=True, text=True)
@@ -80,6 +84,21 @@ def budget(stock, sizes):
     return sum(sizes[n].get(stock[n]) or round(sizes[n]["Q8_0"] / 8.5 * BITS[stock[n]]) for n in sizes)
 
 
+def after_rounding(prices, gain, out):
+    """the prices, times the part of each type's error that our rounding leaves (measured on a sample, for the up and the down experts)"""
+    left = json.load(open(gain))
+    with open(out, "w") as f:
+        for name, kind, size, drift in (line.split("\t") for line in open(prices)):
+            f.write(f"{name}\t{kind}\t{size}\t{float(drift) * left['up' if '_up_' in name else 'down'][kind]:.6g}\n")
+
+
+def plain_plan(tables, b, tmp):
+    """-> weight -> type, by plain_plan.py at b bytes"""
+    out, report = os.path.join(tmp, "plan.txt"), os.path.join(tmp, "plan.json")
+    run("plain_plan.py", *(x for t in tables for x in ("--err", t)), "--budget-bytes", b, "--out", out, "--report", report)
+    return json.load(open(report))["tensors"]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--online", action="store_true", help="read the types from the published files (a few megabytes each)")
@@ -100,22 +119,21 @@ def main():
                     run("plan_speed.py", os.path.join(folder, "files.json"), os.path.join(RUNS, stock), tmp, f"plan={speed}", *tables)
                     plan = read_types(os.path.join(tmp, "plan.txt"))
                 else:
-                    report = os.path.join(tmp, "plan.json")
-                    run(
-                        "plain_plan.py",
-                        *(x for t in tables for x in ("--err", t)),
-                        "--budget-bytes",
-                        b,
-                        "--out",
-                        os.path.join(tmp, "plan.txt"),
-                        "--report",
-                        report,
-                    )
-                    plan = json.load(open(report))["tensors"]
+                    plan = plain_plan(tables, b, tmp)
                 there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else read_types(ours)
                 differ = sum(plan[n].upper() != there[n] for n in sizes)
                 wrong += differ
                 print(f"{os.path.basename(url)}: {differ} of {len(sizes)} planned weights differ (budget {b:,} bytes)")
+        for url, b, ours in NEMOCHONK:
+            folder = os.path.join(RUNS, "nemochonk-2bit")
+            run("plain_correct.py", "--err", os.path.join(RUNS, "prices", "nemochonk", "err-experts.tsv"), "--kld", os.path.join(folder, "probe-kld.tsv"), "--type", "IQ2_XXS", "--out", tmp)
+            costs = os.path.join(tmp, "costs.tsv")
+            after_rounding(os.path.join(tmp, "err-experts.tsv"), os.path.join(folder, "gain.json"), costs)
+            plan = plain_plan([costs], b, tmp)
+            there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else read_types(os.path.join(RUNS, ours))
+            differ = sum(plan[n].upper() != there[n] for n in plan)
+            wrong += differ
+            print(f"{os.path.basename(url)}: {differ} of {len(plan)} planned weights differ (budget {b:,} bytes)")
     with open(os.path.join(RUNS, "cascade-sizes", "plans.json")) as f:
         kept = json.load(f)
     for url, name, gb in SIZES:

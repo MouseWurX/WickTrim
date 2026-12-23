@@ -3,7 +3,7 @@ import json
 import os
 
 WORDS = {"better": "Closer to the full model than every other file it was tested against.",
-         "slower": "Closer to the full model than every other file it was tested against, but it writes slower than the stock file.",
+         "slower": "Closer to the full model than every other file it was tested against, but it writes at under 90% of the speed of one of them.",
          "tie": "No clear difference from another file it was tested against. Use the stock file: it is the safer pick.",
          "worse": "Further from the full model than another file it was tested against. Use that one instead.",
          "broken": "Do not use this file. It fails a simple question the full model answers."}

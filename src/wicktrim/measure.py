@@ -96,7 +96,7 @@ def verdict(res, ours="WickTrim", floor=0.90):
     {label: which questions it gets right, "full": the full model's}}. Returns (word, reasons)
 
     better: closer to the full model than every other file it was tested against, on prose or on code and further on neither, and not further on your own text,
-    and not under 90% of the stock file's write speed. broken: it fails a question the full model answers"""
+    and not under 90% of any of those files' write speed. broken: it fails a question the full model answers"""
     t, why = res["test"], []
     rivals = [k for k in t if k != ours]
     texts = {"Wikipedia": t, **({"code": res["code"]} if res.get("code") else {})}
