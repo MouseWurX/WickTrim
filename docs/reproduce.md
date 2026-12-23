@@ -37,7 +37,7 @@ in its place, 2 of its 46 weights come out differently.
 
 ## 2. The whole method on a small model
 
-Follow the [quick start](../README.md#quick-start). With Qwen3 0.6B, `--size 3 --quick`, on a 4-core processor, we got:
+Follow the [quick start](../README.md#can-i-make-my-own). With Qwen3 0.6B, `--size 3 --quick`, on a 4-core processor, we got:
 
 | File, 0.35 GB each | KL divergence |
 |---|---|

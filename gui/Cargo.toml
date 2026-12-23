@@ -30,7 +30,12 @@ egui_software_backend = "=0.0.3"
 serde_json = "1"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 open = "5"
+png = "0.18"
 resvg = { version = "0.48", default-features = false, optional = true }
+
+# the icon inside the Windows program file
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = "s"

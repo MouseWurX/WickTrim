@@ -1,0 +1,26 @@
+# News
+
+- **23 December 2026.** Cascade 3 at 15.19, 16.00 and 17.00 GB, mixed from finished files with nothing rounded again: 22% to 38% closer than public files of 16 and 17 GB
+  ([study 31](studies.md#31-cascade-3-at-in-between-sizes)). Measured, not released.
+- **23 December 2026.** Our files beside 15 public GSQ-RCO files by two makers, ISTA DASLab and Xylolabs, on Qwen 4 and Glimmer. At 3 bits we are ahead of some and behind
+  others ([the numbers](results.md#against-gsq-rco)).
+- **23 December 2026.** [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) at 17.98 GB: 30% closer than llama.cpp's file of the same types, bytes and speed, from
+  our rounding alone. At 18.90 GB, with IQ4_NL experts, ours is 9% closer than llama.cpp's on wikitext and 10% on code. At 22.57 GB it is level on wikitext and 9% closer on code.
+- **23 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at IQ4_XS size, 31% closer than llama.cpp's and 99% as fast. It replaces a plan that was too slow to publish.
+- **23 December 2026.** The program now plans the output head and the word embeddings too. On Qwen3 0.6B that made its file 39% closer at the same size
+  ([study 25](studies.md#25-the-program-with-the-head-and-embeddings-planned)). At full size it is unproven in our lab, as we have yet to test.
+- **23 December 2026.** New [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) files at all four sizes, with the small joining
+  matrices at 8 bits or more: 29% to 59% closer than llama.cpp's files. The idea came from ISTA DASLab's file, and ours is now about level with it at 3 bits
+  ([the numbers](results.md#against-gsq-rco)).
+- **22 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at two more sizes: 52% closer than
+  llama.cpp's Q4_K_M and 37% closer than its Q5_K_M. A third, at IQ4_XS size, was closer but too slow, so we did not publish it.
+- **22 December 2026.** [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF), Qwen's own weights, at four sizes: 22% to 41% closer than llama.cpp's
+  files. In the same test, [ISTA DASLab's GSQ-RCO file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) came out ahead of ours.
+- **22 December 2026.** [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) at
+  14.31 GB, meant for 16 GB cards: 78% closer than our own plain mix of the same size. Not yet tried on a real 16 GB card.
+- **22 December 2026.** WickTrim is out as a program and a desktop app.
+- **22 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at 3 bits, 35% closer
+  than stock. Our first try had lost to stock; checking the prices on real layers fixed it.
+- **22 December 2026.** Learned rounding for [Qwen 4 35B-A3B Uncensored](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF):
+  the 3-bit file goes from 33% to 39% closer than stock.
+- **21 December 2026.** The first plain-GGUF files, for Qwen 4 35B-A3B Uncensored at 3 and 4 bits.

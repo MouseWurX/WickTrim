@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 462" width="760" height="462" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<title>Glimmer 1.5 30B: error compared with the full model, lower is better. 11.5 GB file: WickTrim 0.068, llama.cpp 0.105; 15.3 GB file: WickTrim 0.015, llama.cpp 0.022; 16.9 GB file: WickTrim 0.008, llama.cpp 0.017; 19.8 GB file: WickTrim 0.003, llama.cpp 0.005.</title>
+<rect width="760" height="462" rx="8" fill="#fff4f0"/>
+<text x="24.0" y="36.0" font-size="19" fill="#1a1817" text-anchor="start" font-weight="700">Glimmer 1.5 30B: error compared with the full model</text>
+<text x="24.0" y="60.0" font-size="15" fill="#5b524e" text-anchor="start">Lower is better</text>
+<circle cx="32" cy="84" r="6" fill="#00889c"/>
+<text x="47.0" y="89.0" font-size="15" fill="#1a1817" text-anchor="start">WickTrim</text>
+<circle cx="142" cy="84" r="6" fill="#990f3d"/>
+<text x="157.0" y="89.0" font-size="15" fill="#1a1817" text-anchor="start">llama.cpp</text>
+<line x1="84" x2="736" y1="372.0" y2="372.0" stroke="#8a7f7a"/>
+<text x="74.0" y="377.0" font-size="13" fill="#5b524e" text-anchor="end">0</text>
+<line x1="84" x2="736" y1="250.4" y2="250.4" stroke="#e8cfc8"/>
+<text x="74.0" y="255.4" font-size="13" fill="#5b524e" text-anchor="end">0.05</text>
+<line x1="84" x2="736" y1="128.9" y2="128.9" stroke="#e8cfc8"/>
+<text x="74.0" y="133.9" font-size="13" fill="#5b524e" text-anchor="end">0.1</text>
+<path d="M120.0 116.0 L381.0 318.3 L490.8 330.9 L690.0 359.4 L690.0 364.0 L490.8 352.3 L381.0 334.8 L120.0 206.0 Z" fill="#00889c" fill-opacity="0.12"/>
+<polyline points="120.0,116.0 381.0,318.3 490.8,330.9 690.0,359.4" fill="none" stroke="#990f3d" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="120.0" cy="116.0" r="6" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="381.0" cy="318.3" r="6" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="490.8" cy="330.9" r="6" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="690.0" cy="359.4" r="6" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<polyline points="120.0,206.0 381.0,334.8 490.8,352.3 690.0,364.0" fill="none" stroke="#00889c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="120.0" cy="206.0" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="381.0" cy="334.8" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="490.8" cy="352.3" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="690.0" cy="364.0" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<text x="120.0" y="397.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">11.5 GB</text>
+<text x="120.0" y="422.0" font-size="15" fill="#006d7d" text-anchor="middle" font-weight="700">0.068</text>
+<text x="120.0" y="445.0" font-size="15" fill="#990f3d" text-anchor="middle">0.105</text>
+<text x="381.0" y="397.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">15.3 GB</text>
+<text x="381.0" y="422.0" font-size="15" fill="#006d7d" text-anchor="middle" font-weight="700">0.015</text>
+<text x="381.0" y="445.0" font-size="15" fill="#990f3d" text-anchor="middle">0.022</text>
+<text x="490.8" y="397.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">16.9 GB</text>
+<text x="490.8" y="422.0" font-size="15" fill="#006d7d" text-anchor="middle" font-weight="700">0.008</text>
+<text x="490.8" y="445.0" font-size="15" fill="#990f3d" text-anchor="middle">0.017</text>
+<text x="690.0" y="397.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">19.8 GB</text>
+<text x="690.0" y="422.0" font-size="15" fill="#006d7d" text-anchor="middle" font-weight="700">0.003</text>
+<text x="690.0" y="445.0" font-size="15" fill="#990f3d" text-anchor="middle">0.005</text>
+<text x="14.0" y="397.0" font-size="13" fill="#5b524e" text-anchor="start">Download</text>
+<text x="14.0" y="422.0" font-size="13" fill="#006d7d" text-anchor="start">WickTrim</text>
+<text x="14.0" y="445.0" font-size="13" fill="#990f3d" text-anchor="start">llama.cpp</text>
+</svg>

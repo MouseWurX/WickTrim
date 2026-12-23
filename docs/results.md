@@ -1,0 +1,126 @@
+# All the results
+
+The graphs on [the first page](../README.md) show our best file at each size. This page has the rest: the files that lost or broke, the rivals, and what each study found.
+The "error" of the first page is the KLD here.
+
+Mean KL divergence (KLD) from the full BF16 model on wikitext-2's test part. Lower is closer. Every llama.cpp file was made from the
+same weights with an importance matrix.
+
+| Model | Size | WickTrim | llama.cpp | Outcome |
+|---|---|---|---|---|
+| Qwen 4 35B-A3B | 26.09 GB (IQ3_XXS) | **0.110** | 0.266 at 25.82 GB | better, no slower |
+| Qwen 4 35B-A3B | 31.07 GB (IQ4_XS) | **0.048** | 0.098 at 30.85 GB | better, 98% of the speed |
+| Qwen 4 35B-A3B | 33.74 GB (Q4_K_M) | **0.036** | 0.082 at 33.29 GB | better, no slower |
+| Qwen 4 35B-A3B | 36.97 GB (Q5_K_M) | **0.031** | 0.044 at 36.81 GB | better, but slower: 96% |
+| Qwen 4 35B-A3B Uncensored | 25.82 GB (IQ3_XXS) | **0.162** | 0.268 | better, same speed |
+| Qwen 4 35B-A3B Uncensored | 30.85 GB (IQ4_XS) | **0.066** | 0.096 | better, but writes at 92% to 99% of the speed, by card |
+| Muse Glimmer 1.5 30B | 11.50 GB (IQ3_XXS) | **0.068** | 0.105 | better, on the second try (the first: 0.345) |
+| Muse Glimmer 1.5 30B | 16.94 GB (Q4_K_M) | **0.008** | 0.017 | better, 54 against 52 tokens a second |
+| Muse Glimmer 1.5 30B | 19.81 GB (Q5_K_M) | **0.003** | 0.005 | better, 48 against 46 tokens a second |
+| Muse Glimmer 1.5 30B | 15.26 GB (IQ4_XS) | **0.015** | 0.022 | better, 99% of the speed |
+| Muse Glimmer 1.5 30B, slower plan | 15.26 GB (IQ4_XS) | **0.014** | 0.022 | **failed on speed**: closer, but 89% of the speed; not published |
+| Muse Glimmer 1.5 30B, first try | 15.26 GB (IQ4_XS) | 0.125 | **0.022** | **worse**, made before we checked prices on real layers |
+| Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | **0.053** | 0.075 | better, same speed; rounding only |
+| Nemotron-Labs Cascade 3 30B-A3B | 18.90 GB (IQ4_NL experts) | **0.037** | 0.040 | better; rounding only |
+| Nemotron-Labs Cascade 3 30B-A3B | 22.57 GB (Q5_0 experts) | 0.032 | 0.032 | level here, 9% closer on code (0.0121 against 0.0133), same speed |
+| Nemotron-Labs Cascade 3 30B-A3B, plan only | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
+| Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
+| Nemotron-Labs Cascade 3 30B-A3B | 11.97 GB | 1.071 | 1.565 at 10.64 GB | **broken**, fails a simple question; removed |
+| Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
+| Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
+
+llama.cpp's Qwen 4 files gain from the same small matrices too. With them, and at our files' bytes, they score 0.235, 0.087 and 0.041 at IQ3_XXS, IQ4_XS and
+Q5_K_M, so ours are still 53%, 45% and 23% closer. At Q4_K_M theirs scores 0.075, in a file 0.25 GB smaller than ours. Those files also
+wrote 3% to 11% faster than ours
+([study 24](studies.md#24-qwen-4-with-better-joining-matrices)).
+
+The 14.31 GB Cascade file is measured against the better of two plain mixes we made from standard types. The larger 17.98 GB llama.cpp
+file is still closer to the full model than it is. The rounding did the work there, and what the plan adds is unknown
+([study 17](studies.md#17-cascade-3-at-14-gb)). And our 17.98 GB file is beaten by a stock choice 0.9 GB larger: with experts
+at IQ4_NL, llama.cpp's file scores 0.040 and ours 0.037 ([study 28](studies.md#28-cascade-3-with-iq4_nl-experts)).
+
+In the last two rows, llama.cpp's own planner reached 0.463 at the same size, and its file answered the question.
+
+## Against GSQ-RCO
+
+GSQ rounding with RCO's choice of types is the strongest rival we know of, and two groups publish files made with it: ISTA DASLab, who made both methods, and Xylolabs. At 3 bits:
+
+| Model | WickTrim against | KLD, wikitext-2 | KLD, source code | |
+|---|---|---|---|---|
+| Qwen 4 35B-A3B | ISTA DASLab, the same room on the card | **0.107** against 0.117 | 0.131 against 0.128 | about level |
+| Qwen 4 35B-A3B | Xylolabs, the same size of model part | **0.107** against 0.140 | **0.131** against 0.147 | better, but ours takes 0.4 GB more on the card |
+| Qwen 4 35B-A3B | Xylolabs, their next size, 0.7 GB more on the card | 0.107 against 0.105 | 0.131 against **0.117** | level on wikitext, worse on code |
+| Muse Glimmer 1.5 30B | ISTA DASLab, the same room on the card | **0.068** against 0.074 | **0.057** against 0.060 | better |
+| Muse Glimmer 1.5 30B | Xylolabs, the same file size | 0.068 against **0.064** | 0.057 against **0.050** | worse |
+
+So we are comparable to the best public files: ahead of some and behind others. All the files we scored are in studies
+[29](studies.md#29-glimmer-beside-public-gsq-rco-files) and [30](studies.md#30-qwen-4-beside-public-gsq-rco-files). The Qwen 4 rows gave every file the same 8-bit word table, so ours
+scores a little lower here than elsewhere on this page. ISTA DASLab also report how their files do on job benchmarks, which we have not run.
+
+**Qwen 4, in detail.** [ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
+**was closer to the full model than our first files**, and our new 3-bit file is about level with it. Every file has its full word table (the n-gram table), which can stay in main
+memory, so the table shows the model part and the word table side by side.
+
+| File | Full download | Model part + word table | KLD, wikitext-2 | KLD, source code |
+|---|---|---|---|---|
+| **ISTA DASLab, GSQ-RCO** | 37.3 GB, two files | 15.5 + 21.8 GB (8 bits) | **0.116** | **0.128** |
+| Our plan at their size, without our learned rounding | 37.3 GB | 15.5 + 21.8 GB (8 bits) | 0.138 | 0.158 |
+| Their planned layers, with everything else from our file | 25.9 GB | 14.4 + 11.5 GB (4 bits) | 0.165 | 0.185 |
+| Our first 3-bit file | 25.8 GB, one file | 14.3 + 11.5 GB (4 bits) | 0.160 | 0.189 |
+| **Our 3-bit file now** | 26.1 GB, one file | 14.6 + 11.5 GB (4 bits) | **0.110** | **0.134** |
+
+Ours is now slightly closer on wikitext and theirs slightly closer on code. The last row is from a later run on another type of card, where their file scored 0.117 and
+0.128, so we call it level. Their file has learned rounding and our plan in the second row does not, so this doesn't compare the two plans alone. The rows
+are in studies [19](studies.md#19-against-ista-daslabs-gsq-rco-file) and [24](studies.md#24-qwen-4-with-better-joining-matrices).
+
+**Most of their lead came from one small group of tensors that WickTrim didn't plan**, the joining matrices (`hc_*`). Our first file kept them at
+IQ3_XXS in 0.13 GB, as llama.cpp's recipe does, and theirs at Q8_0 in 0.36 GB. With their joining matrices put into our file, its KLD fell from 0.161 to
+0.109 on wikitext, and from 0.189 to 0.133 on code. That was a mixed test file ([study 22](studies.md#22-which-part-makes-the-difference)). Our new files do the
+same with matrices made from Qwen's own weights. Seeing it in their file is how we found it.
+
+## What each study found
+
+| Study | What we asked | Outcome | What we found |
+|---|---|---|---|
+| [Rounding on trellis codes](studies.md#1-better-rounding-on-trellis-codes) | Does it help to weigh a weight's error from its output side too? | **better** | 10 to 21% closer, given enough text |
+| [A type for each part](studies.md#2-a-type-for-each-part) | Does a planned mix beat a fixed recipe? | **better** | 38% and 47% closer, but no more jobs passed |
+| [Cuts and bits on one budget](studies.md#3-cuts-and-bits-on-one-budget) | Is it worth dropping experts to pay for bits? | **estimate only** | nothing was built |
+| [Same format, different planner](studies.md#4-same-format-different-planner) | Is it the format or the plan? | **better** | the plan: a third of the drift with the same codes and bytes |
+| [Healing](studies.md#5-healing-the-squeezed-file) | Can a squeezed file be tuned back? | **better** | a little, mostly on the text it practised on. Dropped with the format |
+| [Keep, cut or fold experts](studies.md#6-keep-cut-or-fold-experts) | Fewer experts with more bits each? | **worse** | keeping all 256 at 2 bits won by almost 3 times |
+| [Trellis codes on a large model](studies.md#7-trellis-codes-on-a-large-model) | Does a special format pay off at 35B? | **tie** | only two layers were changed. We left it because only our engine reads it |
+| [Qwen 4 35B-A3B Uncensored](studies.md#8-plain-gguf-mixture-of-experts) | Does the plan work in plain GGUF? | **better** | about a third closer at 3 and 4 bits. The 4-bit file writes slower |
+| [Glimmer 1.5, first try](studies.md#9-plain-gguf-dense-first-try) | And on a dense model? | **worse** | 3 to 6 times further than stock. The prices were wrong |
+| [Glimmer 1.5, corrected](studies.md#13-plain-gguf-dense-corrected-prices) | Do prices checked on real layers fix it? | **better** | 35% closer at 3 bits |
+| [Cascade 3](studies.md#10-plain-gguf-awkward-shapes) | And where few types fit? | **tie, broken** | one file of each |
+| [Cascade 3 at 14 GB](studies.md#17-cascade-3-at-14-gb) | Do real prices and rounding fix it? | **better** | 78% closer than our own plain mix of that size. The rounding did it |
+| [Qwen 4 35B-A3B, four sizes](studies.md#18-qwen-4-at-four-sizes) | Does it hold from 3 to 5 bits? | **better** | 40%, 36%, 41% and 22% closer. The last three write 3% to 6% slower |
+| [Against ISTA DASLab's GSQ-RCO file](studies.md#19-against-ista-daslabs-gsq-rco-file) | Are we ahead of the best rival? | **worse** | our plan, without rounding, drifts 19% more at the same size |
+| [Their file, our tables](studies.md#20-their-file-with-our-tables) | Where does their lead come from? | **outside the plan** | with the unplanned parts of our file it is about level with ours |
+| [Glimmer 1.5, three more sizes](studies.md#21-glimmer-at-three-more-sizes) | Does the fix hold at 4 and 5 bits? | **better, failed on speed** | 52% and 37% closer at Q4_K_M and Q5_K_M sizes. The IQ4_XS size writes 11% slower |
+| [Which part makes the difference](studies.md#22-which-part-makes-the-difference) | Which unplanned part gives them the lead? | **the joining matrices** | they take our file from 0.161 to 0.109. The word tables hardly matter |
+| [Qwen 4 with better joining matrices](studies.md#24-qwen-4-with-better-joining-matrices) | Does that fix hold at every size? | **better** | 59%, 51%, 56% and 29% closer than llama.cpp. Its files gain from the fix too, but less |
+| [Fewer bits for rows read least](studies.md#23-fewer-bits-for-rows-read-least) | Can the word table mix 8 and 2 bits? | **no gain** yet | a small cost in drift, but the plain 4-bit table is smaller and as good |
+| [Learned rounding](studies.md#11-learned-rounding) | Better codes at the same types and bytes? | **better** | another 10% on wikitext. On code, about the size of the error |
+| [Tuning with forward passes](studies.md#12-tuning-with-forward-passes) | Can the finished file be tuned cheaply? | **no gain** | 4% closer on a small model, nothing on Qwen 4 |
+| [This program](studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
+| [Cascade 3, rounding only](studies.md#26-cascade-3-with-rounding-only) | Does our rounding help llama.cpp's own types? | **better, tie** | 30% closer with 4-bit experts. With 5-bit ones, level on wikitext and 9% closer on code |
+| [Glimmer 1.5, a faster plan](studies.md#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Can the slow size be made fast? | **better** | 31% closer at 99% of the speed |
+| [Cascade 3 with IQ4_NL experts](studies.md#28-cascade-3-with-iq4_nl-experts) | Is our 18 GB file the best near its size? | **better**, but | our rounding helps there too, but a stock file 0.9 GB larger beats our 18 GB one |
+| [Cascade 3 at in-between sizes](studies.md#31-cascade-3-at-in-between-sizes) | Can finished files be mixed into new sizes? | **better**, not released | 22% to 38% closer than public files of 16 and 17 GB, with nothing rounded again |
+| [The same mix at 18 GB](studies.md#32-the-same-mix-at-18-gb) | Does mixing beat one type for all experts? | **no gain** | 6% further on wikitext than our 18 GB file, level on code |
+| [Glimmer beside public GSQ-RCO files](studies.md#29-glimmer-beside-public-gsq-rco-files) | Are we ahead on a second model? | **better** and **worse** | 8% closer than ISTA DASLab's, 6% further than Xylolabs' |
+| [Qwen 4 beside public GSQ-RCO files](studies.md#30-qwen-4-beside-public-gsq-rco-files) | And with two makers on Qwen 4? | **better**, **level** and **worse** | closer at the same size, level with ISTA DASLab's at the same room on the card, behind Xylolabs' next size on code |
+| [This program, head and embeddings planned](studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
+| [Mixed types on a cut model](studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |
+| [The n-gram table](studies.md#16-the-n-gram-table) | Can Qwen 4's word table shrink? | **worse** | when rows are dropped. Fewer bits is a trade: 5.1 GB for 0.054 KLD |
+
+[studies.md](studies.md) has the tables. The [paper](https://huggingface.co/spaces/MouseWurX/WickTrim-paper) has the setup of each.
+
+## Models
+
+| Model | Files | Size |
+|---|---|---|
+| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the Uncensored files are on the same page | 26.09, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
+| [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding | 11.50, 15.26, 16.94 and 19.81 GB |
+| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 17.98, 18.90 and 22.57 GB |
