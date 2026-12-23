@@ -39,6 +39,7 @@ pub struct Screen {
     began: Option<Instant>,
     picked: Option<Receiver<(Pick, PathBuf)>>,
     settings: Option<PathBuf>,
+    logo: Option<egui::TextureHandle>,
 }
 
 #[derive(Clone, Copy)]
@@ -48,7 +49,7 @@ impl Screen {
     /// `settings`: the file the choices are kept in. None keeps nothing (pictures and tests).
     pub fn new(settings: Option<PathBuf>) -> Self {
         let mut s = Screen { job: Job::default(), by_gb: false, bits: 1, gb: String::new(), view: View::Start, steps: vec![], report: None, checks: vec![], room: None,
-            check_problem: None, checking: None, run: None, began: None, picked: None, settings };
+            check_problem: None, checking: None, run: None, began: None, picked: None, settings, logo: None };
         if let Some(v) = s.settings.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok()) { s.load(&v); }
         s
     }
@@ -207,7 +208,12 @@ impl Screen {
     fn form(&mut self, ui: &mut Ui) {
         let t = theme(ui);
         ui.set_width(ui.available_width());
-        ui.label(strong("WickTrim", DISPLAY).color(t.text));
+        ui.horizontal(|ui| {
+            let ctx = ui.ctx().clone();
+            let logo = self.logo.get_or_insert_with(|| crate::logo::picture(&ctx));
+            ui.add(egui::Image::new((logo.id(), egui::Vec2::splat(44.0))));
+            ui.label(strong("WickTrim", DISPLAY).color(t.text));
+        });
         ui.label(RichText::new("Squeeze a model to an exact file size.").color(t.muted));
         ui.add_space(SPACE[3]);
         let ctx = ui.ctx().clone();

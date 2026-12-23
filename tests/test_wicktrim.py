@@ -203,7 +203,7 @@ def test_nothing_private_in_the_repository():
     for r, ds, fs in os.walk(root):
         ds[:] = [d for d in ds if d not in (".git", ".venv", "build", "dist", "target", "__pycache__", ".pytest_cache") and not d.endswith(".egg-info")]
         for f in fs:
-            if f.endswith((".pyc", ".gguf", ".png")) or f == "LICENSE":
+            if f.endswith((".pyc", ".gguf", ".png", ".ico")) or f == "LICENSE":
                 continue
             with open(os.path.join(r, f), encoding="utf-8") as h:
                 t = h.read()
