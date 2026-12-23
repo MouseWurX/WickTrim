@@ -12,6 +12,9 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
   ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the default text. It is downloaded, not included.
 - **UltraTerminal** ([harness-hub/UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal)): `ultra_jobs.py` can
   take tasks from it, only those under permissive licences. Part of the text behind our large models' prices. Not included.
+- **NemoChonk's layers** in PyTorch: Hugging Face's draft by vasqu
+  ([transformers PR 52217](https://github.com/huggingface/transformers/pull/52217), Apache-2.0), used at a pinned commit, not included.
+  The settings in `nemochonk_tiny.py` follow Mistral's `params.json`. Reading the BF16 originals follows NVIDIA's NeMo Automodel.
 
 ## In the run scripts
 

@@ -16,6 +16,7 @@ finished file is rounded again). Together they are about 170 lines.
 | $`H_{in}`$ and $`H_{out}`$ of an ordinary layer | `hess_hf.py` | the hooks `fwd` and `bwd` in `main` |
 | the same for each expert of a mixture | `hess_hf.py` | `recording_forward` |
 | which GGUF weight belongs to which layer | `hess_hf.py` | `match_names`: by the numbers in them, not by name |
+| $`H_{out}`$ of the experts of NemoChonk (its diagonal) | `nemochonk_mjf.py`, `nemochonk.py` | `Sums` adds them up, `load` opens the model |
 | $`H_{in}`$ only, on one card | `hess_hf.py` | `by_layer`, used for the rounding of our large files |
 
 This is the Masked Job Fisher (MJF). The labels are drawn from the model's own odds, not taken from the text, which makes $`H_{out}`$ the

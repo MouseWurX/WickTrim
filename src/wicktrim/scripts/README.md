@@ -31,3 +31,17 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `plain_probe.sh` | the layer check as a step for a shell script |
 | `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
 | `ll_parse_special.sh` | makes our engine's measuring tools read chat markers |
+
+## NemoChonk (Mistral 5 Nano)
+
+It has no class in a released Transformers, so `hess_hf.py` can't open it by itself. These fill the gap. They are not part of `wicktrim make`.
+
+| Script | What it does |
+|---|---|
+| `nemochonk.py` | loads Mistral's own files into PyTorch, with the experts kept at their 4 bits |
+| `nemochonk_mjf.py` | the output side of the measuring step, for all its expert weights in one read of the text |
+| `nemochonk_tiny.py` | writes a made-up model of a few MB in the same layout, for the tests |
+
+On the real weights, the class was compared with our engine on 8 pieces of text: a KL divergence of 0.0019 between the two. The
+measuring step read 192 pieces of 2048 words in 616 seconds on one H200, with 98.9 GB in use at the peak. Other cards are unproven in our lab, as we
+have yet to test. We have no finished WickTrim file of this model.
