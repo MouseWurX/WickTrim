@@ -113,6 +113,8 @@ against a BF16 file you converted from the original weights.
 - **What that means for scores.** None of the 163 questions we judge finished models on was used for the prices, but some tuning questions are of
   the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine. The prices
   and the rounding never read either.
+- **The plans of the four in-between Qwen 4 files (24.08, 25.09, 27.24 and 29.40 GB).** They don't come out of the prices alone: this repository's planner picks another type for 33 to 107 of the 340 matrices, at about the
+  same expected drift. Their type lists are in [`runs/qwen4-in-between/plans`](../runs/qwen4-in-between/plans), and match the published files.
 - **The Glimmer plans did lean on the Wikipedia test text.** Their prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
   ([script](../runs/glimmer-layer-check/glimprobe.sh)). On fresh text its 3-bit file did fall further behind the
   best rival ([study 34](studies.md#34-two-files-on-fresh-text)). NemoChonk's prices were put on the scale of eight layers scored on the Wikipedia test text and on the code text, so go by its fresh scores.

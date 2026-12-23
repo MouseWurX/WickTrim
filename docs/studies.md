@@ -44,6 +44,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 32 | [The same mix at 18 GB](#32-the-same-mix-at-18-gb) | Nemotron-Labs Cascade 3 30B | 23 Dec | **no gain** over our 17.98 GB file |
 | 33 | [NemoChonk at 2 bits](#33-nemochonk-at-2-bits) | NemoChonk Nano 95B-A7B | 23 Dec | **better** on code than both rivals' 2-bit files; about level with Xylolabs' on wikitext |
 | 34 | [Two files on fresh text](#34-two-files-on-fresh-text) | Muse Glimmer 1.5 30B, NemoChonk Nano 95B-A7B | 23 Dec | NemoChonk **better** than both rivals' 2-bit files; Glimmer **worse** than Xylolabs', **better** than ISTA DASLab's |
+| 35 | [Four more sizes of Qwen 4](#35-four-more-sizes-of-qwen-4) | Qwen 4 35B-A3B | 23 Dec | **better** than llama.cpp's at all four, two of them slower; ahead of ISTA DASLab's on wikitext, **worse** on code than Xylolabs' slightly bigger files |
 
 ## 1. Better rounding on trellis codes
 
@@ -633,6 +634,46 @@ Glimmer's plan had used scores on the wikitext test, and NemoChonk's on both tes
 - **The old wikitext test flattered our Glimmer file.** A plan checked on its own test would do that, though the new text may also differ in other ways. We take the fresh scores as the result.
 - Our other files have no score on these texts. How they do there is unproven in our lab, as we have yet to test.
 - Script, sources of the texts and raw scores: [`runs/fresh-text`](../runs/fresh-text).
+
+## 35. Four more sizes of Qwen 4
+
+Four sizes between llama.cpp's 2-bit and 4-bit files, with the method and the joining matrices of [study 24](#24-qwen-4-with-better-joining-matrices). The planned matrices get the bytes that ISTA DASLab's files of
+these sizes give them. Many of them are the same as in our 3- and 4-bit files, so those were copied and not rounded again. The llama.cpp files have the same joining matrices too. One H200.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
+|---|---|---|---|---|---|
+| 24.08 GB | **WickTrim, IQ2_M size** | **0.1833 ± 0.0023** | **83.3%** | **0.2051 ± 0.0039** | 100% |
+| 24.11 GB | llama.cpp IQ2_M, same matrices | 0.3745 ± 0.0035 | 75.3% | 0.3247 ± 0.0052 | |
+| 25.09 GB | **WickTrim, Q2_K size** | **0.1402 ± 0.0019** | **85.6%** | **0.1743 ± 0.0035** | 95% |
+| 25.41 GB | llama.cpp Q2_K, same matrices | 0.3649 ± 0.0037 | 76.4% | 0.3333 ± 0.0057 | |
+| 27.24 GB | **WickTrim, IQ3_S size** | **0.0860 ± 0.0012** | **88.3%** | **0.1081 ± 0.0023** | 99% |
+| 27.64 GB | llama.cpp IQ3_S, same matrices | 0.1688 ± 0.0019 | 83.3% | 0.1664 ± 0.0031 | |
+| 29.40 GB | **WickTrim, Q3_K_M size** | **0.0583 ± 0.0008** | **90.4%** | **0.0719 ± 0.0016** | 92% |
+| 29.16 GB | llama.cpp Q3_K_M, same matrices | 0.1484 ± 0.0018 | 84.6% | 0.1506 ± 0.0029 | |
+
+And beside GSQ-RCO files, each with the same 8-bit word table. A star marks a score from the run of study 30, on another card:
+
+| On the card | File | KLD, wikitext-2 | KLD, source code |
+|---|---|---|---|
+| 11.89 GB | ISTA DASLab, IQ2_S | 0.2056 | 0.2102 |
+| 11.95 GB | **WickTrim, IQ2_M size** | 0.1812 | 0.2015 |
+| 12.48 GB | Xylolabs, IQ2_S | **0.1785** | **0.1839** |
+| 12.96 GB | ISTA DASLab, Q2_K_XL * | 0.1543 | 0.1652 |
+| 12.96 GB | **WickTrim, Q2_K size** | **0.1394** | 0.1689 |
+| 13.56 GB | Xylolabs, Q2_K_XL * | 0.1395 | **0.1474** |
+| 15.11 GB | ISTA DASLab, IQ3_S | 0.0935 | 0.1066 |
+| 15.11 GB | **WickTrim, IQ3_S size** | 0.0849 | 0.1055 |
+| 15.71 GB | Xylolabs, IQ3_S | **0.0848** | **0.0939** |
+| 17.27 GB | ISTA DASLab, Q3_K_XL * | 0.0697 | 0.0828 |
+| 17.27 GB | **WickTrim, Q3_K_M size** | **0.0571** | **0.0677** |
+
+- **49% to 62% closer than llama.cpp's files on wikitext**, and 35% to 52% on code. The first three are smaller than the llama.cpp file beside them, the last is 0.8% bigger.
+- **With the same room on the card as ISTA DASLab's files, ours are closer on wikitext** by 9% to 18%. On code the largest is 18% closer and the other three are about level (4% closer to 2% further).
+- **Xylolabs' files are closer on code**: ours drift 10% to 15% more. Theirs take 0.5 to 0.6 GB more on the card. Wikitext is level. We have not scored their Q3_K_XL.
+- **Two write slower**, at 95% and 92% of llama.cpp's speed. That was under the 97% we asked for at the time, and they were published with it noted.
+- **At 24 GB the plan alone scored 0.2180 and 0.2267.** The rounding took off 16% on wikitext and 10% on code.
+- They got 10 of 10 short questions right, and none of their 4 long replies looped. Our 3-bit file, scored again as a check, came back at 0.1098 and 0.1340 (0.1097 and 0.1342 before).
+- Scripts, type lists and scores: [`runs/qwen4-in-between`](../runs/qwen4-in-between).
 
 ## Tried, with no result
 

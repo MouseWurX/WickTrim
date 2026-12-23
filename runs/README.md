@@ -19,6 +19,7 @@ those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
 | Model | File | Prices and plan | Written and rounded by | Bob | Scores |
 |---|---|---|---|---|---|
 | Qwen 4 35B-A3B | WICK-3-R IQ3_XXS, WICK-4-R IQ4_XS, WICK-4-R Q4_K_M, WICK-5-R Q5_K_M | [prices/qwen4](prices/qwen4), [qwen4/types](qwen4/types) | [qwen4](qwen4), then [qwen4-joining](qwen4-joining) | [`6597080a`](https://github.com/MouseWurX/Bob/commit/6597080a108b5def6e216f0367139060f50c2bb6), [`bbf7a837`](https://github.com/MouseWurX/Bob/commit/bbf7a83715b05fbb3c891ec24a536f6fe5a703ed) | [wiki](scores/qwen4-joining-wiki.tsv), [code](scores/qwen4-joining-code.tsv): rows NEW-3, NEW-4, NEWE-4K, NEW-5 |
+| Qwen 4 35B-A3B | WICK-24GB-R IQ2_M, WICK-25GB-R Q2_K, WICK-27GB-R IQ3_S, WICK-29GB-R Q3_K_M | [prices/qwen4](prices/qwen4), type lists in [qwen4-in-between/plans](qwen4-in-between/plans) | [qwen4-in-between](qwen4-in-between), part of it copied from the 3- and 4-bit files | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e) | [wiki](scores/qwen4-in-between-wiki.tsv), [code](scores/qwen4-in-between-code.tsv): OURS-24 to OURS-29 |
 | Qwen 4 Uncensored | WICK-3 IQ3_XXS, WICK-4 IQ4_XS | [prices/qwen4](prices/qwen4) | [prices](prices/prices.sh), llama.cpp's rounding | [`6def1b04`](https://github.com/MouseWurX/Bob/commit/6def1b04f02cb73151c717a7cbab584960d1d55c) | [wiki](scores/qwen4-uncensored-3bit-wiki.tsv), [code](scores/qwen4-uncensored-3bit-code.tsv): WICK-3 |
 | Qwen 4 Uncensored | WICK-3-R IQ3_XXS | the same | [qwen4-uncensored-3bit](qwen4-uncensored-3bit) | [`968ca80c`](https://github.com/MouseWurX/Bob/commit/968ca80c5dba1efb3d0bd449e63a88a28069500d) | the same: R-3 |
 | Glimmer 1.5 30B | WICK-3-R IQ3_XXS | [prices/glimmer](prices/glimmer), corrected with [glimmer-layer-check](glimmer-layer-check) | [glimmer-3bit](glimmer-3bit) | [`2fac0c3c`](https://github.com/MouseWurX/Bob/commit/2fac0c3c803a8dd91f8d777cdfebe03104600ad1) | [wiki](scores/glimmer-3bit-wiki.tsv), [code](scores/glimmer-3bit-code.tsv): R-3 |
@@ -41,6 +42,8 @@ The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md
 
 [`fresh-text`](fresh-text) scores our 3-bit Glimmer and 2-bit NemoChonk files beside nine public ones on text that nothing of ours has read ([study 34](../docs/studies.md#34-two-files-on-fresh-text)).
 Its two `.json` files hold the scores, and `SOURCES.txt` says where the texts come from. The texts themselves are not in this repository.
+In `qwen4-in-between`, STOCK is llama.cpp's file with our joining matrices, T8 means with the 8-bit word table, PAGE-3 is our published 3-bit file, and BEFORE-24 is the 24 GB plan with llama.cpp's rounding.
+
 In `nemochonk-2bit`, PROBE-n is layer n squeezed alone, PLAN is the plan with llama.cpp's rounding, and "jobs" in `result.json` is a score on our private job text, of the same kind as the text behind the prices.
 Its step `x_to_hess.py` is [in Bob](https://github.com/MouseWurX/Bob/blob/ec64894ba6223351f53a36bc6bd41a1127ce882e/app/model-lab/forge/pod/trellis/x_to_hess.py).
 

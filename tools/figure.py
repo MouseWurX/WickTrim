@@ -32,7 +32,7 @@ def draw(model):
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">',
            f"<title>{escape(alt(model))}</title>", f'<rect width="{WIDTH}" height="{HEIGHT}" rx="8" fill="{PAGE}"/>',
            text(24, 36, f"{model['name']}: error compared with the full model", 19, anchor="start", bold=True), text(24, 60, "Lower is better", ink=SOFT, anchor="start"),
-           f'<circle cx="32" cy="84" r="6" fill="{OURS}"/>', text(47, 89, "WickTrim", anchor="start"), f'<circle cx="142" cy="84" r="6" fill="{STOCK}"/>', text(157, 89, "llama.cpp", anchor="start")]
+           f'<circle cx="32" cy="84" r="6" fill="{OURS}"/>', text(47, 89, "WickTrim", anchor="start"), f'<circle cx="142" cy="84" r="6" fill="{STOCK}"/>', text(157, 89, model.get("stock_name", "llama.cpp"), anchor="start")]
     for i in range(int(most / step + 0.001) + 1):
         y = Y(i * step)
         out += [f'<line x1="{LEFT}" x2="736" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID if i else "#8a7f7a"}"/>', text(LEFT - 10, y + 5, f"{i * step:g}", 13, SOFT, "end")]
