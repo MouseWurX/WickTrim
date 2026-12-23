@@ -7,7 +7,7 @@ got, whether it agrees or not.
 |---|---|---|---|
 | [1. Rebuild the plans](#1-rebuild-the-plans) | our published files hold the plan this code makes from the published prices | any computer | seconds |
 | [2. Run the whole method on a small model](#2-the-whole-method-on-a-small-model) | every step works, start to finish, with nothing private | a 4-core computer | about an hour |
-| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | about an hour and a half (estimate) |
+| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | about an hour and a quarter (estimate) |
 
 ## 1. Rebuild the plans
 
@@ -60,8 +60,9 @@ bash runs/repeat-cascade-18gb.sh /big/disk/cascade
 **Pinned:** the model's commit, our engine's commit, the text's checksum and `transformers` 5.26.0 are in the script. The other packages were not pinned in
 our run, so neither are they here.
 
-**Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 50 minutes by our estimate.
-Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less, so an hour and a half is our estimate. Plan for 128 GB of memory and 400 GB of disk.
+**Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 45 minutes on an A100.
+Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less: about an hour and a quarter
+by our estimate, from the times of its second try below. If it stops, run it again. Finished steps are kept, and the rounding goes on with the next weight. Plan for 128 GB of memory and 400 GB of disk.
 
 **Software:** Linux, Python 3.11 or newer with PyTorch for CUDA, the CUDA compiler (`nvcc`), git and a C++ compiler. The script checks all of this
 before it downloads anything large, and lists what is missing. In a container, as root, it installs git and the compiler itself. It gets cmake and the Python
@@ -75,8 +76,12 @@ packages from pip, so use a virtual environment if you need this Python for othe
 | llama.cpp, same types | 0.0747 ± 0.0009 | 0.0282 ± 0.0011 | 17,980,128,864 |
 
 The script prints your numbers beside these. Scoring repeats well: our published file got the same digits in a second run on another A100.
-The rounding is less certain, because graphics cards add in a different order from run to run. Expect scores that agree within the error, not a file that is equal byte for byte. **This short script has run from start to finish on a tiny made-up model only (its first try on a rented card stopped early, because cmake was missing; that is fixed). At full size it is unproven in our lab,
+The rounding is less certain, because graphics cards add in a different order from run to run. Expect scores that agree within the error, not a file that is equal byte for byte. **This short script has run from start to finish on a tiny made-up model only. At full size it is unproven in our lab,
 as we have yet to test**; the longer one it was cut down from made the published file.
+
+It has been tried twice at full size on a rented A100. The first try stopped early, because cmake was missing. The second worked up to the
+rounding and was stopped by our own time limit with 42 of 46 weights done, before any score. Writing the full model as a GGUF had taken 27 of its 86 minutes. That
+step now uses several processes, which gives the same file byte for byte; its speed on a rented computer is not measured yet.
 
 It is a test of the rounding. There is no plan in this file, since every expert has the same type.
 

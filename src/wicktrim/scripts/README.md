@@ -21,6 +21,7 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 
 | Script | What it does |
 |---|---|
+| `fast_convert.py` | llama.cpp's own converter, with several processes writing the file; the result is the same, byte for byte |
 | `kld_check.sh` | the KL divergence of any GGUF files from the full model |
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
 | `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |

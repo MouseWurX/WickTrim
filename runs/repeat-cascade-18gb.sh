@@ -9,9 +9,9 @@
 #
 # Needs: Linux, one NVIDIA card with 80 GB (we used an A100), the CUDA compiler (nvcc), Python 3.11 or newer with PyTorch for CUDA,
 # git, a C++ compiler, 128 GB of memory, 400 GB of disk. It checks these first and lists what is missing. cmake and the Python packages
-# come from pip, so use a virtual environment if this Python is also used for other work. About an hour and a half on that card, by our
+# come from pip, so use a virtual environment if this Python is also used for other work. About an hour and a quarter on that card, by our
 # estimate. Nothing is uploaded and no account is needed.
-# If it stops, run it again: finished steps are kept.
+# If it stops, run it again: finished steps are kept, and the long one goes on with the next weight.
 #
 # docs/reproduce.md has the scores to expect and what may differ.
 set -euo pipefail
@@ -100,7 +100,7 @@ echo "$TEXT_SHA  $W/text.txt" | sha256sum --check --quiet || { echo "the roundin
 
 step "the full model as a BF16 GGUF: the reference for everything below"
 REF=$W/ref-bf16.gguf
-[ -s "$REF" ] || { run convert python3 "$U/convert_hf_to_gguf.py" "$W/model" --outtype bf16 --outfile "$REF.part"; mv "$REF.part" "$REF"; }
+[ -s "$REF" ] || { run convert python3 "$S/fast_convert.py" "$U/convert_hf_to_gguf.py" "$W/model" --outtype bf16 --outfile "$REF.part"; mv "$REF.part" "$REF"; }
 
 step "the importance matrix, and the stock file"
 IM=$W/imatrix.gguf
