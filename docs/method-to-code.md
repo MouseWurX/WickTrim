@@ -81,5 +81,6 @@ made our published files are in [`runs/`](../runs), and [reproduce.md](reproduce
 | Also in the scripts folder | For |
 |---|---|
 | `calib_text.py`, `goal_chats.py`, `ultra_jobs.py` | the text of our large runs |
+| `hess_imatrix.py` | an importance matrix from statistics that were already read |
 | `quant_many.py`, `gguf_mix.py` | writing several files without doing the same work twice; swapping parts between files |
 | `hess_rehearse.py`, `hf_verify.py`, `plain_probe.sh`, `ll_parse_special.sh` | large rented runs: a rehearsal, a download check, the layer check as a shell step, chat markers in our engine's tools |

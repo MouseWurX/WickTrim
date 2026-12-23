@@ -28,7 +28,7 @@ new engine and no patches.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg">
-  <img src="docs/results-light.svg" width="860" alt="Mean KL divergence from the full model on wikitext-2 at about the same file size, lower is closer. Qwen 4 35B-A3B at IQ3_XXS size: WickTrim 0.110, llama.cpp 0.266. At IQ4_XS size: 0.048 and 0.098. At Q4_K_M size: 0.036 and 0.082. At Q5_K_M size: 0.031 and 0.044. Muse Glimmer 1.5 30B at IQ3_XXS size: 0.068 and 0.105. At IQ4_XS size: 0.015 and 0.022. At Q4_K_M size: 0.008 and 0.017. At Q5_K_M size: 0.003 and 0.005. Nemotron-Labs Cascade 3 30B with 4-bit experts: 0.053 and 0.075.">
+  <img src="docs/results-light.svg" width="860" alt="Mean KL divergence from the full model on wikitext-2 at about the same file size, lower is closer. Qwen 4 35B-A3B at IQ3_XXS size: WickTrim 0.110, llama.cpp 0.266. At IQ4_XS size: 0.048 and 0.098. At Q4_K_M size: 0.036 and 0.082. At Q5_K_M size: 0.031 and 0.044. Muse Glimmer 1.5 30B at IQ3_XXS size: 0.068 and 0.105. At IQ4_XS size: 0.015 and 0.022. At Q4_K_M size: 0.008 and 0.017. At Q5_K_M size: 0.003 and 0.005. Nemotron-Labs Cascade 3 30B with 4-bit experts: 0.053 and 0.075. At 18.90 GB: 0.037 and 0.040. At 22.57 GB: 0.032 for both.">
 </picture>
 
 <sub>Both bars of a pair are files with the same number of bytes, except on Qwen 4, where ours are 0.4% to 1.4% bigger. These are our best files; the ones that
@@ -69,7 +69,7 @@ Not everything can be repeated: the prices of the large models were measured on 
 ## News
 
 - **23 December 2026.** [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) at 17.98 GB: 30% closer than llama.cpp's file of the same types, bytes and speed, from
-  our rounding alone. A larger one, at 22.57 GB, is level on wikitext and 9% closer on code.
+  our rounding alone. At 18.90 GB, with IQ4_NL experts, ours is 9% closer than llama.cpp's on wikitext and 10% on code. At 22.57 GB it is level on wikitext and 9% closer on code.
 - **23 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at IQ4_XS size, 31% closer than llama.cpp's and 99% as fast. It replaces a plan that was too slow to publish.
 - **23 December 2026.** The program now plans the output head and the word embeddings too. On Qwen3 0.6B that made its file 39% closer at the same size
   ([study 25](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned)). At full size it is unproven in our lab, as we have yet to test.
@@ -109,6 +109,7 @@ same weights with an importance matrix.
 | Muse Glimmer 1.5 30B, slower plan | 15.26 GB (IQ4_XS) | **0.014** | 0.022 | **failed on speed**: closer, but 89% of the speed; not published |
 | Muse Glimmer 1.5 30B, first try | 15.26 GB (IQ4_XS) | 0.125 | **0.022** | **worse**, made before we checked prices on real layers |
 | Nemotron-Labs Cascade 3 30B-A3B | 17.98 GB (MXFP4 experts) | **0.053** | 0.075 | better, same speed; rounding only |
+| Nemotron-Labs Cascade 3 30B-A3B | 18.90 GB (IQ4_NL experts) | **0.037** | 0.040 | better; rounding only. Not yet asked our short questions |
 | Nemotron-Labs Cascade 3 30B-A3B | 22.57 GB (Q5_0 experts) | 0.032 | 0.032 | level here, 9% closer on code (0.0121 against 0.0133), same speed |
 | Nemotron-Labs Cascade 3 30B-A3B, plan only | 17.98 GB (MXFP4 experts) | 0.074 | 0.074 | tie |
 | Nemotron-Labs Cascade 3 30B-A3B | 14.31 GB | **0.125** | none of this size; 0.572 for our own plain mix | better than the mix, same speed |
@@ -124,7 +125,7 @@ wrote 3% to 11% faster than ours
 The 14.31 GB Cascade file is measured against the better of two plain mixes we made from standard types. The larger 17.98 GB llama.cpp
 file is still closer to the full model than it is. The rounding did the work there, and what the plan adds is unknown
 ([study 17](docs/studies.md#17-cascade-3-at-14-gb)). And our 17.98 GB file is beaten by a stock choice 0.9 GB larger: with experts
-at IQ4_NL, llama.cpp's file scores 0.040 ([study 28](docs/studies.md#28-cascade-3-with-iq4_nl-experts)).
+at IQ4_NL, llama.cpp's file scores 0.040 and ours 0.037 ([study 28](docs/studies.md#28-cascade-3-with-iq4_nl-experts)).
 
 In the last two rows, llama.cpp's own planner reached 0.463 at the same size, and its file answered the question.
 
@@ -192,7 +193,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 |---|---|---|
 | [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the Uncensored files are on the same page | 26.09, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding | 11.50, 15.26, 16.94 and 19.81 GB |
-| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | three sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 17.98 and 22.57 GB |
+| [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | four sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 17.98, 18.90 and 22.57 GB |
 
 ## Quick start
 

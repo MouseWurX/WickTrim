@@ -23,6 +23,7 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 |---|---|
 | `kld_check.sh` | the KL divergence of any GGUF files from the full model |
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
+| `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |
 | `plan_speed.py` | a plan that counts writing speed |
 | `plan_guard.py` | names the weights that were squeezed without a plan |
 | `quant_many.py`, `gguf_mix.py` | writes several files without doing the same work twice; swaps parts between files |

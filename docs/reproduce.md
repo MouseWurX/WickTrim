@@ -105,7 +105,7 @@ against a BF16 file you converted from the original weights.
 |---|---|---|
 | Qwen 4 (four sizes), Glimmer Q4_K_M and Q5_K_M | `6597080a` | `bdf7ebc06722012a63e323a0bcb35e3e3c8e6250472652129dd60c7a3672b3c4` |
 | Glimmer IQ4_XS | `bbf7a837` | `0fb75f52b55197c7769e194d51d8f72672a21e0a2e0bdd3ac7e0ab1433dda5b7` |
-| Cascade 18 and 22.6 GB | `2e7aca3b` | `5897cc165570ec960fcfcdfc21a7053f1a04a80e227625701bfe912881d8a23c` |
+| Cascade 18, 18.9 and 22.6 GB | `2e7aca3b` | `5897cc165570ec960fcfcdfc21a7053f1a04a80e227625701bfe912881d8a23c` |
 
 The three earlier rounding runs (Glimmer 3-bit, Cascade 14 GB, Qwen 4 Uncensored) took Bob's folders in the order the disk listed them, and we did not keep the
 text. So theirs can be built again in kind, but not to the letter. We sorted the folders from then on.

@@ -27,11 +27,12 @@ those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
 | Cascade 3 30B | WICK-M MXFP4 | [prices/cascade](prices/cascade) | [prices](prices/prices.sh), llama.cpp's rounding | [`a643946c`](https://github.com/MouseWurX/Bob/commit/a643946cea4bb913baa7ea60003cf84c188e639c) | on its model page |
 | Cascade 3 30B | WICK-14GB-R MXFP4 | [prices/cascade](prices/cascade), corrected with its own layer check | [cascade-14gb](cascade-14gb) | [`3b4c2d18`](https://github.com/MouseWurX/Bob/commit/3b4c2d18f49e325eb02c11f469d9859cb02935e9) | [wiki](scores/cascade-14gb-wiki.tsv), [code](scores/cascade-14gb-code.tsv): WICK |
 | Cascade 3 30B | WICK-18GB-R MXFP4, WICK-23GB-R Q5_0 | none: every expert has one type | [cascade-18-23gb](cascade-18-23gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-18-23gb-wiki.tsv), [code](scores/cascade-18-23gb-code.tsv): R-18, R-23 |
+| Cascade 3 30B | WICK-19GB-R IQ4_NL | none: every expert has one type | [cascade-19gb](cascade-19gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-iq4nl-wiki.tsv), [code](scores/cascade-iq4nl-code.tsv): R-NL |
 
 In every score table the columns are: name, mean KL divergence from the full model, its error, how often both models pick the same next
 word (%), and the perplexity ratio. STOCK rows are llama.cpp's own files at the same type. The Glimmer IQ4_XS row of `glimmer-4-5bit` is
 a first try that wrote too slowly to publish. `qwen4-parts`, `qwen4-head-check` and `glimmer-head-check` are checks that swap one small
-part of a file at a time, and `cascade-iq4nl` is [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
+part of a file at a time. The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
 
 ## How to read these scripts
 

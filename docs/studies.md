@@ -481,7 +481,9 @@ Is our 17.98 GB file the best choice near its size? We scored it again beside ot
 - **If you have 0.9 GB to spare, a stock file with IQ4_NL experts beats our 17.98 GB one**: 23% closer on wikitext and 33% on code, without our rounding.
 - **At its own size our file is the closest of the three we scored**, by 35% on wikitext and 31% on code over the next one.
 - **Our rounding helps here too**: 9% on wikitext and 10% on code. On code that is about the size of the error.
-- IQ4_NL wrote at 103% of the speed of MXFP4 on this card. We have not published the rounded IQ4_NL file.
+- IQ4_NL wrote at 103% of the speed of MXFP4 on this card.
+- The rounded file is on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF). It was released on these scores alone:
+  it has not answered the short questions our other Cascade files did, so that part is unproven in our lab, as we have yet to test.
 
 ## Tried, with no result
 
