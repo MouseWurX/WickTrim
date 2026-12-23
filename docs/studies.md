@@ -45,6 +45,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 33 | [NemoChonk at 2 bits](#33-nemochonk-at-2-bits) | NemoChonk Nano 95B-A7B | 23 Dec | **better** on code than both rivals' 2-bit files; about level with Xylolabs' on wikitext |
 | 34 | [Two files on fresh text](#34-two-files-on-fresh-text) | Muse Glimmer 1.5 30B, NemoChonk Nano 95B-A7B | 23 Dec | NemoChonk **better** than both rivals' 2-bit files; Glimmer **worse** than Xylolabs', **better** than ISTA DASLab's |
 | 35 | [Four more sizes of Qwen 4](#35-four-more-sizes-of-qwen-4) | Qwen 4 35B-A3B | 23 Dec | **better** than llama.cpp's at all four, two of them slower; ahead of ISTA DASLab's on wikitext, **worse** on code than Xylolabs' slightly bigger files |
+| 36 | [The program with the stop check](#36-the-program-with-the-stop-check) | Qwen3 0.6B | 23 Dec | closer on text and code, but **slower** than the file from llama.cpp's planner |
 
 ## 1. Better rounding on trellis codes
 
@@ -675,6 +676,24 @@ And beside GSQ-RCO files, each with the same 8-bit word table. A star marks a sc
 - **At 24 GB the plan alone scored 0.2180 and 0.2267.** The rounding took off 16% on wikitext and 10% on code.
 - They got 10 of 10 short questions right, and none of their 4 long replies looped. Our 3-bit file, scored again as a check, came back at 0.1098 and 0.1340 (0.1097 and 0.1342 before).
 - Scripts, type lists and scores: [`runs/qwen4-in-between`](../runs/qwen4-in-between).
+
+## 36. The program with the stop check
+
+The run of study 25 once more, with two changes. The program now reads and tests on source code as well as wikitext-2, and before the rounding it checks that its
+plan would win. The file to beat was the one from llama.cpp's own planner. Qwen3 0.6B, a quick run on a 4-core processor, 67 minutes, 0.35 GB.
+
+| File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed, three timings |
+|---|---|---|---|---|
+| **WickTrim** | **0.2699 ± 0.0057** | **71.4%** | **0.1955 ± 0.0052** | 31, 33 and 34 tokens a second |
+| llama.cpp planner | 0.4690 ± 0.0091 | 64.9% | 0.3605 ± 0.0088 | 36, 41 and 42 |
+| llama.cpp IQ3_XXS | 0.8013 ± 0.0134 | 56.2% | 0.6287 ± 0.0142 | 29, 31 and 37 |
+
+- **42% closer than llama.cpp's planner on wikitext and 46% on code.** Our file gets the capital of France right, the planner's file does not.
+- **The verdict is "slower".** It writes at 80% to 84% of the speed of the planner's file on this processor, under the 90% we ask for. It is about as fast as the IQ3_XXS file.
+- **The check took 27 of the 67 minutes.** It found five groups of weights priced wrongly and planned again. The new plan measured 2.5% worse, so it kept the first one. At the same
+  bytes, both with ordinary rounding, that plan was 7% closer than the planner's on wikitext and 10% on code. On three layers the rounding took off another 26% and 24%.
+- **Its forecast was too careful.** It expected 0.379 and 0.297 for the finished file.
+- **On wikitext alone, study 25 did better** (0.218), where the program read nothing but wikitext. This plan has to serve code too. We did not score study 25's file on code.
 
 ## Tried, with no result
 

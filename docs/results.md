@@ -36,6 +36,7 @@ same weights with an importance matrix.
 | NemoChonk Nano 95B-A7B Preview | 29.83 GB (IQ2_XXS) | **0.094** | 0.585 at 28.72 GB, for a plain mix we made | better, same speed. A weak yardstick: see the rivals below |
 | Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
 | Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
+| Qwen3 0.6B, with the stop check, planned for code too | 0.35 GB (IQ3_XXS) | **0.270** | 0.801 | better than this file; slower than the one from llama.cpp's planner |
 
 llama.cpp's Qwen 4 files gain from the same small matrices too. With them, and at our files' bytes, they score 0.235, 0.087 and 0.041 at IQ3_XXS, IQ4_XS and
 Q5_K_M, so ours are still 53%, 45% and 23% closer. At Q4_K_M theirs scores 0.075, in a file 0.25 GB smaller than ours. Those files also
@@ -47,7 +48,8 @@ file is still closer to the full model than it is. The rounding did the work the
 ([study 17](studies.md#17-cascade-3-at-14-gb)). And our 17.98 GB file is beaten by a stock choice 0.9 GB larger: with experts
 at IQ4_NL, llama.cpp's file scores 0.040 and ours 0.037 ([study 28](studies.md#28-cascade-3-with-iq4_nl-experts)).
 
-In the last two rows, llama.cpp's own planner reached 0.463 at the same size, and its file answered the question.
+llama.cpp's own planner reached 0.463 at the size of the first two Qwen3 rows, and its file answered the question. In the last row it reached 0.469 and its file
+did not. There our file writes at 80% to 84% of its speed ([study 36](studies.md#36-the-program-with-the-stop-check)).
 
 ## Against GSQ-RCO
 

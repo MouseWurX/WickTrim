@@ -8,7 +8,8 @@ flowchart LR
     A[Read<br/>what each weight sees<br/>and what it affects] --> B[Price<br/>every weight at<br/>every type]
     B --> C[Check<br/>six layers<br/>for real]
     C --> D[Plan<br/>least drift for<br/>the exact bytes]
-    D --> E[Round<br/>better codes,<br/>same bytes]
+    D --> G[Gate<br/>would it win?<br/>if not, stop]
+    G --> E[Round<br/>better codes,<br/>same bytes]
     E --> F[Test<br/>against llama.cpp's<br/>own files]
 ```
 
@@ -41,17 +42,27 @@ for real. If the estimates and the measurements disagree by more than 8 times, t
 **Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
 
+**Gate.** Rounding is the slow part, so the plan has to earn it first ([`plan_gate.py`](../src/wicktrim/scripts/plan_gate.py)). Our own 11.5 GB Glimmer file is why: it cost a full run and came out behind
+another maker's file of its size. Three checks, each on Wikipedia text and on source code:
+
+1. Groups of weights are squeezed one step further, one group at a time. Where the real KL divergence disagrees with the prices, the prices are corrected and the plan is made
+   again. The new plan is used only if it measures closer.
+2. With ordinary rounding, the plan must drift at least 2% less than the best rival's types in the same bytes, on both texts.
+3. Our rounding, on three layers alone, must take off at least 2% on both texts. If it doesn't, the file keeps ordinary rounding.
+
+If the second check fails, the run stops and says why. The judging texts are ones that no plan, price or rounding has read, and the script refuses them if they share passages with those that were.
+
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
 
-**Test.** The finished file meets llama.cpp's files of the same size, on text no earlier step has read.
+**Test.** The finished file meets llama.cpp's files of the same size, on Wikipedia text and on source code that no plan, price or rounding has read. The gate has read them, but only to say go or stop.
 
 | The report says | When |
 |---|---|
-| better | closer than every other file of its size, by more than the error of the test |
-| slower | the same, but it writes more than 3% slower than another file |
+| better | closer than every other file it met, by more than the error of the test, on Wikipedia text or on code and further on neither |
+| slower | the same, but it writes at under 90% of another file's speed |
 | tie | no clear difference: use the llama.cpp file |
-| worse | another file of that size is closer: use that one |
+| worse | another file is closer on one of the texts: use that one |
 | broken | it fails a simple question the full model answers |
 
 ## How it relates to other work

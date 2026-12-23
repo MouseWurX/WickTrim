@@ -1,7 +1,9 @@
-"""The text a run reads: public prose, and the model's own answers to your prompts when you give some."""
+"""The text a run reads: public prose and source code, and the model's own answers to your prompts when you give some."""
+import io
 import json
 import os
 import random
+import re
 import socket
 import subprocess
 import time
@@ -11,6 +13,21 @@ import zipfile
 from . import core
 
 WIKI = "https://huggingface.co/datasets/ggml-org/ci/resolve/main/wikitext-2-raw-v1.zip"
+# source code in C, Python, Rust and JavaScript: (GitHub project, commit, which files). No project is in two parts, so nothing is ever tested on
+# code that the plan or the rounding has seen. Licences, in this order: MIT, Apache-2.0, MIT or Apache-2.0, MIT; Zlib, BSD-3, MIT; MIT, BSD-3, MIT or Apache-2.0, MIT
+CODE = {
+    "train": (("lua/lua", "febad3d2559631411aaa9916597617ed5a76a185", r"[^/]+\.[ch]"),
+              ("psf/requests", "76dfda3dbbe33933fa68700320ad889a3b97aa6a", r"src/.*\.py"),
+              ("serde-rs/serde", "0233d417233589e5429d6235cacdb93d738d543a", r"(serde|serde_core|serde_derive)/src/.*\.rs"),
+              ("jquery/jquery", "1bb74a971d615351d3b9af62ef8a0f0e4b1a6286", r"src/.*\.js")),
+    "valid": (("madler/zlib", "3a4e51569cbdf19726935cd308e69d395d051935", r"(?!crc32\.h|inffixed\.h|trees\.h)[^/]+\.[ch]"),
+              ("pallets/click", "656c391b60c93f2cb052967f7e9c66a8d678900d", r"src/.*\.py"),
+              ("axios/axios", "c044b62edc4eca49a19928a12cd480d706054e9f", r"lib/.*\.js")),
+    "test": (("jqlang/jq", "5971d496f989aaa88538b61db498e9b4790fe1d2", r"src/(?!parser|lexer)[^/]+\.[ch]"),
+             ("pallets/jinja", "b09c8735acaa4c2672efd24a254c417c161c0ded", r"src/.*\.py"),
+             ("sharkdp/fd", "d5e53849ce96ee1dd8a9a8daa50942bc820d7811", r"src/.*\.rs"),
+             ("preactjs/preact", "de320a8d1ddda6a1b67713479366f9d66c236ff9", r"(src|hooks/src|compat/src)/.*\.js")),
+}
 
 
 def wikitext(folder):
@@ -28,6 +45,44 @@ def wikitext(folder):
                 with open(p, "wb") as g:
                     g.write(f.read(f"wikitext-2-raw/wiki.{s}.raw"))
         os.remove(z)
+    return out
+
+
+def turns(texts, piece, most=None):
+    """texts in turn, a piece of each at a time, until all are used up or there are `most` characters. A piece ends at a line's end"""
+    at, out, size = [0] * len(texts), [], 0
+    while (most is None or size < most) and any(a < len(t) for a, t in zip(at, texts)):
+        for i, t in enumerate(texts):
+            if at[i] < len(t):
+                end = t.find("\n", at[i] + piece) + 1 or len(t)
+                out.append(t[at[i]:end]); size += end - at[i]; at[i] = end
+    return "".join(out)
+
+
+def from_zip(data, files):
+    """the text of a GitHub zip's files whose path matches, biggest first: small ones are mostly licence and imports"""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        use = [i for i in z.infolist() if re.fullmatch(files, i.filename.split("/", 1)[-1])]
+        return "\n".join(z.read(i).decode("utf-8", "replace").replace("\r\n", "\n") for i in sorted(use, key=lambda i: (-i.file_size, i.filename)))
+
+
+def code(folder, get=None):
+    """{'train', 'valid', 'test'}: paths of source code from other people's projects, downloaded once at fixed commits"""
+    def fetch(url):
+        with urllib.request.urlopen(url) as r:
+            return r.read()
+    out = {s: os.path.join(folder, f"code-{s}.txt") for s in CODE}
+    for s, p in out.items():
+        if os.path.isfile(p):
+            continue
+        os.makedirs(folder, exist_ok=True)
+        try:
+            texts = [from_zip((get or fetch)(f"https://codeload.github.com/{repo}/zip/{commit}"), files) for repo, commit, files in CODE[s]]
+        except OSError as e:
+            raise SystemExit(f"wicktrim: could not download the source code to test on ({e}). Put code-train.txt, code-valid.txt and code-test.txt in {folder}, or try again online.")
+        with open(p + ".part", "w", encoding="utf-8", newline="") as f:
+            f.write(turns(texts, 8000, 1_500_000))
+        os.replace(p + ".part", p)
     return out
 
 

@@ -16,10 +16,13 @@
   keeping these matrices helps, but they were made with our own run scripts, which added the bytes on top and kept some of the matrices at 16 bits. A separate word
   table, like Qwen 4's, is still copied from the llama.cpp file, and the report names every weight that is squeezed without a plan.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
-- **The packaged program has run on small models only**, on a processor: a 0.6B model twice, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
+- **The packaged program has run on small models only**, on a processor: a 0.6B model three times, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
 - **All three full-size models have files that came out ahead**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
 - **Your own prompts** have been tested up to the measuring step, not through a finished file.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
+- **The stop check is new.** Replayed on the numbers we had measured for Glimmer, it stops the plan that lost to Xylolabs' file and passes the later one that beat that file's types. It has
+  stopped and passed plans on a 0.6B model, and one plan it passed there was rounded and came out ahead. Whether three layers are enough to catch a rounding that hurts code on a full-size model is unproven in our lab, as we have yet to test. A pass is no
+  promise: the finished file can still lose.
 - **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none.
 - **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet. Our
   Qwen 4 files write at 96% to 106% of the speed of llama.cpp's on a rented A100, in single runs that can be 5% off, and our first plan for a 4-bit Glimmer file was 11% slower

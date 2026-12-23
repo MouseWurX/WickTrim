@@ -13,6 +13,7 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Check | `plain_probe.py` | the prices and the measured KLD of a few layers | whether the prices rank layers right |
 | Check | `plain_correct.py` | the same | prices on the scale of the measured layers |
 | Plan | `plain_plan.py` | prices and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
+| Gate | `plan_gate.py` | the plan, the best rival's types, text nothing was planned on | the plan to build, or a stop before the expensive part |
 | Round | `iq_round.py` | the full GGUF, the planned GGUF, the statistics | the same file with better codes |
 
 `bits_pick.py` (spending the bytes), `wick_mask.py` (which words count) and `expert_stats.py` (one expert's statistics) are used by these.

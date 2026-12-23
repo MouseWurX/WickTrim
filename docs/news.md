@@ -1,5 +1,7 @@
 # News
 
+- **23 December 2026.** The program now stops before the long rounding when its plan would lose to the file you want to beat ([how](method.md)). It also tests on source code. On Qwen3 0.6B
+  the plan passed and the file came out 42% to 46% closer than the one from llama.cpp's planner, but writes slower ([study 36](studies.md#36-the-program-with-the-stop-check)).
 - **23 December 2026.** Four more sizes of [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF): 24.08, 25.09, 27.24 and 29.40 GB, 49% to 62% closer than llama.cpp's files with the same small matrices.
   Two of them write at 92% and 95% of the speed ([study 35](studies.md#35-four-more-sizes-of-qwen-4)).
 - **23 December 2026.** [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) at 29.83 GB, our first file of a 95B model. On fresh text it is 14% closer than Xylolabs' GSQ-RCO file on

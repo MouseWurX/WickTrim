@@ -6,7 +6,7 @@ got, whether it agrees or not.
 | | Shows | Needs | Time |
 |---|---|---|---|
 | [1. Rebuild the plans](#1-rebuild-the-plans) | our published files hold the plan this code makes from the published prices | any computer | seconds |
-| [2. Run the whole method on a small model](#2-the-whole-method-on-a-small-model) | every step works, start to finish, with nothing private | a 4-core computer | about an hour |
+| [2. Run the whole method on a small model](#2-the-whole-method-on-a-small-model) | every step works, start to finish, with nothing private | a 4-core computer | a little over an hour |
 | [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | 65 minutes on an A100, $2.27 rented |
 
 ## 1. Rebuild the plans
@@ -52,16 +52,19 @@ It gives the 24, 25 and 27 GB plans exactly. At 29 GB one small matrix of 340 co
 
 ## 2. The whole method on a small model
 
-Follow the [quick start](../README.md#can-i-make-my-own). With Qwen3 0.6B, `--size 3 --quick`, on a 4-core processor, we got:
+Follow the [quick start](../README.md#can-i-make-my-own). With Qwen3 0.6B, `--size 3 --quick`, on a 4-core processor, we got this in 67 minutes, 27 of them for the check that the plan wins:
 
-| File, 0.35 GB each | KL divergence |
-|---|---|
-| WickTrim | 0.218 |
-| llama.cpp's planner | 0.463 |
-| llama.cpp IQ3_XXS | 0.770 |
+| File, 0.35 GB each | KL divergence, wikitext-2 | KL divergence, source code |
+|---|---|---|
+| WickTrim | 0.270 | 0.195 |
+| llama.cpp's planner | 0.469 | 0.360 |
+| llama.cpp IQ3_XXS | 0.801 | 0.629 |
+
+The report should say "slower": on our processor the WickTrim file wrote at about 80% of the speed of the planner's file, and as fast as the IQ3_XXS one
+([study 36](studies.md#36-the-program-with-the-stop-check)).
 
 That was with llama.cpp `de66854b`. Another version, processor or thread count can move the numbers a little.
-This run reads public text only (wikitext-2).
+This run reads public text only: wikitext-2, and source code from public projects pinned in [`text.py`](../src/wicktrim/text.py).
 
 ## 3. Make a published file again
 

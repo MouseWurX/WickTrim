@@ -45,11 +45,15 @@ def check(a):
 
 def make(a):
     from . import core
+    from .gate import Stopped
     from .make import make as go
     if a.progress:
         core.stop_with_parent()
         try:
             go(a, say=lambda *_: None, tell=core.tell)
+        except Stopped as e:
+            core.tell(lost=str(e.code))
+            return 3
         except SystemExit as e:
             core.tell(failed=str(e.code).removeprefix("wicktrim: "))
             return 1
@@ -60,7 +64,11 @@ def make(a):
             return 1
         core.tell(finished=True)
         return 0
-    return 0 if go(a)["verdict"] in ("better", "slower", "tie") else 3
+    try:
+        return 0 if go(a)["verdict"] in ("better", "slower", "tie") else 3
+    except Stopped as e:
+        print(f"\n{e.code}")
+        return 3
 
 
 def compare(a):
@@ -103,7 +111,9 @@ def main(argv=None):
     m.add_argument("--size", required=True, help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS)")
     m.add_argument("--out", required=True, help="folder for the file and its report")
     m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the file is fitted to those answers")
-    m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt and wiki-test.txt, to use other text or work offline")
+    m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt and the same three for code, to use other text or work offline")
+    m.add_argument("--beat", metavar="FILE.gguf", help="another file of this model that yours has to beat: the run stops before the slow part if its plan would not (default: llama.cpp's own best at the same size)")
+    m.add_argument("--anyway", action="store_true", help="go on even if the plan would not win")
     m.add_argument("--quick", action="store_true", help="read and test on little text: for trying it out, not for a file you keep")
     m.add_argument("--llama", **llama); m.set_defaults(fn=make)
     k = s.add_parser("compare", help="measure how close GGUF files are to the full model")

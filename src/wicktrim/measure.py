@@ -88,17 +88,24 @@ def compare(a, b):
     return "closer" if gap > m else "further" if -gap > m else "tie"
 
 
-def verdict(res, ours="WickTrim", floor=0.97):
-    """what a run may claim. res: {"test": {label: kld row}, "yours": the same or None, "speed": {label: t/s}, "sane":
+SAID = {"closer": "closer to the full model than", "further": "further from the full model than", "tie": "level with"}
+
+
+def verdict(res, ours="WickTrim", floor=0.90):
+    """what a run may claim. res: {"test": {label: kld row}, "code": the same on source code, "yours": the same or None, "speed": {label: t/s}, "sane":
     {label: which questions it gets right, "full": the full model's}}. Returns (word, reasons)
 
-    better: closer to the full model than every other file of its size, on the test text, and not further on your own text,
-    and not slower than 97% of the stock file. broken: it fails a question the full model answers"""
+    better: closer to the full model than every other file it was tested against, on prose or on code and further on neither, and not further on your own text,
+    and not under 90% of any of those files' write speed. broken: it fails a question the full model answers"""
     t, why = res["test"], []
     rivals = [k for k in t if k != ours]
-    c = {k: compare(t[ours], t[k]) for k in rivals}
+    texts = {"Wikipedia": t, **({"code": res["code"]} if res.get("code") else {})}
+    c = {}
     for k in rivals:
-        why.append(f"{'closer to the full model than' if c[k] == 'closer' else 'further from the full model than' if c[k] == 'further' else 'level with'} {k} (KLD {t[ours]['kld']:.4f} against {t[k]['kld']:.4f})")
+        by = {n: compare(x[ours], x[k]) for n, x in texts.items()}
+        c[k] = "further" if "further" in by.values() else "closer" if "closer" in by.values() else "tie"
+        for n, x in texts.items():
+            why.append(f"{SAID[by[n]]} {k}" + (f" on {n}" if len(texts) > 1 else "") + f" (KLD {x[ours]['kld']:.4f} against {x[k]['kld']:.4f})")
     worse = [k for k in rivals if res.get("yours") and k in res["yours"] and compare(res["yours"][ours], res["yours"][k]) == "further"]
     why += [f"further from the full model than {k} on your own text" for k in worse]
     s = res.get("speed") or {}

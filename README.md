@@ -64,7 +64,7 @@ pip install ./llama.cpp/gguf-py
 # 3. See whether anything is missing
 wicktrim check --llama llama.cpp
 
-# 4. Try it: a small model, no card needed (about an hour on a 4-core computer)
+# 4. Try it: a small model, no card needed (a little over an hour on a 4-core computer)
 wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --quick --llama llama.cpp
 ```
 
@@ -74,6 +74,12 @@ want to keep.
 > [!NOTE]
 > This is an early release. The program has made whole files of small models only so far. We made the big files above with
 > [our own run scripts](runs/README.md), which use the same method.
+
+### What if the file would lose?
+
+Then WickTrim tells you before the slow part. Once it has a plan, it tests it on Wikipedia text and source code that it hasn't planned on, against
+llama.cpp's own best file of the same size. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat a file
+you already have, name it with `--beat FILE.gguf`. To make yours in spite of the stop, add `--anyway`.
 
 ### Is there an app?
 
@@ -113,6 +119,7 @@ through a finished file.
 
 `--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). With a file size, WickTrim matches the biggest llama.cpp
 recipe that stays under it. Give the same command again to carry on a stopped run.
+Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, and the same three for `code`.
 
 | A run needs | |
 |---|---|
@@ -157,7 +164,7 @@ Yes. Everything our published files were made with is here:
 - **[Repeat it](docs/reproduce.md)**: rebuild thirteen of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores.
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
-- **[See all 35 studies](docs/studies.md)**: what worked, what tied and what failed.
+- **[See all 36 studies](docs/studies.md)**: what worked, what tied and what failed.
 
 One part can't be repeated. Some of the text we used to measure which parts matter is private, so you can use those measurements but not make them again.
 [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).

@@ -53,6 +53,16 @@ curvature of the KL divergence at the full model.
 
 The planner is a good search, not a proof: `pick` never goes over the budget, but its answer may not be the best possible one.
 
+## Gate: stop a plan that would lose, before the rounding
+
+| In the method | Script | Function |
+|---|---|---|
+| are the prices right between groups of weights; if not, correct them and plan again | `plan_gate.py` | `check_prices`, `fit`, `corrected`, `make_plan` |
+| does the plan beat the best rival's types at the same bytes, on every text | `plan_gate.py` | `cmd_run`, `ahead` |
+| does the rounding help on three layers alone, on every text | `plan_gate.py` | `cmd_trial`, `trial_layers` |
+| is the judging text really unseen | `plan_gate.py` | `overlap` |
+| only the plan that passed may be rounded | `plan_gate.py` | `cmd_require` |
+
 ## Round: better codes, same bytes
 
 | In the method | Script | Function |
