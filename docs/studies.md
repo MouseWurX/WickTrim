@@ -836,7 +836,7 @@ it drifted less on all three fresh texts.
 - **Beside Xylolabs' file of the same size**: 15% more drift on Wikipedia, 22% less on C code and 10% less on other code. For plain English theirs is the better file, for code ours.
 - **Beside our first file**, which it replaces: 29% and 22% less drift on code, and about level on Wikipedia (3% less, within the error).
 - **Beside ISTA DASLab's IQ3_S**, which takes the same room on the card: 9%, 35% and 29% less.
-- It writes at the same speed as before the tune (99.9%).
+- It writes at the same speed as before the tune (99.9%). It got 10 of 10 short questions right and none of its 4 long replies looped, the same as before.
 - It is the first tune that was worth releasing. On two Qwen 4 files it had found nothing.
 
 We also scored both files on 14 programming languages, one public project each, 8 pieces of 2,048 tokens (7 for CUDA). "Clear" means the gap is outside the 95% range of the piece by piece difference:

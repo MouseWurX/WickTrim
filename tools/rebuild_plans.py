@@ -63,7 +63,7 @@ NEMOCHONK = [(NEMO + "WICK-2-R-IQ2_XXS.gguf", 24360517632, "nemochonk-2bit/WICK-
 NEMO_SIZES = [(NEMO.replace("fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c", "a6068640addad23cc457b432fe3ea64ccf567d88") + name, size) for name, size in (("WICK-34GB-R-IQ2_M.gguf", "34"), ("WICK-46GB-R-IQ3_M.gguf", "46"))]
 
 # Glimmer's remade 3-bit file: prices put right inside the layers too. The forward tune after it changes no types
-GLIMMER_TUNED = "https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/resolve/main/Muse-Glimmer-1.5-30B-WICK-3-RT-IQ3_XXS.gguf"
+GLIMMER_TUNED = "https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/resolve/00b1b040453362c5fd2df5f565451151cd0c1c9f/Muse-Glimmer-1.5-30B-WICK-3-RT-IQ3_XXS.gguf"
 
 
 def run(script, *args):
