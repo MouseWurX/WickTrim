@@ -1,20 +1,32 @@
 # The scripts
 
-`wicktrim make` runs these in order. Each one works by itself too; `--help` lists its options, and the notes at the top
-say what it reads and writes. They need llama.cpp's `gguf-py` on `PYTHONPATH`.
+The method, one script a step. `wicktrim make` runs the first group in this order. Each one works by itself too: `--help` lists its
+options, and the note at its top says what it reads and writes. They need llama.cpp's `gguf-py` (`pip install ./llama.cpp/gguf-py`).
+[From the method to the code](../../../docs/method-to-code.md) names the function behind each step.
 
 | Step | Script | In | Out |
 |---|---|---|---|
-| Read | `trellis/hess_hf.py` | the Hugging Face model, a text, optional weights for each stretch of it | one file of statistics per weight |
+| Read | `hess_hf.py` | the Hugging Face model, a text, optional weights for each stretch of it | one file of statistics for each weight |
 | Read | `imatrix_gaps.py` | the full GGUF and its importance matrix | the weights it does not cover |
-| Price | `trellis/plain_drift.py` | the full GGUF, the statistics, one GGUF per type | `prices.tsv`: weight, type, bytes, drift |
-| Check | `trellis/plain_probe.py` | `prices.tsv` and the measured KLD of a few layers | whether the prices rank layers right |
-| Check | `trellis/plain_correct.py` | the same | prices on the scale of the measured layers |
-| Plan | `trellis/plain_plan.py` | prices and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
-| Round | `trellis/iq_round.py` | the full GGUF, the planned GGUF, the statistics | the same file with better codes |
+| Price | `plain_drift.py` | the full GGUF, the statistics, one GGUF per type | `prices.tsv`: weight, type, bytes, drift |
+| Price | `parts_drift.py` | the same, for the output head and the word embeddings | more rows of the same |
+| Check | `plain_probe.py` | the prices and the measured KLD of a few layers | whether the prices rank layers right |
+| Check | `plain_correct.py` | the same | prices on the scale of the measured layers |
+| Plan | `plain_plan.py` | prices and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
+| Round | `iq_round.py` | the full GGUF, the planned GGUF, the statistics | the same file with better codes |
 
-`bits_pick.py` (the byte budget), `trellis/wick_mask.py` (which words count) and `trellis/trl_run.py` (one function: each
-expert's statistics) are used by the others.
+`bits_pick.py` (spending the bytes), `wick_mask.py` (which words count) and `expert_stats.py` (one expert's statistics) are used by these.
 
-These files are also what our Forge runs, so some comments are dated work notes, and some options are for its kits.
-"Brain" in them means the model.
+Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
+
+| Script | What it does |
+|---|---|
+| `kld_check.sh` | the KL divergence of any GGUF files from the full model |
+| `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
+| `plan_speed.py` | a plan that counts writing speed |
+| `plan_guard.py` | names the weights that were squeezed without a plan |
+| `quant_many.py`, `gguf_mix.py` | writes several files without doing the same work twice; swaps parts between files |
+| `goal_chats.py`, `ultra_jobs.py`, `calib_text.py` | has the model answer jobs, and turns the chats into a text with its own words marked |
+| `plain_probe.sh` | the layer check as a step for a shell script |
+| `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
+| `ll_parse_special.sh` | makes our engine's measuring tools read chat markers |

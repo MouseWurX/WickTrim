@@ -6,7 +6,7 @@
 
 [![Paper](https://img.shields.io/badge/Paper-technical_report-c2700c)](https://huggingface.co/spaces/MouseWurX/WickTrim-paper)
 [![Models](https://img.shields.io/badge/Models-Hugging_Face-c2700c?logo=huggingface&logoColor=white)](#models)
-[![Video](https://img.shields.io/badge/Video-explained-c2700c?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=-PIdIcnToFA)
+[![Video](https://img.shields.io/badge/Video-explained-c2700c?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=_x4YjVZVz5Q)
 [![Tests](https://github.com/MouseWurX/WickTrim/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MouseWurX/WickTrim/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/License-GPL--3.0-666666)](LICENSE)
 
@@ -14,6 +14,7 @@
 [Results](#results) ·
 [Quick start](#quick-start) ·
 [Method](#method) ·
+[Check it yourself](docs/reproduce.md) ·
 [All studies](docs/studies.md) ·
 [Limits](#limits) ·
 [Cite](#citation)
@@ -33,6 +34,18 @@ new engine and no patches.
 <sub>Both bars of a pair are files with the same number of bytes, except on Qwen 4, where ours are 0.4% to 1.4% bigger. These are our best files; the ones that
 lost or broke, and a rival's file, are in [Results](#results). The 14 GB Cascade file is not drawn, because llama.cpp has no file of that size to set beside it. Closeness is not the same as doing more jobs right, and we have not shown that it is.</sub>
 
+## Check it yourself
+
+Everything our published files were made with is in this repository, and the closest rival's code is public too, so you can compare the two.
+
+| | |
+|---|---|
+| **[Repeat it](docs/reproduce.md)** | rebuild nine of our plans from the published prices in seconds, run the whole method on a small model, or make a published file again on one 80 GB card, with the scores to expect |
+| **[Read it](docs/method-to-code.md)** | each step of the method, and the function that does it |
+| **[See the runs](runs/README.md)** | the script, versions and raw scores behind every published file |
+
+Not everything can be repeated: the prices of the large models were measured on text that is partly private. [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).
+
 ## Highlights
 
 - **Closer at four sizes of Qwen 4 35B-A3B.** KL divergence from the full model is 59%, 51%, 56% and 29% lower than llama.cpp's files,
@@ -49,8 +62,8 @@ lost or broke, and a rival's file, are in [Results](#results). The 14 GB Cascade
 - **A command and a desktop app.** Both run the same steps, and a stopped run carries on where it was.
 
 > [!NOTE]
-> This is an early release. The 30B-class results below were made with the scripts in this repository, driven by our own rental
-> kits. The packaged program itself has so far run from start to finish on small models only, on a processor. Read [Limits](#limits) before you
+> This is an early release. The 30B-class results below were made with the scripts in this repository, driven by our own
+> [run scripts](runs/README.md). The packaged program itself has so far run from start to finish on small models only, on a processor. Read [Limits](#limits) before you
 > rely on it.
 
 ## News
@@ -110,8 +123,8 @@ wrote 3% to 11% faster than ours
 
 The 14.31 GB Cascade file is measured against the better of two plain mixes we made from standard types. The larger 17.98 GB llama.cpp
 file is still closer to the full model than it is. The rounding did the work there, and what the plan adds is unknown
-([study 17](docs/studies.md#17-cascade-3-at-14-gb)). Our 17.98 GB file may not be the best near its size: experts at IQ4_NL, a stock choice about 0.9 GB larger, have not been
-scored in the same test ([study 26](docs/studies.md#26-cascade-3-with-rounding-only)).
+([study 17](docs/studies.md#17-cascade-3-at-14-gb)). And our 17.98 GB file is beaten by a stock choice 0.9 GB larger: with experts
+at IQ4_NL, llama.cpp's file scores 0.040 ([study 28](docs/studies.md#28-cascade-3-with-iq4_nl-experts)).
 
 In the last two rows, llama.cpp's own planner reached 0.463 at the same size, and its file answered the question.
 
@@ -166,6 +179,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [This program](docs/studies.md#14-the-program-start-to-finish) | Does it all run as one program? | **broken** | the closest of three files, and the program caught its fault |
 | [Cascade 3, rounding only](docs/studies.md#26-cascade-3-with-rounding-only) | Does our rounding help llama.cpp's own types? | **better, tie** | 30% closer with 4-bit experts. With 5-bit ones, level on wikitext and 9% closer on code |
 | [Glimmer 1.5, a faster plan](docs/studies.md#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Can the slow size be made fast? | **better** | 31% closer at 99% of the speed |
+| [Cascade 3 with IQ4_NL experts](docs/studies.md#28-cascade-3-with-iq4_nl-experts) | Is our 18 GB file the best near its size? | **better**, but | our rounding helps there too, but a stock file 0.9 GB larger beats our 18 GB one |
 | [This program, head and embeddings planned](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
 | [Mixed types on a cut model](docs/studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |
 | [The n-gram table](docs/studies.md#16-the-n-gram-table) | Can Qwen 4's word table shrink? | **worse** | when rows are dropped. Fewer bits is a trade: 5.1 GB for 0.054 KLD |
@@ -250,7 +264,8 @@ biggest llama.cpp recipe that stays under it. Give the same command again to car
 
 ## Method
 
-This is the short version of the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper).
+This is the short version of the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper). [From the method to the code](docs/method-to-code.md)
+names the function behind each step.
 
 ```mermaid
 flowchart LR
@@ -319,10 +334,14 @@ NariQ authors.
 
 - **A rival is level on Qwen 4.** ISTA DASLab's GSQ-RCO file and our 3-bit file are about as close to the full model. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
+- **Nobody outside has repeated a result yet**, as far as we know. [docs/reproduce.md](docs/reproduce.md) has what you need to be the first.
+- **Part of the text behind the prices is private**, so our prices can't be measured again by others, only used. The jobs in it are not the ones we judge
+  models on, but some are of the same kind. The Qwen 4 prices were measured on the Uncensored version of the model.
+- **The rounding text is half code**, our own public source. A model that sees other text may gain less.
 - **The newest part of the plan is hardly tested.** The program now also plans the output head and the word embeddings, and keeps small matrices between layers
   (`hc_*` on Qwen 4) at 8 bits where there is room, all inside the same file size. It has done so on small models only, and is unproven in our lab, as we have
   yet to test, at full size. None of our published files were made this way. Our Qwen 4 files show that
-  keeping these matrices helps, but they were made with our own kits, which added the bytes on top and kept some of the matrices at 16 bits. A separate word
+  keeping these matrices helps, but they were made with our own run scripts, which added the bytes on top and kept some of the matrices at 16 bits. A separate word
   table, like Qwen 4's, is still copied from the llama.cpp file, and the report names every weight that is squeezed without a plan.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
 - **The packaged program has run on small models only**, on a processor: a 0.6B model twice, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
@@ -345,9 +364,12 @@ Full-size runs with this program, the big word table as part of the plan, finish
 |---|---|
 | [`src/wicktrim/`](src/wicktrim) | the command: the steps, the measuring and the report |
 | [`src/wicktrim/scripts/`](src/wicktrim/scripts/README.md) | the method, one script a step. Each can be read, changed and run by itself |
+| [`runs/`](runs/README.md) | the scripts, prices, type lists and raw scores of our published files |
+| [`docs/method-to-code.md`](docs/method-to-code.md), [`docs/reproduce.md`](docs/reproduce.md) | where each step is written, and how to repeat our results |
 | [`gui/`](gui) | the desktop app |
 | [`docs/studies.md`](docs/studies.md) | every study, with its numbers |
 | [`docs/results.json`](docs/results.json), [`tools/figure.py`](tools/figure.py) | the figure's numbers, and the script that draws it |
+| [`tools/rebuild_plans.py`](tools/rebuild_plans.py), [`tools/gguf_types.py`](tools/gguf_types.py) | rebuild our plans and compare them with the published files; list the types in any GGUF |
 | [`tests/`](tests) | `python -m pytest` |
 
 ## Contributing

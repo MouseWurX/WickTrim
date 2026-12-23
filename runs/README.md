@@ -1,0 +1,48 @@
+# The runs that made our published files
+
+Every WickTrim file on Hugging Face, the script that made it, and what it scored. Start with the first two rows if you want to
+check us:
+
+| To do | Run | Needs |
+|---|---|---|
+| Rebuild the plans and compare them with the published files | `python tools/rebuild_plans.py --online` | any computer, seconds |
+| Make one whole published file again and score it | [`repeat-cascade-18gb.sh`](repeat-cascade-18gb.sh) | an 80 GB card, about 3 hours |
+
+What to expect from both, and what can't be repeated, is in [docs/reproduce.md](../docs/reproduce.md).
+
+## Which run made which file
+
+The engine in every run is [Lamplight](https://github.com/MouseWurX/lamplight/tree/57d81b408243b808358ccfc7cb0db289322abdc4), our
+llama.cpp, at commit `57d81b40`. "Bob" is the commit of [MouseWurX/Bob](https://github.com/MouseWurX/Bob) the run took its tools from;
+those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
+
+| Model | File | Prices and plan | Written and rounded by | Bob | Scores |
+|---|---|---|---|---|---|
+| Qwen 4 35B-A3B | WICK-3-R IQ3_XXS, WICK-4-R IQ4_XS, WICK-4-R Q4_K_M, WICK-5-R Q5_K_M | [prices/qwen4](prices/qwen4), [qwen4/types](qwen4/types) | [qwen4](qwen4), then [qwen4-joining](qwen4-joining) | [`6597080a`](https://github.com/MouseWurX/Bob/commit/6597080a108b5def6e216f0367139060f50c2bb6), [`bbf7a837`](https://github.com/MouseWurX/Bob/commit/bbf7a83715b05fbb3c891ec24a536f6fe5a703ed) | [wiki](scores/qwen4-joining-wiki.tsv), [code](scores/qwen4-joining-code.tsv): rows NEW-3, NEW-4, NEWE-4K, NEW-5 |
+| Qwen 4 Uncensored | WICK-3 IQ3_XXS, WICK-4 IQ4_XS | [prices/qwen4](prices/qwen4) | [prices](prices/prices.sh), llama.cpp's rounding | [`6def1b04`](https://github.com/MouseWurX/Bob/commit/6def1b04f02cb73151c717a7cbab584960d1d55c) | [wiki](scores/qwen4-uncensored-3bit-wiki.tsv), [code](scores/qwen4-uncensored-3bit-code.tsv): WICK-3 |
+| Qwen 4 Uncensored | WICK-3-R IQ3_XXS | the same | [qwen4-uncensored-3bit](qwen4-uncensored-3bit) | [`968ca80c`](https://github.com/MouseWurX/Bob/commit/968ca80c5dba1efb3d0bd449e63a88a28069500d) | the same: R-3 |
+| Glimmer 1.5 30B | WICK-3-R IQ3_XXS | [prices/glimmer](prices/glimmer), corrected with [glimmer-layer-check](glimmer-layer-check) | [glimmer-3bit](glimmer-3bit) | [`2fac0c3c`](https://github.com/MouseWurX/Bob/commit/2fac0c3c803a8dd91f8d777cdfebe03104600ad1) | [wiki](scores/glimmer-3bit-wiki.tsv), [code](scores/glimmer-3bit-code.tsv): R-3 |
+| Glimmer 1.5 30B | WICK-4-R IQ4_XS | the same, with writing speed counted | [glimmer-iq4xs](glimmer-iq4xs) | [`bbf7a837`](https://github.com/MouseWurX/Bob/commit/bbf7a83715b05fbb3c891ec24a536f6fe5a703ed) | [wiki](scores/glimmer-iq4xs-wiki.tsv), [code](scores/glimmer-iq4xs-code.tsv): R-4 |
+| Glimmer 1.5 30B | WICK-4-R Q4_K_M, WICK-5-R Q5_K_M | the same | [glimmer-4-5bit](glimmer-4-5bit) | [`6597080a`](https://github.com/MouseWurX/Bob/commit/6597080a108b5def6e216f0367139060f50c2bb6) | [wiki](scores/glimmer-4-5bit-wiki.tsv), [code](scores/glimmer-4-5bit-code.tsv): R-4K, R-5 |
+| Cascade 3 30B | WICK-M MXFP4 | [prices/cascade](prices/cascade) | [prices](prices/prices.sh), llama.cpp's rounding | [`a643946c`](https://github.com/MouseWurX/Bob/commit/a643946cea4bb913baa7ea60003cf84c188e639c) | on its model page |
+| Cascade 3 30B | WICK-14GB-R MXFP4 | [prices/cascade](prices/cascade), corrected with its own layer check | [cascade-14gb](cascade-14gb) | [`3b4c2d18`](https://github.com/MouseWurX/Bob/commit/3b4c2d18f49e325eb02c11f469d9859cb02935e9) | [wiki](scores/cascade-14gb-wiki.tsv), [code](scores/cascade-14gb-code.tsv): WICK |
+| Cascade 3 30B | WICK-18GB-R MXFP4, WICK-23GB-R Q5_0 | none: every expert has one type | [cascade-18-23gb](cascade-18-23gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-18-23gb-wiki.tsv), [code](scores/cascade-18-23gb-code.tsv): R-18, R-23 |
+
+In every score table the columns are: name, mean KL divergence from the full model, its error, how often both models pick the same next
+word (%), and the perplexity ratio. STOCK rows are llama.cpp's own files at the same type. The Glimmer IQ4_XS row of `glimmer-4-5bit` is
+a first try that wrote too slowly to publish. `qwen4-parts`, `qwen4-head-check` and `glimmer-head-check` are checks that swap one small
+part of a file at a time, and `cascade-iq4nl` is [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
+
+## How to read these scripts
+
+They are records. Each `.sh` is the script that ran, with its notes rewritten so that others can follow them; apart from a few printed
+messages, no command was changed. So:
+
+- `$TP` and `$P` are the folder with the tools, a checkout of Bob at the commit above. The same tools, tidied, are in
+  [`src/wicktrim/scripts`](../src/wicktrim/scripts) under the same names, and our next runs use those.
+- `kc_...` commands come from our [rental kit](https://github.com/MouseWurX/Bob/tree/ec64894ba6223351f53a36bc6bd41a1127ce882e/app/model-lab/kit-common):
+  they watch the money, time the steps and retry downloads. None of them touches a model.
+- "Brain" in a message or a variable means the model, "IST" is ISTA DASLab's GSQ-RCO file, which we scored beside ours.
+- `shared/` holds helpers that several runs carried a copy of. Scripts that upload files or write model pages are left out.
+- The first three runs (the prices) are given as one shortened script, [`prices/prices.sh`](prices/prices.sh), because the original also
+  carried an older method and was fixed while it ran.

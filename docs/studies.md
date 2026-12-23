@@ -37,6 +37,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 25 | [The program, with the head and embeddings planned](#25-the-program-with-the-head-and-embeddings-planned) | Qwen3 0.6B | 23 Dec | **better**, on a small model |
 | 26 | [Cascade 3 with rounding only](#26-cascade-3-with-rounding-only) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** at 18 GB; at 23 GB a **tie** on wikitext and 9% closer on code |
 | 27 | [Glimmer at IQ4_XS size with a faster plan](#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Muse Glimmer 1.5 30B | 22 Dec | **better**, and fast enough |
+| 28 | [Cascade 3 with IQ4_NL experts](#28-cascade-3-with-iq4_nl-experts) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** for our rounding; llama.cpp's IQ4_NL beats our 17.98 GB file for 0.9 GB more |
 
 ## 1. Better rounding on trellis codes
 
@@ -446,7 +447,7 @@ the same in each pair. One A100.
 
 - **30% closer at 4 bits**, and 14% on code. In study 10 a plan of types without rounding tied at this size.
 - **At 5 bits the gain is small**: 2% on wikitext, which is within the error, and 9% on code, about the size of the error. It costs no bytes and no speed.
-- **Not the best at its size, as far as we know.** Experts at IQ4_NL would make a file about 0.9 GB larger than our 17.98 GB one, and we have not scored that in the same test.
+- **For 0.9 GB more there is something better**: llama.cpp's own types with IQ4_NL experts ([study 28](#28-cascade-3-with-iq4_nl-experts)).
 - All four files got 9 of 10 simple questions right and none got stuck in a loop.
 
 ## 27. Glimmer at IQ4_XS size with a faster plan
@@ -463,6 +464,24 @@ tensors at IQ4_XS. Then came the rounding. One A100, 15.26 GB each.
 - **31% closer on wikitext and 15% on code**, and fast enough for our rule of 97%, so it is published.
 - **Most of the gain is the rounding.** The plan alone is 5% closer.
 - **The speed costs a little closeness**: the slow file of study 21 scored 0.0138, on another card and in another run.
+
+## 28. Cascade 3 with IQ4_NL experts
+
+Is our 17.98 GB file the best choice near its size? We scored it again beside other people's files and a stock choice we had not tried, experts at IQ4_NL. One A100.
+
+| Size | File | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|---|
+| 17.94 GB | Xylolabs, IQ4_XS | 0.0814 ± 0.0009 | 87.9% | 0.0351 ± 0.0011 |
+| 17.97 GB | mradermacher, i1 IQ4_XS | 0.1180 ± 0.0012 | 85.1% | 0.0540 ± 0.0015 |
+| 17.98 GB | our published file, MXFP4 experts with our rounding | 0.0526 ± 0.0008 | 89.9% | 0.0243 ± 0.0009 |
+| 18.90 GB | Xylolabs, IQ4_NL_M | 0.0404 ± 0.0006 | 91.3% | 0.0165 ± 0.0007 |
+| 18.90 GB | llama.cpp, IQ4_NL experts | 0.0403 ± 0.0007 | 91.3% | 0.0163 ± 0.0008 |
+| 18.90 GB | **IQ4_NL experts, our rounding** | **0.0366 ± 0.0006** | **91.8%** | **0.0147 ± 0.0006** |
+
+- **If you have 0.9 GB to spare, a stock file with IQ4_NL experts beats our 17.98 GB one**: 23% closer on wikitext and 33% on code, without our rounding.
+- **At its own size our file is the closest of the three we scored**, by 35% on wikitext and 31% on code over the next one.
+- **Our rounding helps here too**: 9% on wikitext and 10% on code. On code that is about the size of the error.
+- IQ4_NL wrote at 103% of the speed of MXFP4 on this card. We have not published the rounded IQ4_NL file.
 
 ## Tried, with no result
 

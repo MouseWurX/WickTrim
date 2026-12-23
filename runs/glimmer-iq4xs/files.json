@@ -1,0 +1,10 @@
+{
+ "types/STOCK-IQ4_XS.txt": 62,
+ "../glimmer-4-5bit/types/STOCK-Q4_K_M.txt": 52,
+ "../glimmer-4-5bit/types/STOCK-Q5_K_M.txt": 46,
+ "../glimmer-4-5bit/types/WICK-4-IQ4_XS.txt": 55,
+ "../glimmer-4-5bit/types/WICK-4K-Q4_K_M.txt": 54,
+ "../glimmer-4-5bit/types/WICK-5-Q5_K_M.txt": 48,
+ "../glimmer-3bit/STOCK-IQ3_XXS.txt": 50,
+ "../glimmer-3bit/WICK-3-R-IQ3_XXS.txt": 52
+}

@@ -10,7 +10,9 @@ For code:
 3. A change to the method needs a measured comparison at the same bytes, with the numbers in the pull request. A claim nobody has
    tested is written as "unproven in our lab, as we have yet to test".
 
-The method's scripts in `src/wicktrim/scripts/` are still developed in [Bob](https://github.com/MouseWurX/Bob) and copied here with
-`tools/sync_scripts.py`. Changes to them are welcome here too; we carry them back.
+The method's scripts live here, in `src/wicktrim/scripts/`, and this is their only home: the program, our own runs and our other
+projects use these. They started in [Bob](https://github.com/MouseWurX/Bob); their history up to 22 December 2026 is there, in
+[`app/model-lab/forge/pod`](https://github.com/MouseWurX/Bob/tree/ec64894ba6223351f53a36bc6bd41a1127ce882e/app/model-lab/forge/pod) at commit `ec64894b`.
+If you rename a function that [docs/method-to-code.md](docs/method-to-code.md) names, change it there too: a test checks.
 
 Don't put keys, personal details or paths from your computer in a file: a test looks for them.

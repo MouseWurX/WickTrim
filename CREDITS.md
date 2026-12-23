@@ -10,6 +10,15 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
   (Apache-2.0), **NumPy** (BSD-3-Clause).
 - **WikiText-2** (CC BY-SA), by Stephen Merity, Caiming Xiong, James Bradbury and Richard Socher
   ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the default text. It is downloaded, not included.
+- **UltraTerminal** ([harness-hub/UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal)): `ultra_jobs.py` can
+  take tasks from it, only those under permissive licences. Part of the text behind our large models' prices. Not included.
+
+## In the run scripts
+
+- **Lamplight** ([MouseWurX/lamplight](https://github.com/MouseWurX/lamplight)): our llama.cpp, MIT like the original. It wrote and
+  scored the large files.
+- **The rental kit** in [Bob](https://github.com/MouseWurX/Bob) (GPL-3.0): the `kc_` commands. Linked, not included.
+- The published files stay under the licences of the models they were made from, named on each model page.
 
 ## In the window
 

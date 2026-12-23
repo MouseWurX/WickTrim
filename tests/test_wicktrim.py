@@ -256,7 +256,7 @@ def test_a_closed_window_or_a_kill_stops_the_run_and_its_command(tmp_path, how):
 
 def test_weights_written_with_four_sizes_are_read(monkeypatch):
     """newer llama-quantize writes [256, 64, 4, 1] and [256, 64, 1, 1] where the converter writes [256, 64, 4] and [256, 64]"""
-    src = open(os.path.join(core.folder(), "trellis", "plain_drift.py"), encoding="utf-8").read()
+    src = open(os.path.join(core.folder(), "plain_drift.py"), encoding="utf-8").read()
     body = src[src.index("def tensor("):src.index("def drift_one(")]
     np = pytest.importorskip("numpy")
     tensor = lambda name, sizes: type("T", (), dict(name=name, shape=sizes, data=np.zeros(int(np.prod(sizes)), np.float32), tensor_type=type("Q", (), {"name": "F32"}), n_bytes=1))
@@ -291,3 +291,45 @@ def test_scripts_price_the_parts_the_way_the_model_feels_them(tmp_path):
     Q = W + 0.05 * torch.randn_like(W)
     lp, lq = torch.log_softmax(h @ W.T, -1), torch.log_softmax(h @ Q.T, -1)
     assert abs(P.head_cost(W, Q, h, w, 1.0, 200, 1000, "cpu") - float((lp.exp() * (lp - lq)).sum(-1).mean())) < 1e-5
+
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def test_every_function_the_guide_names_is_there():
+    """docs/method-to-code.md is only useful while it is right"""
+    guide = open(os.path.join(HERE, "docs", "method-to-code.md"), encoding="utf-8").read()
+    checked = 0
+    for row in re.findall(r"^\|(.+)\|$", guide, re.M):
+        cells = [c.strip() for c in row.split(" | ")]
+        if len(cells) != 3:
+            continue
+        files = re.findall(r"`([\w/-]+\.(?:py|sh))`", cells[1])
+        paths = [os.path.join(HERE, f) if "/" in f else os.path.join(core.FOLDER, f) for f in files]
+        code = "".join(open(p, encoding="utf-8").read() for p in paths)
+        for name in re.findall(r"`([A-Za-z_][\w.]*)`", cells[2]):
+            checked += 1
+            assert re.search(rf"(def|class) {name.split('.')[-1]}\b", code), f"{name} is not in {files}"
+    assert checked > 40
+
+
+def test_links_between_our_pages_lead_somewhere():
+    for page in ("README.md", "CONTRIBUTING.md", "CREDITS.md", "docs/method-to-code.md", "docs/reproduce.md", "docs/studies.md", "runs/README.md", "src/wicktrim/scripts/README.md"):
+        s = open(os.path.join(HERE, page), encoding="utf-8").read()
+        for to in re.findall(r"\]\((?!https?:|mailto:)([^)\s]+)\)", s):
+            path, _, spot = to.partition("#")
+            there = os.path.normpath(os.path.join(HERE, os.path.dirname(page), path)) if path else os.path.join(HERE, page)
+            assert os.path.exists(there), f"{page} links {to}"
+            if spot:
+                heads = re.findall(r"^#+ (.+)$", open(there, encoding="utf-8").read(), re.M)
+                names = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in heads}
+                assert spot in names, f"{page} links {to}"
+
+
+def test_the_published_plans_come_out_of_the_published_prices():
+    pytest.importorskip("numpy")
+    import subprocess
+    import sys
+    p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
+    lines = [x for x in p.stdout.split("\n") if x]
+    assert p.returncode == 0 and len(lines) == 9 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
