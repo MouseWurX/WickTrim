@@ -36,7 +36,7 @@ lost or broke, and a rival's file, are in [Results](#results). The 14 GB Cascade
 
 ## Check it yourself
 
-Everything our published files were made with is in this repository, and the closest rival's code is public too, so you can compare the two.
+Everything our published files were made with is in this repository. The code of our closest rivals, ISTA DASLab's [GSQ](https://github.com/IST-DASLab/GSQ) and [RCO](https://github.com/IST-DASLab/RCO), is public too, so you can compare them.
 
 | | |
 |---|---|
@@ -68,6 +68,8 @@ Not everything can be repeated: the prices of the large models were measured on 
 
 ## News
 
+- **23 December 2026.** Our 3-bit Glimmer file beside the public GSQ-RCO files of it: 8% closer to the full model than [ISTA DASLab's](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF) with the
+  same room on the graphics card, and 6% further than [Xylolabs'](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF) of the same size ([the numbers](#against-gsq-rco)).
 - **23 December 2026.** [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) at 17.98 GB: 30% closer than llama.cpp's file of the same types, bytes and speed, from
   our rounding alone. At 18.90 GB, with IQ4_NL experts, ours is 9% closer than llama.cpp's on wikitext and 10% on code. At 22.57 GB it is level on wikitext and 9% closer on code.
 - **23 December 2026.** [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) at IQ4_XS size, 31% closer than llama.cpp's and 99% as fast. It replaces a plan that was too slow to publish.
@@ -131,7 +133,18 @@ In the last two rows, llama.cpp's own planner reached 0.463 at the same size, an
 
 ### Against GSQ-RCO
 
-[ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
+GSQ rounding with RCO's choice of types is the strongest rival we know of, and two groups publish files made with it: ISTA DASLab, who made both methods, and Xylolabs. At 3 bits:
+
+| Model | WickTrim against | KLD, wikitext-2 | KLD, source code | |
+|---|---|---|---|---|
+| Qwen 4 35B-A3B | ISTA DASLab | 0.110 against 0.117 | 0.134 against 0.128 | about level |
+| Muse Glimmer 1.5 30B | ISTA DASLab | **0.068** against 0.074 | **0.057** against 0.060 | better, with the same room on the card |
+| Muse Glimmer 1.5 30B | Xylolabs | 0.068 against **0.064** | 0.057 against **0.050** | worse, at the same file size |
+
+So we are close to the best public files, ahead of one and behind another. Xylolabs' files of Qwen 4 are not scored yet, and Glimmer's ten files are in
+[study 29](docs/studies.md#29-glimmer-beside-public-gsq-rco-files). ISTA DASLab also report how their files do on job benchmarks, which we have not run.
+
+**Qwen 4, in detail.** [ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
 **was closer to the full model than our first files**, and our new 3-bit file is about level with it. Every file has its full word table (the n-gram table), which can stay in main
 memory, so the table shows the model part and the word table side by side.
 
@@ -145,7 +158,7 @@ memory, so the table shows the model part and the word table side by side.
 
 Ours is now slightly closer on wikitext and theirs slightly closer on code. The last row is from a later run on another type of card, where their file scored 0.117 and
 0.128, so we call it level. Their file has learned rounding and our plan in the second row does not, so this doesn't compare the two plans alone. The rows
-are in studies [19](docs/studies.md#19-against-a-gsq-rco-file) and [24](docs/studies.md#24-qwen-4-with-better-joining-matrices).
+are in studies [19](docs/studies.md#19-against-ista-daslabs-gsq-rco-file) and [24](docs/studies.md#24-qwen-4-with-better-joining-matrices).
 
 **Most of their lead came from one small group of tensors that WickTrim didn't plan**, the joining matrices (`hc_*`). Our first file kept them at
 IQ3_XXS in 0.13 GB, as llama.cpp's recipe does, and theirs at Q8_0 in 0.36 GB. With their joining matrices put into our file, its KLD fell from 0.161 to
@@ -169,7 +182,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Cascade 3](docs/studies.md#10-plain-gguf-awkward-shapes) | And where few types fit? | **tie, broken** | one file of each |
 | [Cascade 3 at 14 GB](docs/studies.md#17-cascade-3-at-14-gb) | Do real prices and rounding fix it? | **better** | 78% closer than our own plain mix of that size. The rounding did it |
 | [Qwen 4 35B-A3B, four sizes](docs/studies.md#18-qwen-4-at-four-sizes) | Does it hold from 3 to 5 bits? | **better** | 40%, 36%, 41% and 22% closer. The last three write 3% to 6% slower |
-| [Against a GSQ-RCO file](docs/studies.md#19-against-a-gsq-rco-file) | Are we ahead of the best rival? | **worse** | our plan, without rounding, drifts 19% more at the same size |
+| [Against ISTA DASLab's GSQ-RCO file](docs/studies.md#19-against-ista-daslabs-gsq-rco-file) | Are we ahead of the best rival? | **worse** | our plan, without rounding, drifts 19% more at the same size |
 | [Their file, our tables](docs/studies.md#20-their-file-with-our-tables) | Where does their lead come from? | **outside the plan** | with the unplanned parts of our file it is about level with ours |
 | [Glimmer 1.5, three more sizes](docs/studies.md#21-glimmer-at-three-more-sizes) | Does the fix hold at 4 and 5 bits? | **better, failed on speed** | 52% and 37% closer at Q4_K_M and Q5_K_M sizes. The IQ4_XS size writes 11% slower |
 | [Which part makes the difference](docs/studies.md#22-which-part-makes-the-difference) | Which unplanned part gives them the lead? | **the joining matrices** | they take our file from 0.161 to 0.109. The word tables hardly matter |
@@ -181,6 +194,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [Cascade 3, rounding only](docs/studies.md#26-cascade-3-with-rounding-only) | Does our rounding help llama.cpp's own types? | **better, tie** | 30% closer with 4-bit experts. With 5-bit ones, level on wikitext and 9% closer on code |
 | [Glimmer 1.5, a faster plan](docs/studies.md#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Can the slow size be made fast? | **better** | 31% closer at 99% of the speed |
 | [Cascade 3 with IQ4_NL experts](docs/studies.md#28-cascade-3-with-iq4_nl-experts) | Is our 18 GB file the best near its size? | **better**, but | our rounding helps there too, but a stock file 0.9 GB larger beats our 18 GB one |
+| [Glimmer beside public GSQ-RCO files](docs/studies.md#29-glimmer-beside-public-gsq-rco-files) | Are we ahead on a second model? | **better** and **worse** | 8% closer than ISTA DASLab's, 6% further than Xylolabs' |
 | [This program, head and embeddings planned](docs/studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
 | [Mixed types on a cut model](docs/studies.md#15-mixed-types-on-a-cut-model) | Can a few sensitive parts carry a 2-bit file? | **better** | with a mix chosen by hand. A simple picker was **worse** |
 | [The n-gram table](docs/studies.md#16-the-n-gram-table) | Can Qwen 4's word table shrink? | **worse** | when rows are dropped. Fewer bits is a trade: 5.1 GB for 0.054 KLD |
@@ -328,12 +342,12 @@ act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The
 | [NariQ](https://arxiv.org/abs/2611.26157) | per tensor, exact bytes | masked loss | YAQA on trellis codes | no |
 | [RCO](https://arxiv.org/abs/2605.00649) with [GSQ](https://arxiv.org/abs/2604.18556) | by its planner, for a target of bits | its own score | learned, by gradient | yes |
 
-On Qwen 4 35B-A3B at 3 bits, the published GSQ-RCO file [is about level with ours](#against-gsq-rco). We have not measured WickTrim against files published by the
+At 3 bits our files are [about level with ISTA DASLab's on Qwen 4, and between ISTA DASLab's and Xylolabs' on Glimmer](#against-gsq-rco). We have not measured WickTrim against files published by the
 NariQ authors.
 
 ## Limits
 
-- **A rival is level on Qwen 4.** ISTA DASLab's GSQ-RCO file and our 3-bit file are about as close to the full model. Our plan with our learned rounding at
+- **We are not ahead of every rival.** On Glimmer, Xylolabs' GSQ-RCO file of our 3-bit size is 6% closer on wikitext and 11% on code. On Qwen 4, ISTA DASLab's file and ours are about as close to the full model. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
 - **Nobody outside has repeated a result yet**, as far as we know. [docs/reproduce.md](docs/reproduce.md) has what you need to be the first.
 - **Part of the text behind the prices is private**, so our prices can't be measured again by others, only used. The jobs in it are not the ones we judge

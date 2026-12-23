@@ -28,7 +28,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 16 | [The n-gram table](#16-the-n-gram-table) | Qwen 4 35B-A3B | | dropping rows was **worse**; fewer bits is a trade |
 | 17 | [Cascade 3 at 14 GB](#17-cascade-3-at-14-gb) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** than a plain mix of the same size |
 | 18 | [Qwen 4 at four sizes](#18-qwen-4-at-four-sizes) | Qwen 4 35B-A3B | 22 Dec | **better** at all four; three of them write slower |
-| 19 | [Against a GSQ-RCO file](#19-against-a-gsq-rco-file) | Qwen 4 35B-A3B | 22 Dec | **worse** |
+| 19 | [Against ISTA DASLab's GSQ-RCO file](#19-against-ista-daslabs-gsq-rco-file) | Qwen 4 35B-A3B | 22 Dec | **worse** |
 | 20 | [Their file with our tables](#20-their-file-with-our-tables) | Qwen 4 35B-A3B | 22 Dec | their lead shrinks to about nothing |
 | 21 | [Glimmer at three more sizes](#21-glimmer-at-three-more-sizes) | Muse Glimmer 1.5 30B | 22 Dec | **better** at two; the third **failed on speed** |
 | 22 | [Which part makes the difference](#22-which-part-makes-the-difference) | Qwen 4 35B-A3B | 22 Dec | the joining matrices explain the gap of study 19 |
@@ -38,6 +38,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 26 | [Cascade 3 with rounding only](#26-cascade-3-with-rounding-only) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** at 18 GB; at 23 GB a **tie** on wikitext and 9% closer on code |
 | 27 | [Glimmer at IQ4_XS size with a faster plan](#27-glimmer-at-iq4_xs-size-with-a-faster-plan) | Muse Glimmer 1.5 30B | 22 Dec | **better**, and fast enough |
 | 28 | [Cascade 3 with IQ4_NL experts](#28-cascade-3-with-iq4_nl-experts) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** for our rounding; llama.cpp's IQ4_NL beats our 17.98 GB file for 0.9 GB more |
+| 29 | [Glimmer beside public GSQ-RCO files](#29-glimmer-beside-public-gsq-rco-files) | Muse Glimmer 1.5 30B | 23 Dec | **better** than ISTA DASLab's, **worse** than Xylolabs' |
 
 ## 1. Better rounding on trellis codes
 
@@ -297,7 +298,7 @@ measured on the Uncensored version: the two models differ in 78 of the 340 plann
 - **Three of the four write slower**, at 94% to 97% of llama.cpp's speed on one H200. If speed matters most at those sizes, use the llama.cpp file.
 - **Rounding helped on wikitext at every size**, by 6% to 12%. On code it helped only at 3 bits.
 
-## 19. Against a GSQ-RCO file
+## 19. Against ISTA DASLab's GSQ-RCO file
 
 ISTA DASLab publish [Qwen 4 35B-A3B at IQ3_XXS](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF), made with GSQ rounding and RCO's choice of
 types. We scored it on the same texts, against the same full model. Every file has its full word table (the n-gram table): 21.8 GB at 8 bits in
@@ -343,7 +344,7 @@ Muse Glimmer 1.5 30B with the corrected prices of study 13, on one A100. Each fi
 
 - **37%, 52% and 37% closer** on wikitext, and 28%, 47% and 32% on code.
 - **The IQ4_XS size failed our speed rule.** It writes at 89% of llama.cpp's speed and the rule asks for at least 97%, so it was not published.
-- **Not compared:** ISTA DASLab's GSQ-RCO files of this model.
+- Public GSQ-RCO files of this model are in [study 29](#29-glimmer-beside-public-gsq-rco-files).
 
 ## 22. Which part makes the difference
 
@@ -484,6 +485,33 @@ Is our 17.98 GB file the best choice near its size? We scored it again beside ot
 - IQ4_NL wrote at 103% of the speed of MXFP4 on this card.
 - The rounded file is on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF). Asked our
   short questions after its release, it got 9 of 10 right and none of 4 long replies looped, the same as our 17.98 GB file.
+
+## 29. Glimmer beside public GSQ-RCO files
+
+Two groups publish files of this model made with GSQ rounding and RCO's choice of types: [ISTA DASLab](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF), who made both methods, and
+[Xylolabs](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF). We scored eight of their files beside two of ours in one run on one A100. Files are compared by the room they take on the graphics card,
+because ISTA DASLab keep the word embeddings at BF16, and those can stay in system memory.
+
+| On the card | Download | File | KLD, wikitext-2 | Same top word | KLD, source code |
+|---|---|---|---|---|---|
+| 8.30 GB | 10.99 GB | ISTA DASLab, IQ2_XS | 0.2052 ± 0.0028 | 83.3% | 0.1419 ± 0.0030 |
+| 9.12 GB | 11.81 GB | ISTA DASLab, IQ2_S | 0.1577 ± 0.0024 | 85.8% | 0.1189 ± 0.0027 |
+| 9.92 GB | 10.67 GB | Xylolabs, IQ2_XXS | 0.0890 ± 0.0013 | 88.9% | 0.0647 ± 0.0015 |
+| 9.94 GB | 12.63 GB | ISTA DASLab, IQ3_XXS | 0.1164 ± 0.0019 | 87.8% | 0.0932 ± 0.0023 |
+| 10.73 GB | 11.48 GB | Xylolabs, IQ2_XS | **0.0644 ± 0.0010** | 90.3% | **0.0505 ± 0.0012** |
+| 10.74 GB | 11.50 GB | **WickTrim, IQ3_XXS size** | 0.0683 ± 0.0012 | **90.4%** | 0.0566 ± 0.0014 |
+| 10.75 GB | 13.44 GB | ISTA DASLab, IQ3_S | 0.0741 ± 0.0013 | 89.9% | 0.0599 ± 0.0015 |
+| 11.67 GB | 12.42 GB | Xylolabs, IQ3_XXS | 0.0443 ± 0.0008 | 92.1% | 0.0348 ± 0.0009 |
+| 13.35 GB | 14.10 GB | Xylolabs, Q3_K_XL | 0.0223 ± 0.0004 | 94.3% | 0.0208 ± 0.0006 |
+| 14.50 GB | 15.26 GB | **WickTrim, IQ4_XS size** | 0.0153 ± 0.0003 | 95.5% | 0.0161 ± 0.0005 |
+
+- **Xylolabs' file of our size is closer than ours.** Ours drifts 6% more on wikitext and 12% more on code, both past the error.
+- **Ours is closer than ISTA DASLab's with the same room on the card**: 8% less drift on wikitext and 6% less on code, in a download 1.9 GB smaller. The gap on code is
+  only just past the error.
+- **For 0.9 GB more, Xylolabs' next file is a better buy than ours at 3 bits**: 35% less drift.
+- **At 4 bits there is no fair pair.** Our IQ4_XS size is the closest of the ten, and also the largest.
+- The three files of the same size write at about the same speed.
+- Both groups use GSQ and RCO, and at this size their files differ by 13% on wikitext. The name of a method does not settle the result.
 
 ## Tried, with no result
 
