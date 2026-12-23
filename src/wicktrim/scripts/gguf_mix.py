@@ -8,7 +8,7 @@ last match wins). Nothing is quantized again, and the metadata is BASE's. So onc
 them is a copy: a planned file, one squeezed layer for a price check, or a plain mix to compare with.
 """
 
-import argparse, os, re, sys
+import argparse, os, re, sys, time
 
 import numpy as np
 
@@ -27,8 +27,14 @@ def mix(base, out, takes):
     """-> {tensor name: type}. takes: [(path, regex)]"""
     import gguf
 
-    B = gguf.GGUFReader(base)
-    others = [({t.name: t for t in gguf.GGUFReader(p).tensors}, re.compile(rx), p) for p, rx in takes]
+    # one read per file, however many pieces come from it: a big vocabulary makes each read take 20 s or more
+    read = {}
+    for p in dict.fromkeys([base] + [p for p, _ in takes]):
+        print(f"gguf_mix: reading the index of {os.path.basename(p)}", file=sys.stderr, flush=True)
+        read[p] = gguf.GGUFReader(p)
+    B = read[base]
+    index = {p: {t.name: t for t in r.tensors} for p, r in read.items()}
+    others = [(index[p], re.compile(rx), p) for p, rx in takes]
     names = {t.name for t in B.tensors}
     use, hit = [], [0] * len(takes)
     for t in B.tensors:
@@ -70,9 +76,13 @@ def mix(base, out, takes):
             )
             off += int(t.n_bytes) + pad(int(t.n_bytes))
         f.write(b"\0" * pad(f.tell()))
-        for t in use:
+        told = time.time()
+        for i, t in enumerate(use, 1):
             t.data.tofile(f)
             f.write(b"\0" * pad(int(t.n_bytes)))
+            if time.time() - told >= 20:
+                told = time.time()
+                print(f"gguf_mix: {i} of {len(use)} tensors, {f.tell() / 1e9:.1f} GB", file=sys.stderr, flush=True)
     os.replace(tmp, out)
     return {t.name: t.tensor_type.name for t in use}
 

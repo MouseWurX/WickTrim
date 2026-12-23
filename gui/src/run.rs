@@ -8,13 +8,15 @@ use std::sync::{Arc, Mutex};
 
 /// What to make, as the person filled it in.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Job { pub model: String, pub size: String, pub prompts: String, pub out: String, pub quick: bool, pub llama: String }
+pub struct Job { pub model: String, pub size: String, pub prompts: String, pub beat: String, pub out: String, pub quick: bool, pub anyway: bool, pub llama: String }
 
 impl Job {
     pub fn args(&self) -> Vec<String> {
         let mut a: Vec<String> = ["make", self.model.trim(), "--size", self.size.trim(), "--out", self.out.trim(), "--progress"].map(String::from).into();
         if !self.prompts.trim().is_empty() { a.extend(["--prompts".into(), self.prompts.trim().into()]); }
+        if !self.beat.trim().is_empty() { a.extend(["--beat".into(), self.beat.trim().into()]); }
         if self.quick { a.push("--quick".into()); }
+        if self.anyway { a.push("--anyway".into()); }
         a.extend(llama_args(&self.llama));
         a
     }

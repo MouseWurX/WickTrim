@@ -147,7 +147,8 @@ def result(ours, stock, other=None, **more):
     (result(.10, .20), "better"), (result(.10, .1015), "tie"), (result(.20, .10), "worse"),
     (result(.10, .20, .05), "worse"), (result(.10, .20, .1005), "tie"), (result(.10, .20, .15), "better"),
     (result(.10, .20, yours={"WickTrim": R(.3), "stock IQ3_XXS": R(.2)}), "worse"),
-    (result(.10, .20, speed={"WickTrim": 90, "stock IQ3_XXS": 100}), "slower"),
+    (result(.10, .20, speed={"WickTrim": 89, "stock IQ3_XXS": 100}), "slower"),
+    (result(.10, .20, speed={"WickTrim": 91, "stock IQ3_XXS": 100}), "better"),
     (result(.10, .20, sane={"full": [True, False], "WickTrim": [False, True]}), "broken"),
     (result(.10, .20, sane={"full": [False, False], "WickTrim": [False, False]}), "better")])
 def test_verdict(res, want):
@@ -333,3 +334,56 @@ def test_the_published_plans_come_out_of_the_published_prices():
     p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
     lines = [x for x in p.stdout.split("\n") if x]
     assert p.returncode == 0 and len(lines) == 12 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
+
+
+def test_code_to_test_on_is_from_other_projects(tmp_path):
+    import io
+    import zipfile
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            for n in ("x.c", "src/y.py", "src/z.js", "src/w.rs", "lib/v.js", "serde/src/u.rs", "src/t.c", "docs/no.md"):
+                z.writestr(f"top-1/{n}", f"{url} {n}\r\n" * 5)
+        return b.getvalue()
+    c = text.code(str(tmp_path), get)
+    projects = [[repo for repo, _, _ in x] for x in text.CODE.values()]
+    assert len(sum(projects, [])) == len(set(sum(projects, []))) == len(asked)   # no project is in two parts
+    for part, p in c.items():
+        with open(p, encoding="utf-8", newline="") as f:
+            t = f.read()
+        assert all(repo in t for repo, _, _ in text.CODE[part]) and "no.md" not in t and "\r" not in t
+    n = len(asked); text.code(str(tmp_path), get)
+    assert len(asked) == n   # downloaded once
+
+
+def test_texts_take_turns():
+    a, b = "aaa\n" * 10, "bb\n" * 3
+    t = text.turns([a, b], 5)
+    assert t.startswith("aaa\naaa\nbb\nbb\naaa\n") and sorted(t) == sorted(a + b)
+    assert len(text.turns([a, b], 5, 12)) < 24
+
+
+def test_a_win_on_prose_does_not_hide_a_loss_on_code():
+    res = result(0.10, 0.20)
+    assert measure.verdict({**res, "code": {"WickTrim": R(0.05), "stock IQ3_XXS": R(0.09)}})[0] == "better"
+    assert measure.verdict({**res, "code": {"WickTrim": R(0.09), "stock IQ3_XXS": R(0.09)}})[0] == "better"
+    word, why = measure.verdict({**res, "code": {"WickTrim": R(0.12), "stock IQ3_XXS": R(0.09)}})
+    assert word == "worse" and any("on code" in w and "further" in w for w in why)
+
+
+def test_a_remade_plan_is_the_one_reported(tmp_path):
+    from wicktrim import gate
+    p, l = tmp_path / "plan.json", tmp_path / "plan.lines"
+    p.write_text(json.dumps({"used": 5, "drift": 1, "types": {"Q8_0": 2}, "tensors": {"blk.0.attn_q.weight": "Q8_0", "blk.1.attn_q.weight": "Q8_0"}}))
+    l.write_text("^blk\\.0\\.attn_q\\.weight$=iq2_xxs\n^blk\\.1\\.attn_q\\.weight$=q8_0\n^output\\.weight$=q5_k\n")
+    make.use_types(str(p), gate.Gate.read_types(str(l)), str(tmp_path / "plan-2.json"))
+    assert "drift" in json.loads(p.read_text())   # the first plan stays as it was: the gate may be asked about it again
+    assert json.loads((tmp_path / "plan-2.json").read_text()) == {"used": 5, "types": {"IQ2_XXS": 1, "Q8_0": 1}, "tensors": {"blk.0.attn_q.weight": "IQ2_XXS", "blk.1.attn_q.weight": "Q8_0"}}
+
+
+def test_the_file_to_beat_has_a_name_of_its_own():
+    assert make.beat_name("x/other-IQ3_S.gguf", {}) == "other-IQ3_S"
+    assert make.beat_name("WickTrim.gguf", {}) == "WickTrim (to beat)"

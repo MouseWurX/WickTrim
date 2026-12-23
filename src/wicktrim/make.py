@@ -10,13 +10,14 @@ import sys
 import time
 
 from . import core, measure, report, text
+from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .llama import EMBED, HEAD, Llama, STOCK, joining, ladder, parse_size, part_types, pattern, planned, squeezed, tensors
 
 
 # every step, in order: a window shows them all before the first one starts
 STEPS = ("get the model", "convert to GGUF", "8-bit copy", "text to read", "measure what matters", "importance matrix", "check the importance matrix",
-         "price every weight at every type", "price the output head and the word embeddings", "check the prices on real layers", "stock file", "plan and write", "better rounding", "finish the file",
-         "llama.cpp's own planner at the same size", "test against the others")
+         "price every weight at every type", "price the output head and the word embeddings", "check the prices on real layers", "stock file",
+         "llama.cpp's own planner at the same size", "plan and write", "check that the plan wins", "better rounding", "finish the file", "test against the others")
 
 
 class Steps:
@@ -99,6 +100,8 @@ def make(a, say=print, tell=None):
     prompts = text.read_prompts(a.prompts) if a.prompts else []
     if prompts:
         ll["llama-server"]
+    if a.beat and not (os.path.isfile(a.beat) and a.beat.lower().endswith(".gguf")):
+        raise SystemExit(f"wicktrim: --beat needs a .gguf file, and {a.beat} is not one")
     q = a.quick
     ctx, chunks, tctx, tchunks, pchunks = (512, 16, 512, 16, 8) if q else (2048, 128, 2048, 32, 16)
     step, jobs = Steps(work, say, tell), os.cpu_count() or 4
@@ -123,12 +126,15 @@ def make(a, say=print, tell=None):
     step("8-bit copy", [], [frame], lambda: quant(ref, frame, "Q8_0", log="q8"))
 
     # the text
-    wiki = text.wikitext(a.text or W("text"))
+    wiki, code = text.wikitext(a.text or W("text")), text.code(a.text or W("text"))
     read, spans, held = W("read.txt"), W("read.spans.json"), W("held-back.txt")
 
     def make_text():
-        with open(wiki["train"], encoding="utf-8") as f:
-            plain = f.read()
+        both = []
+        for t in (wiki, code):
+            with open(t["train"], encoding="utf-8") as f:
+                both.append(f.read())
+        plain = text.turns(both, 4000, chunks * ctx * 6)
         use, back = text.split_prompts(prompts)
         pairs, kept = [], []
         if prompts:
@@ -143,7 +149,7 @@ def make(a, say=print, tell=None):
             f.write("\n\n".join(x for _, x in kept))
         return {"answers": len(pairs), "holdback": len(kept)}
 
-    told = step("text to read", [q, prompts], [read, spans, held], make_text)
+    told = step("text to read", [q, prompts, "with code"], [read, spans, held], make_text)
 
     # the statistics
     frame_t = tensors(frame)
@@ -247,6 +253,18 @@ def make(a, say=print, tell=None):
     stock = os.path.join(out, f"{stem}-{want}.gguf")
     step("stock file", [want], [stock], lambda: quant("--imatrix", im, *G, ref, stock, want, log="stock"))
     st = tensors(stock)
+    files = {f"stock {want}": stock}
+
+    def rival():
+        f = W("llamacpp-plan.gguf")
+        core.run([ll["llama-quantize"], "--imatrix", im, *G, "--state-file", W("llamacpp.bpw_state"), "--target-size", os.path.getsize(stock), ref, f, jobs], W("logs", "llamacpp-plan.log"), ll.env())
+        return True
+    if ll.has_planner():
+        step("llama.cpp's own planner at the same size", [], [W("llamacpp-plan.gguf")], rival)
+        files["llama.cpp planner"] = W("llamacpp-plan.gguf")
+    if a.beat:
+        files[beat_name(a.beat, files)] = os.path.abspath(a.beat)
+    to_beat = list(files)[-1]   # the file somebody named, else llama.cpp's own plan, else the stock file
     got = settle(small, frame_t, st, names, [err])
     if parts:   # they join only if there is room for them without giving up a small matrix
         more = settle(small, frame_t, st, [*names, *parts], [err, err2])
@@ -272,37 +290,74 @@ def make(a, say=print, tell=None):
         core.python("plain_plan.py", ["--err", W("prices-plan.tsv"), "--budget-bytes", budget, "--out", tf, "--report", W("plan.json")], W("logs", "plan.log"))
         with open(tf, "a", encoding="utf-8") as f:   # everything the planner leaves alone is as in the stock file
             f.writelines(f"^{re.escape(n)}$={kept.get(n, t).lower()}\n" for n, (t, _, _) in st.items() if n not in chosen and t not in ("F32", "F64"))
+        write_plan(tf)
+
+    def write_plan(lines, plan=plan, report=W("plan.json")):
         keep = [x for o, n in (("--token-embedding-type", EMBED), ("--output-tensor-type", HEAD)) if n in st and n not in chosen and st[n][0] not in ("F32", "F64") for x in (o, st[n][0].lower())]
-        quant("--imatrix", im, "--tensor-type-file", tf, *keep, ref, plan, want, log="plan-file")
-        check_file(plan, stock, st, chosen, W("plan.json"), kept)
+        quant("--imatrix", im, "--tensor-type-file", lines, *keep, ref, plan, want, log="plan-file")
+        check_file(plan, stock, st, chosen, report, kept)
     step("plan and write", [want, len(names), parts, *([sorted(kept)] if kept else [])], [tf, plan], do_plan)
 
+    # would it win? Asked before the rounding, which is the slow part
+    gate = Gate(W("gate"), W("logs"), ll)
+
+    def can_round(report=W("plan.json")):
+        with open(report, encoding="utf-8") as f:
+            return bool(set(json.load(f)["types"]) & ROUNDS)
+
+    def do_gate():
+        if len(layers) < 4:
+            return {"state": "not checked", "why": "fewer than 4 layers", "round": True}
+        texts = {"plan": {"wiki": wiki["valid"], "code": code["valid"]}, "seen": {"read": read}, "judge": {"wiki": wiki["test"], "code": code["test"]}}
+        d = gate.plan(ref, im, plan, tf, W("prices-plan.tsv"), files[to_beat], texts, tchunks, tctx)
+        lost = d.get("stopped")
+        if lost and not a.anyway:
+            raise Stopped(reasons(d, to_beat))
+        lines, new = d.get("plan", {}).get("file", tf), d.get("plan", {}).get("remade", False)
+        if new:   # planned again from corrected prices, and measured closer
+            say("the plan was made again from corrected prices")
+            use_types(W("plan.json"), gate.read_types(lines), W("plan-2.json"))
+            write_plan(lines, W("plan-2.gguf"), W("plan-2.json"))
+        r = {"state": "lost" if lost else "won", "against": to_beat, "why": plain((lost or d["judge"])["why"]), "remade": new, "lines": lines, "round": True}
+        if not lost and can_round(W("plan-2.json") if new else W("plan.json")):
+            d = gate.trial(ref, hess)
+            lost = d.get("stopped")
+            if lost and lost["check"] == "rounding" and not a.anyway:   # the plan is good without it
+                r.update(round=False, round_why=plain(lost["why"]))
+            elif lost and not a.anyway:
+                raise Stopped(reasons(d, to_beat))
+            elif lost:
+                r.update(state="lost", why=plain(lost["why"]))
+        gate.clean()
+        return r
+    won = step("check that the plan wins", [to_beat, os.path.getsize(files[to_beat]), a.anyway], [plan], do_gate)
+    planned_as = W("plan.json")
+    if won.get("remade"):
+        plan, planned_as = W("plan-2.gguf"), W("plan-2.json")
+
     def do_round():
-        with open(W("plan.json"), encoding="utf-8") as f:
-            if not set(json.load(f)["types"]) & {"IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q4_K", "Q5_K", "Q6_K"}:
-                return {"used": False, "why": "the plan has no type this rounding works on"}
+        if not can_round(planned_as):
+            return {"used": False, "why": "the plan has no type this rounding works on"}
+        if not won["round"]:
+            return {"used": False, "why": "tried on three layers, it did not help on every text (" + "; ".join(won["round_why"]) + ")"}
+        if won["state"] != "not checked":
+            gate.require(won["lines"], a.anyway)
         core.python("iq_round.py", ["--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern([n for n in names if n in chosen]), "--report", W("round.json")], W("logs", "round.log"), ll.env())
-        r = measure.kld(ll, ref, wiki["valid"], {"plan": plan, "rounded": rounded}, work, pchunks, tctx, "probe")
-        return {"used": r["rounded"]["kld"] < r["plan"]["kld"], "plan": r["plan"], "rounded": r["rounded"]}
+        two = {"plan": plan, "rounded": rounded}
+        r, c = measure.kld(ll, ref, wiki["valid"], two, work, pchunks, tctx, "probe"), measure.kld(ll, ref, code["valid"], two, work, pchunks, tctx, "probe-code")
+        return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in (r, c)), **r, "code": c}
     rnd = step("better rounding", [], [], do_round)
     final = os.path.join(out, f"{stem}-WickTrim-{want}.gguf")
     step("finish the file", [rnd["used"]], [final], lambda: shutil.copyfile(rounded if rnd["used"] else plan, final) and None)
 
     # against the others of its size
-    files = {"WickTrim": final, f"stock {want}": stock}
-
-    def rival():
-        f = W("llamacpp-plan.gguf")
-        core.run([ll["llama-quantize"], "--imatrix", im, *G, "--state-file", W("llamacpp.bpw_state"), "--target-size", os.path.getsize(stock), ref, f, jobs], W("logs", "llamacpp-plan.log"), ll.env())
-        return True
-    if ll.has_planner():
-        step("llama.cpp's own planner at the same size", [], [W("llamacpp-plan.gguf")], rival)
-        files["llama.cpp planner"] = W("llamacpp-plan.gguf")
+    files = {"WickTrim": final, **files}
 
     def test():
         for d in glob.glob(glob.escape(W("kld-test")) + "*") + glob.glob(glob.escape(W("kld-yours")) + "*"):
             shutil.rmtree(d, ignore_errors=True)
-        r = {"test": measure.kld(ll, ref, wiki["test"], files, work, tchunks, tctx, "test"), "yours": None}
+        r = {"test": measure.kld(ll, ref, wiki["test"], files, work, tchunks, tctx, "test"),
+             "code": measure.kld(ll, ref, code["test"], files, work, tchunks, tctx, "test-code"), "yours": None}
         n = os.path.getsize(held) // (4 * tctx)   # about 4 letters a word piece
         if n >= 4:
             r["yours"] = measure.kld(ll, ref, held, files, work, min(n, tchunks), tctx, "yours")
@@ -311,16 +366,33 @@ def make(a, say=print, tell=None):
         return r
     res = step("test against the others", [q, sorted(files)], [], test)
     word, why = measure.verdict(res)
-    with open(W("plan.json"), encoding="utf-8") as f:
+    with open(planned_as, encoding="utf-8") as f:
         p = json.load(f)
     info = {"model": a.model, "size": want, "file": os.path.basename(final), "bytes": {k: os.path.getsize(f) for k, f in files.items()}, "verdict": word, "why": why, "results": res,
             "types": p["types"], "planned": len(chosen), "kept": len(kept), "parts": {n: p["tensors"][n] for n in parts}, "parts_why": priced.get("why"),
-            "unplanned": squeezed(st, chosen | set(kept)), "prices": probed, "rounding": rnd, "text": told, "quick": q, "llama_cpp": ll.version(),
+            "unplanned": squeezed(st, chosen | set(kept)), "prices": probed, "gate": won, "rounding": rnd, "text": told, "quick": q, "llama_cpp": ll.version(),
             "sha256": sha256(final), "seconds": {k: v["seconds"] for k, v in step.done.items()}}
     report.write(out, info)
     say("\n" + report.summary(info))
     say(f"\nThe file and its report are in {out}. The work folder ({W()}) is only needed to run again; delete it to free {folder_bytes(work) / 1e9:.1f} GB.")
     return info
+
+
+def beat_name(path, taken):
+    """what the reports call the file to beat"""
+    n = os.path.basename(path)[:-5]
+    return n if n not in taken and n not in ("WickTrim", "full") else n + " (to beat)"
+
+
+def use_types(report, types, to):
+    """plan.json for another plan's types: the same weights in the same bytes. Its summed price was for the first plan, so that goes"""
+    with open(report, encoding="utf-8") as f:
+        p = json.load(f)
+    p["tensors"] = {n: types[n] for n in p["tensors"]}
+    p["types"] = {t: sum(x == t for x in p["tensors"].values()) for t in sorted(set(p["tensors"].values()))}
+    p.pop("drift", None)
+    with open(to, "w", encoding="utf-8") as f:
+        json.dump(p, f, indent=1)
 
 
 def settle(small, q8, stock, names, prices):

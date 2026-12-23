@@ -18,6 +18,9 @@
 - **All three full-size models have files that came out ahead**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
 - **Your own prompts** have been tested up to the measuring step, not through a finished file.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
+- **The stop check is new.** Replayed on the numbers we had measured for Glimmer, it stops the plan that lost to Xylolabs' file and passes the later one that beat that file's types. It has
+  stopped and passed plans on a 0.6B model. Whether three layers are enough to catch a rounding that hurts code on a full-size model is unproven in our lab, as we have yet to test. A pass is no
+  promise: the finished file can still lose.
 - **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none.
 - **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet. Our
   Qwen 4 files write at 96% to 106% of the speed of llama.cpp's on a rented A100, in single runs that can be 5% off, and our first plan for a 4-bit Glimmer file was 11% slower

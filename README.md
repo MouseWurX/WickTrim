@@ -73,6 +73,12 @@ want to keep.
 > This is an early release. The program has made whole files of small models only so far. We made the big files above with
 > [our own run scripts](runs/README.md), which use the same method.
 
+### What if the file would lose?
+
+Then WickTrim tells you before the slow part. Once it has a plan, it tests it on Wikipedia text and source code that it hasn't planned on, against
+llama.cpp's own best file of the same size. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat a file
+you already have, name it with `--beat FILE.gguf`. To make yours in spite of the stop, add `--anyway`.
+
 ### Is there an app?
 
 ![The app while it makes a file](docs/window.png)
@@ -111,6 +117,7 @@ through a finished file.
 
 `--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). With a file size, WickTrim matches the biggest llama.cpp
 recipe that stays under it. Give the same command again to carry on a stopped run.
+Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, and the same three for `code`.
 
 | A run needs | |
 |---|---|

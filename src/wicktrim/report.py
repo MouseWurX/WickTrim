@@ -2,10 +2,10 @@
 import json
 import os
 
-WORDS = {"better": "Closer to the full model than every other file of its size that was tested.",
-         "slower": "Closer to the full model than every other file of its size that was tested, but it writes slower than the stock file.",
-         "tie": "No clear difference from another file of the same size. Use the stock file: it is the safer pick.",
-         "worse": "Further from the full model than another file of the same size. Use that one instead.",
+WORDS = {"better": "Closer to the full model than every other file it was tested against.",
+         "slower": "Closer to the full model than every other file it was tested against, but it writes slower than the stock file.",
+         "tie": "No clear difference from another file it was tested against. Use the stock file: it is the safer pick.",
+         "worse": "Further from the full model than another file it was tested against. Use that one instead.",
          "broken": "Do not use this file. It fails a simple question the full model answers."}
 
 
@@ -33,11 +33,13 @@ def write(folder, i):
     if i["quick"]:
         L += ["", "This was a quick run: little text was read and tested, so treat every number as a rough one."]
     L += ["", "## Test: wikitext-2", "", *table(i["results"]["test"], i)]
+    if i["results"].get("code"):
+        L += ["", "## Test: source code that nothing was planned on", "", *table(i["results"]["code"], i)]
     if i["results"].get("yours"):
         L += ["", "## Test: the model's own answers to prompts that were held back", "", *table(i["results"]["yours"], i)]
     L += ["", "KLD is how far the file's next-word odds are from the full model's. It does not say how well the file does a job; test that on your own work.",
           "", "## What was done", "",
-          f"- Text read: {'wikitext-2' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2'}.",
+          f"- Text read: {'wikitext-2 and source code' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2 and source code'}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
     if i.get("kept"):
         L.append(f"- {i['kept']} small matrices were kept at 8 bits. The plan spent that much less, so the file is no bigger.")
@@ -50,8 +52,14 @@ def write(folder, i):
     L.append({"good": "- The price list was checked against real layers and ranked them well enough to use as it was.",
               "corrected": "- The price list ranked some layers wrongly, so it was put on the scale of the layers that were measured for real.",
               "not checked": f"- The price list was not checked on real layers ({p.get('why', '')})."}[p["state"]])
+    g = i.get("gate") or {}
+    if g.get("state") in ("won", "lost"):
+        L.append(f"- Before the rounding, the plan was held against {g['against']} with both rounded the ordinary way: " + ("it was closer." if g["state"] == "won" else "**it was not expected to win, and was made anyway.**")
+                 + " " + "; ".join(g["why"]) + "." + (" The plan had been made again from corrected prices." if g["remade"] else ""))
+    elif g:
+        L.append(f"- Whether the plan would win was not checked first ({g['why']}).")
     if rd["used"]:
-        L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after (wikitext-2's validation part).")
+        L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after on Wikipedia text, {rd['code']['plan']['kld']:.4f} before, {rd['code']['rounded']['kld']:.4f} after on code.")
     else:
         L.append(f"- Better rounding was not used: {rd.get('why', 'it did not lower the KLD')}.")
     L += [f"- llama.cpp {i['llama_cpp']}.", f"- sha256 `{i['sha256']}`", "", "Credits: see CREDITS.md in the WickTrim repository. The model's own licence still applies to this file.", ""]

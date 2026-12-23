@@ -27,7 +27,7 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     let report: Value = a.next().map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()).unwrap_or_else(|| json!({
         "verdict": "better", "quick": true, "file": "Example-4B-WickTrim-IQ3_XXS.gguf", "bytes": { "WickTrim": 1.7e9, "stock IQ3_XXS": 1.7e9, "llama.cpp planner": 1.7e9 },
-        "results": { "test": { "WickTrim": { "kld": 0.1 }, "stock IQ3_XXS": { "kld": 0.2 }, "llama.cpp planner": { "kld": 0.15 } }, "speed": { "WickTrim": 100.0, "stock IQ3_XXS": 100.0, "llama.cpp planner": 100.0 } } }));
+        "results": { "test": { "WickTrim": { "kld": 0.1 }, "stock IQ3_XXS": { "kld": 0.2 }, "llama.cpp planner": { "kld": 0.15 } }, "code": { "WickTrim": { "kld": 0.08 }, "stock IQ3_XXS": { "kld": 0.17 }, "llama.cpp planner": { "kld": 0.12 } }, "speed": { "WickTrim": 100.0, "stock IQ3_XXS": 100.0, "llama.cpp planner": 100.0 } } }));
     let ctx = Context::default();
     lightsmith_ui::install(&ctx, Theme::dark());
     let mut r = EguiSoftwareRender::new(ColorFieldOrder::Rgba);
@@ -47,6 +47,8 @@ fn main() {
     for (n, t) in names.iter().zip([6.0, 10.0, 3.0, 1.0, 197.0]) { s.heard(&json!({ "step": n, "state": "done", "seconds": t })); }
     s.heard(&json!({ "step": names[5], "state": "running" }));
     shot(&mut r, &ctx, &mut s, out.join("working.png"));
+    s.heard(&json!({ "lost": "Stopped before the slow part: this plan would not beat Other-4B-IQ3_XXS.\n  - Wikipedia: 0.1200 against 0.1100, 9.1% more drift (needs 2% less)\n  - code: 0.0900 against 0.1000, 10.0% less drift\nWhat you can do: use Other-4B-IQ3_XXS, or ask for another size." }));
+    shot(&mut r, &ctx, &mut s, out.join("stopped-early.png"));
     s.report = Some(report);
     s.view = View::Result;
     shot(&mut r, &ctx, &mut s, out.join("result.png"));

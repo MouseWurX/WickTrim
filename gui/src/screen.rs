@@ -17,7 +17,7 @@ pub enum StepState { Waiting, Running, Done }
 pub struct Step { pub name: String, pub state: StepState, pub seconds: f64 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum View { Start, Working, Result, Failed(String), Stopped }
+pub enum View { Start, Working, Result, Failed(String), Lost(String), Stopped }
 
 pub const BITS: [&str; 5] = ["2", "3", "4", "5", "6"];
 
@@ -43,7 +43,7 @@ pub struct Screen {
 }
 
 #[derive(Clone, Copy)]
-enum Pick { Model, Prompts, Out, Llama }
+enum Pick { Model, Prompts, Beat, Out, Llama }
 
 impl Screen {
     /// `settings`: the file the choices are kept in. None keeps nothing (pictures and tests).
@@ -56,7 +56,7 @@ impl Screen {
 
     fn load(&mut self, v: &Value) {
         let t = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-        self.job = Job { model: t("model"), prompts: t("prompts"), out: t("out"), llama: t("llama"), quick: v["quick"].as_bool().unwrap_or(false), size: String::new() };
+        self.job = Job { model: t("model"), prompts: t("prompts"), beat: t("beat"), anyway: false, out: t("out"), llama: t("llama"), quick: v["quick"].as_bool().unwrap_or(false), size: String::new() };
         self.gb = t("gb");
         self.by_gb = v["by_gb"].as_bool().unwrap_or(false);
         self.bits = (v["bits"].as_u64().unwrap_or(1) as usize).min(BITS.len() - 1);
@@ -65,7 +65,7 @@ impl Screen {
     fn save(&self) {
         let Some(p) = &self.settings else { return };
         let j = &self.job;
-        let v = json!({ "model": j.model, "prompts": j.prompts, "out": j.out, "llama": j.llama, "quick": j.quick, "gb": self.gb, "by_gb": self.by_gb, "bits": self.bits });
+        let v = json!({ "model": j.model, "prompts": j.prompts, "beat": j.beat, "out": j.out, "llama": j.llama, "quick": j.quick, "gb": self.gb, "by_gb": self.by_gb, "bits": self.bits });
         if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(p, v.to_string());
     }
@@ -126,6 +126,7 @@ impl Screen {
             }
         }
         if let Some(e) = v["failed"].as_str() { self.view = View::Failed(e.into()); }
+        if let Some(e) = v["lost"].as_str() { self.view = View::Lost(for_window(e)); }
         if v["finished"] == true {
             let p = Path::new(self.job.out.trim()).join("report.json");
             match std::fs::read_to_string(&p).ok().and_then(|t| serde_json::from_str(&t).ok()) {
@@ -147,7 +148,7 @@ impl Screen {
         for v in &said { self.heard_check(v); }
         if let Some(Ok((what, p))) = self.picked.as_ref().map(|r| r.try_recv()) {
             let p = p.to_string_lossy().to_string();
-            match what { Pick::Model => self.job.model = p, Pick::Prompts => self.job.prompts = p, Pick::Out => self.job.out = p, Pick::Llama => { self.job.llama = p; self.checks.clear(); } }
+            match what { Pick::Model => self.job.model = p, Pick::Prompts => self.job.prompts = p, Pick::Beat => self.job.beat = p, Pick::Out => self.job.out = p, Pick::Llama => { self.job.llama = p; self.checks.clear(); } }
             self.picked = None;
             self.save();
         }
@@ -171,6 +172,7 @@ impl Screen {
         std::thread::spawn(move || {
             let d = rfd::FileDialog::new();
             let p = match what {
+                Pick::Beat => d.set_title("The file to beat").add_filter("Model file", &["gguf"]).pick_file(),
                 Pick::Prompts => d.set_title("Your prompts").add_filter("Prompts", &["txt", "jsonl"]).pick_file(),
                 Pick::Model => d.set_title("The model's folder").pick_folder(),
                 Pick::Out => d.set_title("Save in").pick_folder(),
@@ -199,6 +201,7 @@ impl Screen {
                     View::Working => self.working(ui),
                     View::Result => self.result(ui),
                     View::Failed(e) => self.ended(ui, Status::Bad, "Failed", "The run failed", &e),
+                    View::Lost(e) => self.lost(ui, &e),
                     View::Stopped => self.ended(ui, Status::Off, "Stopped", "The run was stopped", "What it had finished is kept. Start it again to go on from there."),
                 });
             });
@@ -228,7 +231,8 @@ impl Screen {
                 if self.by_gb { boxed(ui, |ui| { ui.add(TextEdit::singleline(&mut self.gb).hint_text("14").frame(Frame::NONE).desired_width(f32::INFINITY)); }); }
             });
             ui.add_space(SPACE[2]);
-            if field(ui, "Your prompts (optional)", "One a line. The file is fitted to the model's answers", &mut self.job.prompts, "wikitext is used without them", Some("document")) { want = Some(Pick::Prompts); }
+            if field(ui, "Your prompts (optional)", "One a line. The file is fitted to the model's answers", &mut self.job.prompts, "Public text is used without them", Some("document")) { want = Some(Pick::Prompts); }
+            if field(ui, "File to beat (optional)", "Another maker's file of this model, about the same size", &mut self.job.beat, "llama.cpp's own best at this size", Some("document")) { want = Some(Pick::Beat); }
             if field(ui, "Save in", "", &mut self.job.out, "A folder with plenty of room", Some("folder")) { want = Some(Pick::Out); }
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
@@ -329,6 +333,7 @@ impl Screen {
         if r["quick"] == true { ui.label(RichText::new("This was a quick try, so treat every number as a rough one.").color(t.warning)); }
         ui.add_space(SPACE[3]);
         table(ui, &r, "test", "Closeness to the full model, on wikitext-2");
+        if r["results"]["code"].is_object() { ui.add_space(SPACE[3]); table(ui, &r, "code", "The same, on source code"); }
         if r["results"]["yours"].is_object() { ui.add_space(SPACE[3]); table(ui, &r, "yours", "The same, on answers to your held-back prompts"); }
         ui.add_space(SPACE[2]);
         ui.label(RichText::new("KLD is how far a file's next words are from the full model's. Lower is closer.").size(SMALL).color(t.muted));
@@ -343,7 +348,29 @@ impl Screen {
         });
     }
 
+    /// The plan would not win, so the slow part was not started.
+    fn lost(&mut self, ui: &mut Ui, text: &str) {
+        self.told(ui, Status::Warn, "Stopped early", "This file would not win", text);
+        let (mut back, mut on) = (false, false);
+        ui.horizontal(|ui| {
+            back = button(ui, Kind::Secondary, None, "Back").clicked();
+            on = button(ui, Kind::Ghost, None, "Make it anyway").clicked();
+        });
+        if back { self.view = View::Start; }
+        if on {
+            let ctx = ui.ctx().clone();
+            self.job.anyway = true;
+            self.start(&ctx);
+            self.job.anyway = false;
+        }
+    }
+
     fn ended(&mut self, ui: &mut Ui, s: Status, word: &str, title: &str, text: &str) {
+        self.told(ui, s, word, title, text);
+        if button(ui, Kind::Secondary, None, "Back").clicked() { self.view = View::Start; }
+    }
+
+    fn told(&self, ui: &mut Ui, s: Status, word: &str, title: &str, text: &str) {
         ui.horizontal(|ui| {
             ui.label(strong(title, TITLE));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| { badge(ui, s, word); });
@@ -351,17 +378,19 @@ impl Screen {
         ui.add_space(SPACE[2]);
         ui.add(egui::Label::new(text).selectable(true).wrap());
         ui.add_space(SPACE[3]);
-        if button(ui, Kind::Secondary, None, "Back").clicked() { self.view = View::Start; }
     }
 }
+
+/// The program's words for a command line, without the line about its option: here that is a button.
+pub fn for_window(text: &str) -> String { text.lines().filter(|l| !l.contains("--anyway")).map(|l| l.trim_start_matches("  ")).collect::<Vec<_>>().join("\n") }
 
 /// The result in a word and a sentence. The words are the program's (report.py).
 pub fn verdict(w: &str) -> (Status, &'static str, &'static str) {
     match w {
-        "better" => (Status::Ok, "Better", "Closer to the full model than every other file of its size that was tested."),
-        "slower" => (Status::Warn, "Better, but slower", "Closer to the full model than every other file of its size that was tested, but it writes slower."),
-        "tie" => (Status::Off, "Tie", "No clear difference from another file of the same size. Use the stock file: it is the safer pick."),
-        "worse" => (Status::Bad, "Worse", "Another file of the same size is closer to the full model. Use that one."),
+        "better" => (Status::Ok, "Better", "Closer to the full model than every other file it was tested against."),
+        "slower" => (Status::Warn, "Better, but slower", "Closer to the full model than every other file it was tested against, but it writes slower."),
+        "tie" => (Status::Off, "Tie", "No clear difference from another file it was tested against. Use the stock file: it is the safer pick."),
+        "worse" => (Status::Bad, "Worse", "Another file it was tested against is closer to the full model. Use that one."),
         "broken" => (Status::Bad, "Broken", "Do not use this file. It fails a simple question the full model answers."),
         _ => (Status::Warn, "Unknown", "This report was made by another version of WickTrim."),
     }
@@ -512,6 +541,17 @@ mod tests {
         s.heard(&json!({ "failed": "no room" }));
         s.heard(&json!({ "ended": "noise" }));
         assert_eq!(s.view, View::Failed("no room".into()));
+    }
+
+    #[test]
+    fn a_plan_that_would_lose_is_not_a_failure() {
+        let mut s = filled();
+        s.view = View::Working;
+        s.heard(&json!({ "lost": "Stopped.\n  - further\nTo make the file anyway, use --anyway." }));
+        s.heard(&json!({ "ended": "" }));
+        assert_eq!(s.view, View::Lost("Stopped.\n- further".into()));
+        s.job.beat = "b.gguf".into(); s.job.anyway = true;
+        assert_eq!(&s.job().args()[7..], ["--beat", "b.gguf", "--anyway"]);
     }
 
     #[test]
