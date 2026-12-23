@@ -7,7 +7,7 @@ got, whether it agrees or not.
 |---|---|---|---|
 | [1. Rebuild the plans](#1-rebuild-the-plans) | our published files hold the plan this code makes from the published prices | any computer | seconds |
 | [2. Run the whole method on a small model](#2-the-whole-method-on-a-small-model) | every step works, start to finish, with nothing private | a 4-core computer | about an hour |
-| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | about 3 hours |
+| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | about an hour and a half (estimate) |
 
 ## 1. Rebuild the plans
 
@@ -61,7 +61,7 @@ bash runs/repeat-cascade-18gb.sh /big/disk/cascade
 our run, so neither are they here.
 
 **Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 50 minutes by our estimate.
-Our run cost $4.51 for this file and the 22.57 GB one together. The script asks for 128 GB of memory and 400 GB of disk.
+Our run made this file and the 22.57 GB one, with more tests, for $4.51: about two hours at $2.19 an hour. This script does less, so an hour and a half is our estimate. The script asks for 128 GB of memory and 400 GB of disk.
 
 **Expected:**
 

@@ -8,7 +8,7 @@
 # that made the published one; this does the same steps with the same settings, without the rental, upload and speed parts.
 #
 # Needs: Linux, one NVIDIA card with 80 GB (we used an A100), the CUDA compiler (nvcc), cmake, git, Python 3.11 or newer with
-# PyTorch for CUDA, 128 GB of memory, 400 GB of disk. About 3 hours on that card. Nothing is uploaded and no account is needed.
+# PyTorch for CUDA, 128 GB of memory, 400 GB of disk. About an hour and a half on that card, by our estimate. Nothing is uploaded and no account is needed.
 # If it stops, run it again: finished steps are kept.
 #
 # docs/reproduce.md has the scores to expect and what may differ.
