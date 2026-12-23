@@ -1,0 +1,35 @@
+# The Python tests and the window on a Mac.
+# GitHub often has no free Apple silicon Mac and cancels the job after about 20 minutes, which marks the whole
+# run as failed. Its Intel Macs are a separate pool, so pushes and pull requests use those. To test on Apple
+# silicon, start this by hand: Actions, mac, Run workflow.
+name: mac
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      machine:
+        description: Which Mac to use
+        type: choice
+        options: [macos-latest, macos-26-intel]
+        default: macos-latest
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: ${{ inputs.machine || 'macos-26-intel' }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest numpy
+      - run: python -m pytest -q
+      - run: python -m pip install --no-deps . && python -c "import wicktrim.core as c; print(c.folder())"
+      - run: cargo test --locked
+        working-directory: gui
+      - run: cargo build --locked --bin wicktrim-app
+        working-directory: gui
+      - run: cargo run --locked --features shot --bin wicktrim-shot -- shots
+        working-directory: gui
