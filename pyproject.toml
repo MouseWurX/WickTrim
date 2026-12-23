@@ -25,7 +25,7 @@ Source = "https://github.com/MouseWurX/WickTrim"
 where = ["src"]
 
 [tool.setuptools.package-data]
-wicktrim = ["scripts/*.py", "scripts/trellis/*.py"]
+wicktrim = ["scripts/*.py", "scripts/*.sh"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

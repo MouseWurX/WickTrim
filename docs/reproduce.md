@@ -1,0 +1,115 @@
+# Check our results
+
+Three ways, from seconds to hours. As far as we know nobody outside has done any of them yet. If you do, open an issue with what you
+got, whether it agrees or not.
+
+| | Shows | Needs | Time |
+|---|---|---|---|
+| [1. Rebuild the plans](#1-rebuild-the-plans) | our published files hold the plan this code makes from the published prices | any computer | seconds |
+| [2. Run the whole method on a small model](#2-the-whole-method-on-a-small-model) | every step works, start to finish, with nothing private | a 4-core computer | about an hour |
+| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | about an hour and a half (estimate) |
+
+## 1. Rebuild the plans
+
+```bash
+git clone https://github.com/MouseWurX/WickTrim && cd WickTrim
+pip install numpy
+python tools/rebuild_plans.py --online
+```
+
+It takes the price tables in [`runs/prices/`](../runs/prices), runs the correction and the planner, and compares the result with the types in
+the headers of the files on Hugging Face (it downloads only the headers, a few megabytes each). You should see:
+
+```
+Qwen4-35B-A3B-WICK-3-R-IQ3_XXS.gguf: 0 of 340 planned weights differ (budget 12,999,475,200 bytes)
+Qwen4-35B-A3B-WICK-4-R-IQ4_XS.gguf: 0 of 340 planned weights differ (budget 17,978,818,560 bytes)
+Qwen4-35B-A3B-WICK-4-R-Q4_K_M.gguf: 0 of 340 planned weights differ (budget 20,391,739,392 bytes)
+Qwen4-35B-A3B-WICK-5-R-Q5_K_M.gguf: 0 of 340 planned weights differ (budget 23,875,371,008 bytes)
+Muse-Glimmer-1.5-30B-WICK-3-R-IQ3_XXS.gguf: 0 of 416 planned weights differ (budget 9,621,221,376 bytes)
+Muse-Glimmer-1.5-30B-WICK-4-R-IQ4_XS.gguf: 0 of 416 planned weights differ (budget 13,382,074,368 bytes)
+Muse-Glimmer-1.5-30B-WICK-4-R-Q4_K_M.gguf: 0 of 416 planned weights differ (budget 15,056,910,336 bytes)
+Muse-Glimmer-1.5-30B-WICK-5-R-Q5_K_M.gguf: 0 of 416 planned weights differ (budget 17,764,890,624 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-M-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,605,366,784 bytes)
+```
+
+The 14.31 GB Cascade file is missing because one input of its plan, how much the rounding helped each weight, was not kept. With the average
+in its place, 2 of its 46 weights come out differently.
+
+## 2. The whole method on a small model
+
+Follow the [quick start](../README.md#quick-start). With Qwen3 0.6B, `--size 3 --quick`, on a 4-core processor, we got:
+
+| File, 0.35 GB each | KL divergence |
+|---|---|
+| WickTrim | 0.218 |
+| llama.cpp's planner | 0.463 |
+| llama.cpp IQ3_XXS | 0.770 |
+
+That was with llama.cpp `de66854b`. Another version, processor or thread count can move the numbers a little.
+This run reads public text only (wikitext-2).
+
+## 3. Make a published file again
+
+[`runs/repeat-cascade-18gb.sh`](../runs/repeat-cascade-18gb.sh) makes the 17.98 GB file of Nemotron-Labs Cascade 3 30B-A3B and llama.cpp's file of the same
+types and bytes, and scores both.
+
+```bash
+bash runs/repeat-cascade-18gb.sh /big/disk/cascade
+```
+
+**Pinned:** the model's commit, our engine's commit, the text's checksum and `transformers` 5.26.0 are in the script. The other packages were not pinned in
+our run, so neither are they here.
+
+**Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 50 minutes by our estimate.
+Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less, so an hour and a half is our estimate. Plan for 128 GB of memory and 400 GB of disk.
+
+**Software:** Linux, Python 3.11 or newer with PyTorch for CUDA, the CUDA compiler (`nvcc`), git and a C++ compiler. The script checks all of this
+before it downloads anything large, and lists what is missing. In a container, as root, it installs git and the compiler itself. It gets cmake and the Python
+packages from pip, so use a virtual environment if you need this Python for other work. RunPod's PyTorch CUDA "devel" image has `nvcc` and PyTorch but no cmake.
+
+**Expected:**
+
+| | KLD, wikitext-2 | KLD, source code | Bytes |
+|---|---|---|---|
+| ours | 0.0526 ± 0.0008 | 0.0243 ± 0.0009 | 17,980,128,864 |
+| llama.cpp, same types | 0.0747 ± 0.0009 | 0.0282 ± 0.0011 | 17,980,128,864 |
+
+The script prints your numbers beside these. Scoring repeats well: our published file got the same digits in a second run on another A100.
+The rounding is less certain, because graphics cards add in a different order from run to run. Expect scores that agree within the error, not a file that is equal byte for byte. **This short script has run from start to finish on a tiny made-up model only (its first try on a rented card stopped early, because cmake was missing; that is fixed). At full size it is unproven in our lab,
+as we have yet to test**; the longer one it was cut down from made the published file.
+
+It is a test of the rounding. There is no plan in this file, since every expert has the same type.
+
+To score a published file without making it, use `wicktrim compare`, or [`kld_check.sh`](../src/wicktrim/scripts/kld_check.sh) with `KLD_CHUNKS=32 KLD_CTX=2048`
+against a BF16 file you converted from the original weights.
+
+## What you can't repeat, and why
+
+- **The prices of the three large models.** They come from text that is partly private: our own tuning jobs, answered by the model itself. The jobs are 52
+  questions from a tuning split of a private test set, Bob's mail, office and repository exercises, and requests the model wrote for itself, mixed with
+  public tasks from [UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal) and wikitext-2. We keep the jobs private so that the test set they belong to stays useful. You can make
+  prices of your own with [`runs/prices/prices.sh`](../runs/prices/prices.sh) as a guide or with `wicktrim make --prompts`, but they will not equal ours.
+- **What that means for scores.** None of the 163 questions we judge finished models on was used for the prices, but some tuning questions are of
+  the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine, neither
+  of which any step had read.
+- **The Qwen 4 prices were measured on another version.** They come from Qwen 4 35B-A3B Uncensored. The plans were then used on Qwen's own
+  weights. Its joining matrices were raised to 8 bits or more afterwards, outside the plan.
+- **Half of the rounding text is our own source code.** The rounding read 24 pieces of wikitext-2's train part and 24 of [Bob](https://github.com/MouseWurX/Bob)'s source, fetched at a fixed
+  commit. It is public, but it is not neutral: a model that sees a lot of code may gain more from it.
+- **The first three runs were fixed while they ran**, so their saved scripts are close to what ran, not an exact record. The Bob commit of every run is in
+  [`runs/README.md`](../runs/README.md).
+- **Our engine, not stock llama.cpp, did the scoring** of the large files. It is llama.cpp with our patches, at a public commit. The files themselves use only
+  standard types and load in stock llama.cpp versions that support the model.
+
+## The text, by checksum
+
+`runs/shared/regtext.py` builds the rounding text from wikitext-2 and a checkout of Bob. If yours differs, so will the rounding.
+
+| Run | Bob commit | SHA-256 of the text |
+|---|---|---|
+| Qwen 4 (four sizes), Glimmer Q4_K_M and Q5_K_M | `6597080a` | `bdf7ebc06722012a63e323a0bcb35e3e3c8e6250472652129dd60c7a3672b3c4` |
+| Glimmer IQ4_XS | `bbf7a837` | `0fb75f52b55197c7769e194d51d8f72672a21e0a2e0bdd3ac7e0ab1433dda5b7` |
+| Cascade 18, 18.9 and 22.6 GB | `2e7aca3b` | `5897cc165570ec960fcfcdfc21a7053f1a04a80e227625701bfe912881d8a23c` |
+
+The three earlier rounding runs (Glimmer 3-bit, Cascade 14 GB, Qwen 4 Uncensored) took Bob's folders in the order the disk listed them, and we did not keep the
+text. So theirs can be built again in kind, but not to the letter. We sorted the folders from then on.
