@@ -332,4 +332,4 @@ def test_the_published_plans_come_out_of_the_published_prices():
     import sys
     p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
     lines = [x for x in p.stdout.split("\n") if x]
-    assert p.returncode == 0 and len(lines) == 12 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
+    assert p.returncode == 0 and len(lines) == 13 and all(": 0 of " in x for x in lines), p.stdout + p.stderr

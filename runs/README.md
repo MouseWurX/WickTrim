@@ -29,6 +29,7 @@ those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
 | Cascade 3 30B | WICK-15GB-R, WICK-16GB-R, WICK-17GB-R MXFP4 | [prices/cascade](prices/cascade), corrected with the 14 GB file's layer check | [cascade-sizes](cascade-sizes), experts copied from the 14, 18 and 19 GB files | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e) | [wiki](scores/cascade-sizes-wiki.tsv), [code](scores/cascade-sizes-code.tsv): MIX-15, MIX-16, MIX-17 |
 | Cascade 3 30B | WICK-18GB-R MXFP4, WICK-23GB-R Q5_0 | none: every expert has one type | [cascade-18-23gb](cascade-18-23gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-18-23gb-wiki.tsv), [code](scores/cascade-18-23gb-code.tsv): R-18, R-23 |
 | Cascade 3 30B | WICK-19GB-R IQ4_NL | none: every expert has one type | [cascade-19gb](cascade-19gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-iq4nl-wiki.tsv), [code](scores/cascade-iq4nl-code.tsv): R-NL |
+| NemoChonk Nano 95B-A7B | WICK-2-R IQ2_XXS | [prices/nemochonk](prices/nemochonk), corrected with its own layer check | [nemochonk-2bit](nemochonk-2bit) | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e), first half [`9ae1aa15`](https://github.com/MouseWurX/Bob/commit/9ae1aa15eeb2b18da549c77235ad99ad19ffbd55) and [`20871e1c`](https://github.com/MouseWurX/Bob/commit/20871e1c0fb0dc66566905a513e689e026286647) | [wiki](scores/nemochonk-2bit-wiki.tsv), [code](scores/nemochonk-2bit-code.tsv): WICK-R |
 
 In every score table the columns are: name, mean KL divergence from the full model, its error, how often both models pick the same next
 word (%), and the perplexity ratio. STOCK rows are llama.cpp's own files at the same type. The Glimmer IQ4_XS row of `glimmer-4-5bit` is
@@ -37,6 +38,11 @@ part of a file at a time. `glimmer-gsq-rco` is our two files beside eight public
 and `qwen4-gsq-rco` three beside seven ([script](qwen4-gsq-rco), [study 30](../docs/studies.md#30-qwen-4-beside-public-gsq-rco-files)); T8 in a name means the shared 8-bit word table.
 MIX-18 in `cascade-sizes` was not published ([study 32](../docs/studies.md#32-the-same-mix-at-18-gb)); its other rows are in [study 31](../docs/studies.md#31-cascade-3-at-in-between-sizes).
 The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md#28-cascade-3-with-iq4_nl-experts).
+
+[`fresh-text`](fresh-text) scores our 3-bit Glimmer and 2-bit NemoChonk files beside nine public ones on text that nothing of ours has read ([study 34](../docs/studies.md#34-two-files-on-fresh-text)).
+Its two `.json` files hold the scores, and `SOURCES.txt` says where the texts come from. The texts themselves are not in this repository.
+In `nemochonk-2bit`, PROBE-n is layer n squeezed alone, PLAN is the plan with llama.cpp's rounding, and "jobs" in `result.json` is a score on our private job text, of the same kind as the text behind the prices.
+Its step `x_to_hess.py` is [in Bob](https://github.com/MouseWurX/Bob/blob/ec64894ba6223351f53a36bc6bd41a1127ce882e/app/model-lab/forge/pod/trellis/x_to_hess.py).
 
 ## How to read these scripts
 

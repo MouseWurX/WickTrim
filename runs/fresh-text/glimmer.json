@@ -1,0 +1,171 @@
+{
+ "files": {
+  "OURS-NOW": {
+   "who": "ours",
+   "gb": 11.499612704,
+   "wiki-new": {
+    "kld": 0.100594,
+    "pm": 0.001615,
+    "top": 88.071
+   },
+   "code-c": {
+    "kld": 0.101528,
+    "pm": 0.002119,
+    "top": 92.956
+   },
+   "code-more": {
+    "kld": 0.117137,
+    "pm": 0.002161,
+    "top": 91.544
+   }
+  },
+  "XYLO-IQ2_XS": {
+   "who": "Xylolabs",
+   "gb": 11.481985312,
+   "wiki-new": {
+    "kld": 0.084979,
+    "pm": 0.001299,
+    "top": 88.841
+   },
+   "code-c": {
+    "kld": 0.092756,
+    "pm": 0.001915,
+    "top": 93.185
+   },
+   "code-more": {
+    "kld": 0.100628,
+    "pm": 0.001825,
+    "top": 92.027
+   }
+  },
+  "ISTA-IQ3_S": {
+   "who": "ISTA",
+   "gb": 13.44236288,
+   "wiki-new": {
+    "kld": 0.106696,
+    "pm": 0.001788,
+    "top": 87.989
+   },
+   "code-c": {
+    "kld": 0.110644,
+    "pm": 0.002366,
+    "top": 92.644
+   },
+   "code-more": {
+    "kld": 0.127676,
+    "pm": 0.002415,
+    "top": 91.334
+   }
+  },
+  "XYLO-IQ3_XXS": {
+   "who": "Xylolabs",
+   "gb": 12.421972256,
+   "wiki-new": {
+    "kld": 0.056212,
+    "pm": 0.000922,
+    "top": 90.927
+   },
+   "code-c": {
+    "kld": 0.065568,
+    "pm": 0.0015,
+    "top": 94.315
+   },
+   "code-more": {
+    "kld": 0.066985,
+    "pm": 0.0013,
+    "top": 93.496
+   }
+  },
+  "ISTA-IQ3_XXS": {
+   "who": "ISTA",
+   "gb": 12.627774976,
+   "wiki-new": {
+    "kld": 0.168709,
+    "pm": 0.002745,
+    "top": 85.38
+   },
+   "code-c": {
+    "kld": 0.163255,
+    "pm": 0.003214,
+    "top": 91.04
+   },
+   "code-more": {
+    "kld": 0.188652,
+    "pm": 0.003235,
+    "top": 89.064
+   }
+  },
+  "XYLO-Q3_K_XL": {
+   "who": "Xylolabs",
+   "gb": 14.101733664,
+   "wiki-new": {
+    "kld": 0.030832,
+    "pm": 0.000576,
+    "top": 93.289
+   },
+   "code-c": {
+    "kld": 0.035077,
+    "pm": 0.000987,
+    "top": 95.965
+   },
+   "code-more": {
+    "kld": 0.038426,
+    "pm": 0.000831,
+    "top": 95.235
+   }
+  }
+ },
+ "pairs": [
+  {
+   "ours": "OURS-NOW",
+   "theirs": "XYLO-IQ2_XS",
+   "gb_more": 0.01762739199999963,
+   "wiki-new": {
+    "less": -0.18375127972793281,
+    "clear": true
+   },
+   "code-c": {
+    "less": -0.09457070162577064,
+    "clear": true
+   },
+   "code-more": {
+    "less": -0.16405970505227185,
+    "clear": true
+   }
+  },
+  {
+   "ours": "OURS-NOW",
+   "theirs": "XYLO-IQ3_XXS",
+   "gb_more": -0.9223595519999996,
+   "wiki-new": {
+    "less": -0.7895467160037004,
+    "clear": true
+   },
+   "code-c": {
+    "less": -0.5484382625671058,
+    "clear": true
+   },
+   "code-more": {
+    "less": -0.7487049339404344,
+    "clear": true
+   }
+  },
+  {
+   "ours": "OURS-NOW",
+   "theirs": "ISTA-IQ3_XXS",
+   "gb_more": -1.128162271999999,
+   "wiki-new": {
+    "less": 0.4037425389279765,
+    "clear": true
+   },
+   "code-c": {
+    "less": 0.3781017426725063,
+    "clear": true
+   },
+   "code-more": {
+    "less": 0.3790842397642219,
+    "clear": true
+   }
+  }
+ ]
+}
