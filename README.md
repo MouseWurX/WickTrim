@@ -31,7 +31,7 @@ is a plain GGUF file that runs in any app built on llama.cpp that supports the m
 ![NemoChonk 95B, error on Wikipedia text by download size, lower is better. WickTrim: 27.3 GB 0.128, 29.8 GB 0.114, 34 GB 0.071, 40 GB 0.032, 45.9 GB 0.019. Xylolabs: 28.2 GB 0.133, 41.4 GB 0.037. Unsloth: 26.8 GB 0.263, 41.4 GB 0.051.](docs/graphs/nemochonk.svg)
 
 - **On Qwen 4**, a few small parts take more space in our files than llama.cpp gives them. We gave llama.cpp's files the same fix, so the graph shows what the rest is worth. The two are within 1.5% in size.
-  On the other two models they are the same size.
+  On Glimmer and Cascade they are the same size.
 - **On Cascade at 14.3 GB**, llama.cpp has no standard file. We made two plain mixes of its types and compared with the better one.
 - **On Cascade from 15.2 to 17 GB**, llama.cpp has no standard file either. These three are for cards that can't fit the 18 GB file. If it fits, take it: on
   Wikipedia text even llama.cpp's own 18 GB file is about level with our 17 GB one.
