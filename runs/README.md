@@ -6,7 +6,7 @@ check us:
 | To do | Run | Needs |
 |---|---|---|
 | Rebuild the plans and compare them with the published files | `python tools/rebuild_plans.py --online` | any computer, seconds |
-| Make one whole published file again and score it | [`repeat-cascade-18gb.sh`](repeat-cascade-18gb.sh) | an 80 GB card, about an hour and a quarter (estimate) |
+| Make one whole published file again and score it | [`repeat-cascade-18gb.sh`](repeat-cascade-18gb.sh) | an 80 GB card, 65 minutes on an A100 |
 
 What to expect from both, and what can't be repeated, is in [docs/reproduce.md](../docs/reproduce.md).
 

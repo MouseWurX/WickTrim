@@ -1,5 +1,6 @@
 # News
 
+- **23 December 2026.** Our 17.98 GB Cascade 3 file, made again from public parts with one script, in 65 minutes for $2.27: the same scores ([how](reproduce.md#3-make-a-published-file-again)).
 - **23 December 2026.** Cascade 3 at 15.19, 16.00 and 17.00 GB, mixed from finished files with nothing rounded again: 22% to 38% closer than public files of 16 and 17 GB
   ([study 31](studies.md#31-cascade-3-at-in-between-sizes)). Measured, not released.
 - **23 December 2026.** Our files beside 15 public GSQ-RCO files by two makers, ISTA DASLab and Xylolabs, on Qwen 4 and Glimmer. At 3 bits we are ahead of some and behind

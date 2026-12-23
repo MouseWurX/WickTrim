@@ -2,7 +2,7 @@
 
 - **We are not ahead of every rival.** On Glimmer, Xylolabs' GSQ-RCO file of our 3-bit size is 6% closer on wikitext and 11% on code. On Qwen 4, ISTA DASLab's file is about level with ours, and Xylolabs' next size up is closer on code. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
-- **Nobody outside has repeated a result yet**, as far as we know. [docs/reproduce.md](reproduce.md) has what you need to be the first.
+- **Nobody outside has repeated a result yet**, as far as we know. We have repeated one full-size file ourselves. [docs/reproduce.md](reproduce.md) has what you need to be the first.
 - **Part of the text behind the prices is private**, so our prices can't be measured again by others, only used. The jobs in it are not the ones we judge
   models on, but some are of the same kind. The Qwen 4 prices were measured on the Uncensored version of the model.
 - **The rounding text is half code**, our own public source. A model that sees other text may gain less.

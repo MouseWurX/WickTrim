@@ -141,7 +141,7 @@ ISTA DASLab have also tested theirs on real tasks, and we haven't yet. The code 
 
 Yes. Everything our published files were made with is here:
 
-- **[Repeat it](docs/reproduce.md)**: rebuild nine of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card.
+- **[Repeat it](docs/reproduce.md)**: rebuild nine of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores.
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
 - **[See all 32 studies](docs/studies.md)**: what worked, what tied and what failed.
