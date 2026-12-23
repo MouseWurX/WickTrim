@@ -34,6 +34,7 @@ def tensor(path, name):
     if path not in _R:
         r = gguf.GGUFReader(path); _R[path] = {t.name: t for t in r.tensors}
     t = _R[path][name]; ne = [int(x) for x in t.shape]
+    while len(ne) > 2 and ne[-1] == 1: ne.pop()  # newer llama-quantize writes four sizes for every tensor
     w = np.array(dequantize(t.data, t.tensor_type), dtype=np.float32)
     w = w.reshape(ne[2], ne[1], ne[0]) if len(ne) == 3 else w.reshape(ne[1], ne[0])
     return torch.from_numpy(w), t.tensor_type.name, int(t.n_bytes)
@@ -89,7 +90,7 @@ def main():
     import gguf
     r = gguf.GGUFReader(a.ref); m = re.compile(a.match)
     done = {l.split("\t")[0] for l in open(a.out)} if os.path.exists(a.out) else set()
-    todo = [(t.name, int(np.prod([int(x) for x in t.shape]))) for t in r.tensors if m.search(t.name) and len(t.shape) in (2, 3) and t.name not in done]
+    todo = [(t.name, int(np.prod([int(x) for x in t.shape]))) for t in r.tensors if m.search(t.name) and sum(int(x) > 1 for x in t.shape) in (2, 3) and t.name not in done]
     missing = [n for n, _ in todo if not os.path.exists(os.path.join(a.hess, n + ".pt"))]
     if missing: raise SystemExit(f"plain_drift: no Hessian for {len(missing)} tensor(s), e.g. {missing[:2]}")
     del r

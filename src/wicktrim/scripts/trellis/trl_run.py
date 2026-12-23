@@ -31,6 +31,7 @@ def load_weight(reader_path, name):
         r = gguf.GGUFReader(reader_path); _READERS[reader_path] = (r, {t.name: t for t in r.tensors})
     t = _READERS[reader_path][1][name]
     ne = [int(x) for x in t.shape]  # [K, N] or [K, N, E] (experts)
+    while len(ne) > 2 and ne[-1] == 1: ne.pop()  # newer llama-quantize writes four sizes for every tensor
     w = np.array(dequantize(t.data, t.tensor_type), dtype=np.float32)
     return torch.from_numpy(w.reshape(ne[2], ne[1], ne[0]) if len(ne) == 3 else w.reshape(ne[1], ne[0]))
 
@@ -226,9 +227,9 @@ def main():
             sets.append(s2)
         done2 = set.intersection(*sets)
     done2 = done2 if done2 is not None else type("All", (), {"__contains__": lambda self, x: True})()
-    todo = [(t.name, int(np.prod([int(x) for x in t.shape]))) for t in r.tensors if re.search(a.match, t.name) and len(t.shape) in (2, 3)
+    todo = [(t.name, int(np.prod([int(x) for x in t.shape]))) for t in r.tensors if re.search(a.match, t.name) and sum(int(x) > 1 for x in t.shape) in (2, 3)
             and not (os.path.exists(os.path.join(a.out, t.name + ".npz")) and t.name in done2)]
-    exp = {t.name for t in r.tensors if len(t.shape) == 3}
+    exp = {t.name for t in r.tensors if sum(int(x) > 1 for x in t.shape) == 3}
     bad = [n for n, _ in todo if (n in exp and not (a.x and os.path.exists(os.path.join(a.x, n + ".x")))
                                   and not (a.hess and os.path.exists(os.path.join(a.hess, n + ".pt"))))
            or (n not in exp and not (a.hess and os.path.exists(os.path.join(a.hess, n + ".pt"))))]

@@ -14,7 +14,7 @@ Every move is taken only if it lowers the (damped) error, so a tensor never ends
 The objective is the layer-wise reconstruction error GSQ minimizes (Gumbel-softmax quantization, ISTA DASLab, arXiv
 2604.18556, Apache-2.0), but this is NOT GSQ's method: GSQ learns the codes by gradient through a softmax relaxation, and
 its public code has no I-quant writer. This is discrete coordinate descent on the I-quant grids, our own code.
-Types: IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS Q2_0 IQ4_NL MXFP4 Q4_K Q5_K Q6_K. Any other type is copied as it is and listed.
+Types: IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS Q2_0 IQ4_NL MXFP4 Q5_0 Q4_K Q5_K Q6_K. Any other type is copied as it is and listed.
 First check (Dec 22, Qwen3 0.6B, layers 4 10 16 22 at one type, the rest Q8_0; H_in and imatrix from wikitext-2 train, KLD vs
 BF16 on wikitext-2 test through llama-perplexity, 8 x 512 tokens), llama-quantize -> this:
   IQ3_XXS 0.071 -> 0.041   IQ2_XXS 0.273 -> 0.138   Q2_0 2.199 -> 0.157
@@ -40,11 +40,13 @@ KIND = {"IQ2_XXS": dict(group=8, sub=32, a=0.125, b=0.25, even=True), "IQ2_XS": 
         # 256-wide I-quants can't (Nemotron Cascade's 2688 and 1856 wide experts)
         "Q2_0": dict(qk=64, group=1, sub=64, a=1.0, b=0.0, even=False, flat=True),
         "IQ4_NL": dict(qk=32, group=1, sub=32, a=1.0, b=0.0, even=False, flat=True),
-        "MXFP4": dict(qk=32, group=1, sub=32, a=1.0, b=0.0, even=False, flat=True, pow2=True)}
+        "MXFP4": dict(qk=32, group=1, sub=32, a=1.0, b=0.0, even=False, flat=True, pow2=True),
+        # line: the levels are evenly spaced (-16 to 15), so the nearest one is the best one and no list of 32 is searched
+        "Q5_0": dict(qk=32, group=1, sub=32, a=1.0, b=0.0, even=False, flat=True, line=True)}
 # the K types: value = d * ls * level - dmin * lm, a scale and an offset for every 16 or 32 columns (Q6_K: a signed scale, no offset)
 KQ = {"Q4_K": dict(levels=16, sub=32, zero=0), "Q5_K": dict(levels=32, sub=32, zero=0), "Q6_K": dict(levels=64, sub=16, zero=32)}
 for _k in KQ: KIND[_k] = dict(group=1, sub=KQ[_k]["sub"], a=0.0, b=1.0, even=False, affine=True)
-for _k in KIND.values(): _k.setdefault("qk", QK); _k.setdefault("flat", False); _k.setdefault("pow2", False); _k.setdefault("affine", False)
+for _k in KIND.values(): _k.setdefault("qk", QK); _k.setdefault("flat", False); _k.setdefault("pow2", False); _k.setdefault("line", False); _k.setdefault("affine", False)
 
 
 def grid_of(kind):
@@ -52,6 +54,7 @@ def grid_of(kind):
     from gguf import quants
     if kind in ("IQ4_XS", "IQ4_NL"): return np.array(quants.IQ4_NL.kvalues, dtype=np.float32)[:, None]
     if kind == "Q2_0": return np.array([-1, 0, 1, 2], dtype=np.float32)[:, None]
+    if kind == "Q5_0": return np.arange(-16, 16, dtype=np.float32)[:, None]
     if kind == "MXFP4": return np.array(quants.MXFP4.kvalues, dtype=np.float32)[:, None]
     c = getattr(quants, kind); c.init_grid()
     return np.array(c.grid, dtype=np.float32).reshape(c.grid_shape)
@@ -78,6 +81,9 @@ def unpack(kind, blocks):
         from gguf import quants
         d = np.asarray(quants.MXFP4.e8m0_to_fp32_half(blocks[:, 0]), dtype=np.float32); q = blocks[:, 1:]
         ls, neg = none(32); return d, ls, np.concatenate([q & 15, q >> 4], -1).astype(np.int64), neg
+    if kind == "Q5_0":
+        d = blocks[:, :2].copy().view(np.float16)[:, 0].astype(np.float32); q = blocks[:, 6:]; ls, neg = none(32)
+        return d, ls, (np.concatenate([q & 15, q >> 4], -1) | (bits(blocks[:, 2:6], 8).reshape(n, 32) << 4)).astype(np.int64), neg
     if kind in ("Q2_0", "IQ4_NL"):
         d = blocks[:, :2].copy().view(np.float16)[:, 0].astype(np.float32); q = blocks[:, 2:]
         if kind == "IQ4_NL": ls, neg = none(32); return d, ls, np.concatenate([q & 15, q >> 4], -1).astype(np.int64), neg
@@ -111,6 +117,7 @@ def pack(kind, d, ls, idx, neg):
     n = len(d)
     if KIND[kind]["flat"]:
         q = idx.astype(np.uint8)
+        if kind == "Q5_0": return np.concatenate([d.astype(np.float16).reshape(n, 1).view(np.uint8), unbits((q >> 4).reshape(n, 4, 8), np.uint8), (q[:, :16] & 15) | ((q[:, 16:] & 15) << 4)], 1)
         if kind == "Q2_0": q = q.reshape(n, 16, 4); q = q[..., 0] | (q[..., 1] << 2) | (q[..., 2] << 4) | (q[..., 3] << 6)
         else: q = q[:, :16] | (q[:, 16:] << 4)
         if kind != "MXFP4": return np.concatenate([d.astype(np.float16).reshape(n, 1).view(np.uint8), q], 1)
@@ -200,7 +207,9 @@ class Mat:
         else: cand = [sg * f * top / v.abs().max() for sg in (1.0, -1.0) for f in torch.linspace(0.3, 1.1, 17).tolist()]
         for s in cand:
             if not self.c["pow2"]: s = s.half().float()
-            k = ((s[..., None, None] * v - G[..., None]) ** 2).argmin(-1); err = (((v[k] * s[..., None] - G) ** 2) * hd).sum(-1)
+            if self.c["line"]: k = (torch.round(G / torch.where(s == 0, torch.ones_like(s), s)[..., None]).clamp(v[0], v[-1]) - v[0]).long()
+            else: k = ((s[..., None, None] * v - G[..., None]) ** 2).argmin(-1)
+            err = (((v[k] * s[..., None] - G) ** 2) * hd).sum(-1)
             m = err < best; best = torch.where(m, err, best); self.d = torch.where(m, s, self.d)
             self.idx = torch.where(m[..., None], k, self.idx.view(B, N, -1, q)).view(B, N, K)
         self.unit = v[self.idx]; self.Q = self.unit * self.scale(); self.resync()
@@ -230,6 +239,10 @@ class Mat:
         c = self.c; G = c["group"]; B, N, K = self.shape; grid = self.grid; S = self.scale()
         for a in self.windows(G):
             g, b = a // G, a + G; Hg = self.H[:, a:b, a:b]; q = self.Q[..., a:b]; r = self.R[..., a:b]; s = S[..., a:a + 1]
+            if self.c["line"]:
+                lo = grid[0, 0]; k = torch.round((q - r / Hg[:, :1]) / torch.where(s == 0, torch.ones_like(s), s)).clamp(lo, grid[-1, 0]); x = s * k; dl = x - q
+                k = (k - lo).long()[..., 0]; take = (dl * dl * Hg[:, :1] + 2 * dl * r < -1e-9)[..., 0] & (k != self.idx[..., a])
+                self.put(a, b, x, take); self.idx[..., a] = torch.where(take, k, self.idx[..., a]); continue
             if G == 1:
                 x = s * grid[:, 0]; dl = x - q; cost = dl * dl * Hg + 2 * dl * r
                 m, k = cost.min(-1); take = (m < -1e-9) & (k != self.idx[..., a])
@@ -391,6 +404,7 @@ def main():
         for t in gguf.GGUFReader(a.file).tensors:
             if not re.search(a.match, t.name): continue
             kind = t.tensor_type.name; ne = [int(x) for x in t.shape]
+            while len(ne) > 2 and ne[-1] == 1: ne.pop()  # newer llama-quantize writes four sizes for every tensor
             if kind not in KIND or t.name not in ref or not os.path.exists(os.path.join(a.hess, t.name + ".pt")):
                 if len([x for x in ne if x > 1]) > 1: skipped.append(f"{t.name}:{kind}")
                 continue

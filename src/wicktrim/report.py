@@ -36,6 +36,8 @@ def write(folder, i):
           "", "## What was done", "",
           f"- Text read: {'wikitext-2' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2'}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
+    if i.get("kept"):
+        L.append(f"- {i['kept']} small matrices between the layers were kept at 8 bits. The plan spent that much less, so the file is no bigger.")
     L.append({"good": "- The price list was checked against real layers and ranked them well enough to use as it was.",
               "corrected": "- The price list ranked some layers wrongly, so it was put on the scale of the layers that were measured for real.",
               "not checked": f"- The price list was not checked on real layers ({p.get('why', '')})."}[p["state"]])
