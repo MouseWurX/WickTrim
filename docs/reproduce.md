@@ -61,7 +61,7 @@ bash runs/repeat-cascade-18gb.sh /big/disk/cascade
 our run, so neither are they here.
 
 **Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 50 minutes by our estimate.
-Our run made this file and the 22.57 GB one, with more tests, for $4.51: about two hours at $2.19 an hour. This script does less, so an hour and a half is our estimate. The script asks for 128 GB of memory and 400 GB of disk.
+Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less, so an hour and a half is our estimate. The script asks for 128 GB of memory and 400 GB of disk.
 
 **Expected:**
 
