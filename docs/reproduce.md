@@ -40,6 +40,16 @@ The 14.31 GB Cascade file is missing because one input of its plan, how much the
 in its place, 2 of its 46 weights come out differently. The last three files are put together from pieces of the 14.31, 17.98 and 18.90 GB ones. Their plan
 ([`casplan.py`](../runs/cascade-sizes/casplan.py)) also starts from those files' measured scores and from the 14.31 GB file's types, and its budget is for the whole file.
 
+The four in-between Qwen 4 files (24.08, 25.09, 27.24 and 29.40 GB) have a script of their own, because their planner favoured matrices that were already
+rounded in our other files:
+
+```bash
+python runs/qwen4-in-between/plan.py
+```
+
+It gives the 24, 25 and 27 GB plans exactly. At 29 GB one small matrix of 340 comes out as Q5_K where the file has Q6_K, and we have not found out why. The published files match the type lists in
+[`runs/qwen4-in-between/plans`](../runs/qwen4-in-between/plans).
+
 ## 2. The whole method on a small model
 
 Follow the [quick start](../README.md#can-i-make-my-own). With Qwen3 0.6B, `--size 3 --quick`, on a 4-core processor, we got:
@@ -113,8 +123,6 @@ against a BF16 file you converted from the original weights.
 - **What that means for scores.** None of the 163 questions we judge finished models on was used for the prices, but some tuning questions are of
   the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine. The prices
   and the rounding never read either.
-- **The plans of the four in-between Qwen 4 files (24.08, 25.09, 27.24 and 29.40 GB).** They don't come out of the prices alone: this repository's planner picks another type for 33 to 107 of the 340 matrices, at about the
-  same expected drift. Their type lists are in [`runs/qwen4-in-between/plans`](../runs/qwen4-in-between/plans), and match the published files.
 - **The Glimmer plans did lean on the Wikipedia test text.** Their prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
   ([script](../runs/glimmer-layer-check/glimprobe.sh)). On fresh text its 3-bit file did fall further behind the
   best rival ([study 34](studies.md#34-two-files-on-fresh-text)). NemoChonk's prices were put on the scale of eight layers scored on the Wikipedia test text and on the code text, so go by its fresh scores.

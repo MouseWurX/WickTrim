@@ -638,7 +638,8 @@ Glimmer's plan had used scores on the wikitext test, and NemoChonk's on both tes
 ## 35. Four more sizes of Qwen 4
 
 Four sizes between llama.cpp's 2-bit and 4-bit files, with the method and the joining matrices of [study 24](#24-qwen-4-with-better-joining-matrices). The planned matrices get the bytes that ISTA DASLab's files of
-these sizes give them. Many of them are the same as in our 3- and 4-bit files, so those were copied and not rounded again. The llama.cpp files have the same joining matrices too. One H200.
+these sizes give them. Many of them are the same as in our 3- and 4-bit files, so those were copied and not rounded again: [the planner](../runs/qwen4-in-between/plan.py) added a small cost to each matrix it would have to round anew.
+That put the priced drift 0.3% to 1.1% above planning each size freely. The llama.cpp files have the same joining matrices too. One H200.
 
 | Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
 |---|---|---|---|---|---|
