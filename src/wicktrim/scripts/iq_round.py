@@ -666,6 +666,29 @@ def hessians(a, name, W):
     return (lambda es: torch.lerp(pool[None], Hi[es].float(), w[es][:, None, None])), n.tolist()
 
 
+def begun(a, tmp, notes):
+    """Start the output, or go on with one that was stopped. -> the notes on the tensors that are finished in it.
+
+    The first line of the notes says what the run was started with. If any of it is different now, the work starts again.
+    """
+    stamp = lambda p: [os.path.getsize(p), os.path.getmtime(p)]
+    same = {"ref": stamp(a.ref), "file": stamp(a.file), "hess": [os.path.abspath(a.hess), os.path.getmtime(a.hess)], "sweeps": a.sweeps, "damp": a.damp, "batch": a.batch, "min_rows": a.min_rows, "match": a.match}
+    if os.path.exists(tmp) and os.path.exists(notes) and os.path.getsize(tmp) == os.path.getsize(a.file):
+        rows = []
+        for line in open(notes):
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                break  # cut off while it was written: that tensor is done again
+        if rows and rows[0] == same:
+            print(f"iq_round: going on after {len(rows) - 1} finished tensors", flush=True)
+            open(notes, "w").write("".join(json.dumps(r) + "\n" for r in rows))
+            return rows[1:]
+    shutil.copyfile(a.file, tmp)
+    open(notes, "w").write(json.dumps(same) + "\n")
+    return []
+
+
 def main():
     ap = argparse.ArgumentParser()
     for k in ("ref", "file", "hess", "out"):
@@ -684,10 +707,11 @@ def main():
     if os.path.abspath(a.file) == os.path.abspath(a.out):
         sys.exit("iq_round: --out must be a new file")
     ref = {t.name: t for t in gguf.GGUFReader(a.ref).tensors}
-    tmp = a.out + ".part"
-    shutil.copyfile(a.file, tmp)
-    rows, skipped, few = [], [], 0
-    with torch.no_grad(), open(tmp, "r+b") as f:
+    tmp, notes = a.out + ".part", a.out + ".part.jsonl"
+    rows = begun(a, tmp, notes)
+    done = {r["name"] for r in rows}
+    skipped, few = [], sum(r.pop("few") for r in rows)
+    with torch.no_grad(), open(tmp, "r+b") as f, open(notes, "a") as note:
         for t in gguf.GGUFReader(a.file).tensors:
             if not re.search(a.match, t.name):
                 continue
@@ -698,6 +722,8 @@ def main():
             if kind not in KIND or t.name not in ref or not os.path.exists(os.path.join(a.hess, t.name + ".pt")):
                 if len([x for x in ne if x > 1]) > 1:
                     skipped.append(f"{t.name}:{kind}")
+                continue
+            if t.name in done:
                 continue
             t0 = time.time()
             r = ref[t.name]
@@ -720,14 +746,20 @@ def main():
                 b1 += float((x1.cpu() * nn).sum())
             f.seek(int(t.data_offset))
             f.write(raw.tobytes())
+            f.flush()
+            os.fsync(f.fileno())  # the note comes after the weights are really on the disk
             rows.append({"name": t.name, "type": kind, "before": b0, "after": b1})
+            note.write(json.dumps({**rows[-1], "few": len(W) - len(live)}) + "\n")
+            note.flush()
             print(f"iq_round: {t.name} {kind} error x{b1 / max(b0, 1e-30):.3f}, {time.time() - t0:.1f} s", flush=True)
     if not rows:
         os.remove(tmp)
+        os.remove(notes)
         sys.exit("iq_round: no tensor to work on (types, names or Hessians don't match)")
     if os.path.getsize(tmp) != os.path.getsize(a.file):
         sys.exit("iq_round: the file changed size")
     os.replace(tmp, a.out)
+    os.remove(notes)
     g = float(np.exp(np.mean([np.log(max(r["after"], 1e-30) / max(r["before"], 1e-30)) for r in rows])))
     if a.report:
         json.dump(

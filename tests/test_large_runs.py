@@ -1,0 +1,99 @@
+"""The two things that save paid time in a large run: writing the full GGUF with several processes, and rounding that goes on where it stopped."""
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+np = pytest.importorskip("numpy")
+gguf = pytest.importorskip("gguf")
+torch = pytest.importorskip("torch")
+
+from wicktrim import core
+
+SCRIPTS = core.folder()
+
+
+def write(path, tensors, one_by_one=True):
+    w = gguf.GGUFWriter(str(path), "llama")
+    for name, (data, kind) in tensors.items():
+        w.add_tensor(name, gguf.quants.quantize(data, kind), raw_dtype=kind)
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    if one_by_one:
+        w.write_tensors_to_file()
+    else:
+        sys.path.insert(0, SCRIPTS)
+        import fast_convert
+
+        fast_convert.write_tensors(w, 3)
+    w.close()
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="it uses fork")
+def test_several_writers_make_the_same_file(tmp_path):
+    r, Q = np.random.default_rng(0), gguf.GGMLQuantizationType
+    # odd sizes, so that there are gaps between the tensors and after the last one
+    ts = {f"blk.{i}.w": (r.normal(size=(5 + i, 33)).astype(np.float32), Q.BF16 if i % 2 else Q.F32) for i in range(9)}
+    write(tmp_path / "a.gguf", ts)
+    write(tmp_path / "b.gguf", ts, one_by_one=False)
+    assert (tmp_path / "a.gguf").read_bytes() == (tmp_path / "b.gguf").read_bytes()
+
+
+def test_rounding_goes_on_where_it_stopped(tmp_path):
+    r, Q = np.random.default_rng(0), gguf.GGMLQuantizationType
+    ws = {f"blk.{i}.ffn_up.weight": r.normal(size=(16, 64)).astype(np.float32) for i in range(3)}
+    write(tmp_path / "ref.gguf", {k: (v, Q.F32) for k, v in ws.items()})
+    write(tmp_path / "file.gguf", {k: (v, Q.Q5_0) for k, v in ws.items()})
+    (tmp_path / "hess").mkdir()
+    for k in ws:
+        x = torch.from_numpy(r.normal(size=(256, 64)) @ r.normal(size=(64, 64))).float()
+        torch.save({"H_in": x.T @ x / 256, "n": 256}, tmp_path / "hess" / f"{k}.pt")
+
+    def go(out, *more):
+        a = ["--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", out, "--device", "cpu", "--report", out + ".json", *more]
+        p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "iq_round.py"), *a], cwd=tmp_path, capture_output=True, text=True)
+        assert p.returncode == 0, p.stderr
+        return p.stdout
+
+    go("whole.gguf")
+    whole = (tmp_path / "whole.gguf").read_bytes()
+    assert whole != (tmp_path / "file.gguf").read_bytes()
+    assert not list(tmp_path.glob("*.part*"))
+
+    # what a run leaves that was killed in its second tensor: one tensor finished and noted, a broken second note
+    part, notes = tmp_path / "again.gguf.part", tmp_path / "again.gguf.part.jsonl"
+
+    def killed():
+        script = os.path.join(SCRIPTS, "iq_round.py")
+        code = f"""
+import runpy, sys, torch
+sys.argv = [{script!r}, "--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", "again.gguf", "--device", "cpu"]
+real, seen = torch.load, []
+def load(*a, **k):
+    seen.append(1)
+    if len(seen) == 2:
+        raise KeyboardInterrupt
+    return real(*a, **k)
+torch.load = load
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        assert subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True).returncode
+        assert part.exists() and len(notes.read_text().splitlines()) == 2
+        with open(notes, "a") as f:
+            f.write('{"name": "blk.1.ffn')
+
+    killed()
+    said = go("again.gguf")
+    assert "going on after 1 finished" in said and "blk.0." not in said
+    assert (tmp_path / "again.gguf").read_bytes() == whole
+    a, b = (json.loads((tmp_path / f"{n}.gguf.json").read_text()) for n in ("whole", "again"))
+    assert a == b
+    assert not list(tmp_path.glob("*.part*"))
+
+    # other settings: nothing of the old work is used
+    killed()
+    said = go("again.gguf", "--sweeps", "1")
+    assert "going on" not in said and "blk.0." in said

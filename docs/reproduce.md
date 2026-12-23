@@ -7,7 +7,7 @@ got, whether it agrees or not.
 |---|---|---|---|
 | [1. Rebuild the plans](#1-rebuild-the-plans) | our published files hold the plan this code makes from the published prices | any computer | seconds |
 | [2. Run the whole method on a small model](#2-the-whole-method-on-a-small-model) | every step works, start to finish, with nothing private | a 4-core computer | about an hour |
-| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | about an hour and a half (estimate) |
+| [3. Make a published file again](#3-make-a-published-file-again) | a full-size result: 30% closer than llama.cpp's file at the same bytes | one 80 GB card | 65 minutes on an A100, $2.27 rented |
 
 ## 1. Rebuild the plans
 
@@ -60,8 +60,8 @@ bash runs/repeat-cascade-18gb.sh /big/disk/cascade
 **Pinned:** the model's commit, our engine's commit, the text's checksum and `transformers` 5.26.0 are in the script. The other packages were not pinned in
 our run, so neither are they here.
 
-**Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: about 50 minutes by our estimate.
-Our run made this file and the 22.57 GB one, with more tests, for $4.51, in about two hours. This script does less, so an hour and a half is our estimate. Plan for 128 GB of memory and 400 GB of disk.
+**Hardware:** we used one A100 80 GB (SXM4), with PyTorch's CUDA image. The long step is the rounding: 35 minutes.
+The run behind the published file also made the 22.57 GB one, with more tests, for $4.51, in about two hours. If this script stops, run it again. Finished steps are kept, and the rounding goes on with the next weight. Plan for 128 GB of memory and 400 GB of disk.
 
 **Software:** Linux, Python 3.11 or newer with PyTorch for CUDA, the CUDA compiler (`nvcc`), git and a C++ compiler. The script checks all of this
 before it downloads anything large, and lists what is missing. In a container, as root, it installs git and the compiler itself. It gets cmake and the Python
@@ -74,9 +74,25 @@ packages from pip, so use a virtual environment if you need this Python for othe
 | ours | 0.0526 ± 0.0008 | 0.0243 ± 0.0009 | 17,980,128,864 |
 | llama.cpp, same types | 0.0747 ± 0.0009 | 0.0282 ± 0.0011 | 17,980,128,864 |
 
-The script prints your numbers beside these. Scoring repeats well: our published file got the same digits in a second run on another A100.
-The rounding is less certain, because graphics cards add in a different order from run to run. Expect scores that agree within the error, not a file that is equal byte for byte. **This short script has run from start to finish on a tiny made-up model only (its first try on a rented card stopped early, because cmake was missing; that is fixed). At full size it is unproven in our lab,
-as we have yet to test**; the longer one it was cut down from made the published file.
+**Repeated by us, at full size, on 23 December 2026.** This script ran from start to finish on another rented card, one A100 80 GB (PCIe), in 65 minutes for $2.27. Both files got the
+same scores as in our first run, in every digit the test prints ([wikitext-2](../runs/scores/cascade-18gb-repeat-wiki.tsv), [code](../runs/scores/cascade-18gb-repeat-code.tsv); code at commit
+[`2faa0c90`](https://github.com/MouseWurX/WickTrim/commit/2faa0c908813e12d68d799241502f5342a2048de)). The steps took:
+
+| Step | Minutes |
+|---|---|
+| building the engine | 5.7 |
+| downloading the model | 1 |
+| writing the full model as a GGUF | 1 |
+| the importance matrix, and llama.cpp's file | 4.6 |
+| what goes into each expert | 7.2 |
+| rounding | 35.4 |
+| scoring both files on both texts | about 9 |
+
+It was our third try. The first stopped early, because cmake was missing. The second ran into our own time limit, because writing the full model took 27 minutes on that computer.
+
+**Not the same file, byte for byte.** Ours came out 32 bytes longer than the published one, llama.cpp's file did too, and the checksums differ. The header of a GGUF holds names taken from the
+folders it was made in, and those were different. We did not compare the weights themselves. The script prints your scores beside ours. Graphics cards can add in a different order
+from run to run, so expect scores that agree within the error.
 
 It is a test of the rounding. There is no plan in this file, since every expert has the same type.
 

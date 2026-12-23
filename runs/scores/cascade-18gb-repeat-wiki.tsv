@@ -1,0 +1,3 @@
+# name	mean_kld	kld_pm	same_top_pct	ppl_ratio
+ours	0.052595	0.000810	89.892	1.010926
+stock	0.074651	0.000853	88.294	1.012242
