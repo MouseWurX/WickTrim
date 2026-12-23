@@ -30,10 +30,14 @@ Muse-Glimmer-1.5-30B-WICK-4-R-IQ4_XS.gguf: 0 of 416 planned weights differ (budg
 Muse-Glimmer-1.5-30B-WICK-4-R-Q4_K_M.gguf: 0 of 416 planned weights differ (budget 15,056,910,336 bytes)
 Muse-Glimmer-1.5-30B-WICK-5-R-Q5_K_M.gguf: 0 of 416 planned weights differ (budget 17,764,890,624 bytes)
 Nemotron-Labs-Cascade-3-30B-A3B-WICK-M-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,605,366,784 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-15GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 15,206,000,000 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-16GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 16,006,000,000 bytes)
+Nemotron-Labs-Cascade-3-30B-A3B-WICK-17GB-R-MXFP4.gguf: 0 of 46 planned weights differ (budget 17,006,000,000 bytes)
 ```
 
 The 14.31 GB Cascade file is missing because one input of its plan, how much the rounding helped each weight, was not kept. With the average
-in its place, 2 of its 46 weights come out differently.
+in its place, 2 of its 46 weights come out differently. The last three files are put together from pieces of the 14.31, 17.98 and 18.90 GB ones. Their plan
+([`casplan.py`](../runs/cascade-sizes/casplan.py)) also starts from those files' measured scores and from the 14.31 GB file's types, and its budget is for the whole file.
 
 ## 2. The whole method on a small model
 
@@ -106,8 +110,14 @@ against a BF16 file you converted from the original weights.
   public tasks from [UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal) and wikitext-2. We keep the jobs private so that the test set they belong to stays useful. You can make
   prices of your own with [`runs/prices/prices.sh`](../runs/prices/prices.sh) as a guide or with `wicktrim make --prompts`, but they will not equal ours.
 - **What that means for scores.** None of the 163 questions we judge finished models on was used for the prices, but some tuning questions are of
-  the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine, neither
-  of which any step had read.
+  the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine. The prices
+  and the rounding never read either.
+- **The Glimmer plans did lean on the Wikipedia test text.** Their prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
+  ([script](../runs/glimmer-layer-check/glimprobe.sh)). So Glimmer's Wikipedia scores may look a little better than on text we never used. Its code scores don't have this problem.
+- **Cascade's layer check used another part.** Its single layers were scored on wikitext-2's validation part ([script](../runs/cascade-14gb/casround.sh)), which shares no
+  paragraph with the test part. The 14.31 GB plan used nothing from the test part. The three mixed files (15.19, 16.00 and 17.00 GB) used four numbers from it, the finished files'
+  own scores, to weigh one type against another ([`casplan.py`](../runs/cascade-sizes/casplan.py)). With those files' code scores in their place, the 15.19 GB plan comes out the same, and 9 and 18 of
+  the 46 weights change in the other two.
 - **The Qwen 4 prices were measured on another version.** They come from Qwen 4 35B-A3B Uncensored. The plans were then used on Qwen's own
   weights. Its joining matrices were raised to 8 bits or more afterwards, outside the plan.
 - **Half of the rounding text is our own source code.** The rounding read 24 pieces of wikitext-2's train part and 24 of [Bob](https://github.com/MouseWurX/Bob)'s source, fetched at a fixed

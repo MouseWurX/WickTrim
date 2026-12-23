@@ -1,0 +1,115 @@
+{
+ "15": {
+  "bytes": 15186329216,
+  "priced": 0.096,
+  "Q2_0": [
+   "blk.10.ffn_down_exps.weight",
+   "blk.15.ffn_down_exps.weight",
+   "blk.17.ffn_down_exps.weight",
+   "blk.20.ffn_down_exps.weight",
+   "blk.22.ffn_down_exps.weight",
+   "blk.24.ffn_down_exps.weight",
+   "blk.24.ffn_up_exps.weight",
+   "blk.27.ffn_down_exps.weight",
+   "blk.27.ffn_up_exps.weight",
+   "blk.29.ffn_down_exps.weight",
+   "blk.31.ffn_down_exps.weight",
+   "blk.31.ffn_up_exps.weight",
+   "blk.34.ffn_down_exps.weight",
+   "blk.36.ffn_down_exps.weight",
+   "blk.38.ffn_down_exps.weight",
+   "blk.49.ffn_down_exps.weight",
+   "blk.51.ffn_down_exps.weight",
+   "blk.6.ffn_down_exps.weight"
+  ],
+  "IQ4_NL": [
+   "blk.1.ffn_down_exps.weight",
+   "blk.10.ffn_up_exps.weight",
+   "blk.6.ffn_up_exps.weight",
+   "blk.8.ffn_up_exps.weight"
+  ]
+ },
+ "16": {
+  "bytes": 16004513408,
+  "priced": 0.0774,
+  "Q2_0": [
+   "blk.10.ffn_down_exps.weight",
+   "blk.15.ffn_down_exps.weight",
+   "blk.17.ffn_down_exps.weight",
+   "blk.20.ffn_down_exps.weight",
+   "blk.22.ffn_down_exps.weight",
+   "blk.24.ffn_down_exps.weight",
+   "blk.24.ffn_up_exps.weight",
+   "blk.27.ffn_down_exps.weight",
+   "blk.29.ffn_down_exps.weight",
+   "blk.31.ffn_down_exps.weight",
+   "blk.34.ffn_down_exps.weight",
+   "blk.38.ffn_down_exps.weight",
+   "blk.6.ffn_down_exps.weight"
+  ],
+  "IQ4_NL": [
+   "blk.1.ffn_down_exps.weight",
+   "blk.10.ffn_up_exps.weight",
+   "blk.45.ffn_up_exps.weight",
+   "blk.6.ffn_up_exps.weight",
+   "blk.8.ffn_up_exps.weight"
+  ]
+ },
+ "17": {
+  "bytes": 17002299008,
+  "priced": 0.059,
+  "Q2_0": [
+   "blk.15.ffn_down_exps.weight",
+   "blk.22.ffn_down_exps.weight",
+   "blk.24.ffn_down_exps.weight",
+   "blk.27.ffn_down_exps.weight",
+   "blk.29.ffn_down_exps.weight",
+   "blk.31.ffn_down_exps.weight",
+   "blk.6.ffn_down_exps.weight"
+  ],
+  "IQ4_NL": [
+   "blk.1.ffn_down_exps.weight",
+   "blk.10.ffn_up_exps.weight",
+   "blk.13.ffn_up_exps.weight",
+   "blk.45.ffn_up_exps.weight",
+   "blk.51.ffn_up_exps.weight",
+   "blk.6.ffn_up_exps.weight",
+   "blk.8.ffn_up_exps.weight"
+  ]
+ },
+ "18": {
+  "bytes": 17980128896,
+  "priced": 0.0447,
+  "Q2_0": [
+   "blk.22.ffn_down_exps.weight",
+   "blk.24.ffn_down_exps.weight",
+   "blk.6.ffn_down_exps.weight"
+  ],
+  "IQ4_NL": [
+   "blk.1.ffn_down_exps.weight",
+   "blk.1.ffn_up_exps.weight",
+   "blk.10.ffn_down_exps.weight",
+   "blk.10.ffn_up_exps.weight",
+   "blk.13.ffn_down_exps.weight",
+   "blk.13.ffn_up_exps.weight",
+   "blk.15.ffn_up_exps.weight",
+   "blk.17.ffn_up_exps.weight",
+   "blk.22.ffn_up_exps.weight",
+   "blk.3.ffn_down_exps.weight",
+   "blk.3.ffn_up_exps.weight",
+   "blk.31.ffn_up_exps.weight",
+   "blk.34.ffn_up_exps.weight",
+   "blk.36.ffn_up_exps.weight",
+   "blk.38.ffn_up_exps.weight",
+   "blk.40.ffn_up_exps.weight",
+   "blk.43.ffn_up_exps.weight",
+   "blk.45.ffn_up_exps.weight",
+   "blk.47.ffn_up_exps.weight",
+   "blk.49.ffn_up_exps.weight",
+   "blk.51.ffn_up_exps.weight",
+   "blk.6.ffn_up_exps.weight",
+   "blk.8.ffn_down_exps.weight",
+   "blk.8.ffn_up_exps.weight"
+  ]
+ }
+}

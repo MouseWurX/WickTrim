@@ -40,7 +40,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 28 | [Cascade 3 with IQ4_NL experts](#28-cascade-3-with-iq4_nl-experts) | Nemotron-Labs Cascade 3 30B | 22 Dec | **better** for our rounding; llama.cpp's IQ4_NL beats our 17.98 GB file for 0.9 GB more |
 | 29 | [Glimmer beside public GSQ-RCO files](#29-glimmer-beside-public-gsq-rco-files) | Muse Glimmer 1.5 30B | 23 Dec | **better** than ISTA DASLab's, **worse** than Xylolabs' |
 | 30 | [Qwen 4 beside public GSQ-RCO files](#30-qwen-4-beside-public-gsq-rco-files) | Qwen 4 35B-A3B | 23 Dec | **better** at the same size of model part, **level** with ISTA DASLab's at the same room on the card, **worse** on code than Xylolabs' next size |
-| 31 | [Cascade 3 at in-between sizes](#31-cascade-3-at-in-between-sizes) | Nemotron-Labs Cascade 3 30B | 23 Dec | **better** than public files of 16 and 17 GB; measured, not released |
+| 31 | [Cascade 3 at in-between sizes](#31-cascade-3-at-in-between-sizes) | Nemotron-Labs Cascade 3 30B | 23 Dec | **better** than public files of 16 and 17 GB; released |
 | 32 | [The same mix at 18 GB](#32-the-same-mix-at-18-gb) | Nemotron-Labs Cascade 3 30B | 23 Dec | **no gain** over our 17.98 GB file |
 
 ## 1. Better rounding on trellis codes
@@ -565,8 +565,10 @@ the same size stood beside them, in one run on one A100.
 - **At 16 GB, 38% less drift** than netprojects' file on wikitext and 24% less on code.
 - **At 17 GB, 26% less** than Xylolabs' file on wikitext and 30% less on code, and 22% and 42% less than FiskQ's.
 - **At 15.2 GB** we found no public file to compare with. It drifts 9% less than our 14.31 GB file on wikitext and 12% less on code, for 0.9 GB more.
-- **The last gigabyte matters most.** Even llama.cpp's own 17.98 GB file (0.0747) is a little closer on wikitext than our 17 GB mix, so take an 18 GB file wherever it fits.
-- Each mix got 9 of 10 short questions right, and none of its 4 long replies looped. They write as fast as our 17.98 GB file. They are measured but not released.
+- **The last gigabyte matters most.** Even llama.cpp's own 17.98 GB file (0.0747) is about level with our 17 GB mix on wikitext (0.0778), and slightly closer. So the three are for people who can't fit an 18 GB file.
+- Each mix got 9 of 10 short questions right, and none of its 4 long replies looped. They write as fast as our 17.98 GB file.
+- **All three are released** on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF). Their plans can be
+  [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans), and the script, plans and raw scores are in [`runs/cascade-sizes`](../runs/cascade-sizes).
 
 ## 32. The same mix at 18 GB
 
@@ -577,7 +579,7 @@ In the same run, a fourth mix had the bytes of our 17.98 GB file, which keeps ev
 | 17.98 GB | **ours, every expert at MXFP4** | **0.0526 ± 0.0008** | 89.9% | 0.0243 ± 0.0009 |
 | 17.98 GB | the mix | 0.0556 ± 0.0008 | 89.8% | 0.0233 ± 0.0008 |
 
-**No gain.** The mix drifts 6% more on wikitext and is level on code. The planner had expected 0.0447. All four mixes drifted 18% to 32% more than their prices said.
+**No gain, not released.** The mix drifts 6% more on wikitext and is level on code. The planner had expected 0.0447. All four mixes drifted 18% to 32% more than their prices said.
 
 ## Tried, with no result
 
