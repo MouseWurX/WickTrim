@@ -1,5 +1,7 @@
 # News
 
+- **23 December 2026.** Four more sizes of [Mistral 5 Nano "NemoChonk" 95B](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF): 27.32, 33.99, 39.99 and 45.92 GB. On fresh text the 27 and 40 GB files are closer than Xylolabs' GSQ-RCO files and
+  0.9 and 1.4 GB smaller, though at 3 bits the lead on code is only 4% to 5% ([study 37](studies.md#37-nemochonk-with-smaller-types-outside-the-experts), [study 38](studies.md#38-three-bigger-sizes-of-nemochonk)).
 - **23 December 2026.** The program now stops before the long rounding when its plan would lose to the file you want to beat ([how](method.md)). It also tests on source code. On Qwen3 0.6B
   the plan passed and the file came out 42% to 46% closer than the one from llama.cpp's planner, but writes slower ([study 36](studies.md#36-the-program-with-the-stop-check)).
 - **23 December 2026.** Four more sizes of [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF): 24.08, 25.09, 27.24 and 29.40 GB, 49% to 62% closer than llama.cpp's files with the same small matrices.

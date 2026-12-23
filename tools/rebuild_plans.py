@@ -22,8 +22,9 @@ import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS, RUNS = os.path.join(HERE, "src", "wicktrim", "scripts"), os.path.join(HERE, "runs")
-sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(RUNS, "cascade-sizes")]
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(RUNS, "cascade-sizes"), os.path.join(RUNS, "nemochonk-sizes")]
 import casplan  # noqa: E402
+import plan as nemoplan  # noqa: E402
 from gguf_types import tensor_types  # noqa: E402
 
 BITS = {"IQ2_XXS": 2.0625, "IQ2_S": 2.5625, "IQ3_XXS": 3.0625, "IQ3_S": 3.4375, "IQ4_XS": 4.25, "Q4_K": 4.5, "Q5_K": 5.5, "Q6_K": 6.5625, "Q8_0": 8.5}
@@ -57,6 +58,8 @@ SIZES = [(MIXES + "15GB-R-MXFP4.gguf", "15", 15.2), (MIXES + "16GB-R-MXFP4.gguf"
 # NemoChonk: the experts get the bytes that the experts of Xylolabs' 2-bit file take
 NEMO = "https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF/resolve/fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c/NemoChonk-Nano-95B-A7B-Preview-"
 NEMOCHONK = [(NEMO + "WICK-2-R-IQ2_XXS.gguf", 24360517632, "nemochonk-2bit/WICK-2-IQ2_XXS.txt")]
+# its bigger sizes, mixed from finished pieces: published file, its name in runs/nemochonk-sizes. The 27.3 GB file has the 29.8 GB one's experts, and the 40 GB one has every expert at IQ3_XXS
+NEMO_SIZES = [(NEMO.replace("fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c", "a6068640addad23cc457b432fe3ea64ccf567d88") + name, size) for name, size in (("WICK-34GB-R-IQ2_M.gguf", "34"), ("WICK-46GB-R-IQ3_M.gguf", "46"))]
 
 
 def run(script, *args):
@@ -134,6 +137,12 @@ def main():
             differ = sum(plan[n].upper() != there[n] for n in plan)
             wrong += differ
             print(f"{os.path.basename(url)}: {differ} of {len(plan)} planned weights differ (budget {b:,} bytes)")
+    plans = nemoplan.plans()
+    for url, size in NEMO_SIZES:
+        there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else nemoplan.used(size)
+        differ = sum(t != there[n] for n, t in plans[size].items())
+        wrong += differ
+        print(f"{os.path.basename(url)}: {differ} of {len(plans[size])} planned weights differ (budget {nemoplan.SIZES[size]:,} bytes for the whole file)")
     with open(os.path.join(RUNS, "cascade-sizes", "plans.json")) as f:
         kept = json.load(f)
     for url, name, gb in SIZES:

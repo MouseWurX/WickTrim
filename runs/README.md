@@ -31,6 +31,9 @@ those tools are now [`src/wicktrim/scripts`](../src/wicktrim/scripts).
 | Cascade 3 30B | WICK-18GB-R MXFP4, WICK-23GB-R Q5_0 | none: every expert has one type | [cascade-18-23gb](cascade-18-23gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-18-23gb-wiki.tsv), [code](scores/cascade-18-23gb-code.tsv): R-18, R-23 |
 | Cascade 3 30B | WICK-19GB-R IQ4_NL | none: every expert has one type | [cascade-19gb](cascade-19gb) | [`2e7aca3b`](https://github.com/MouseWurX/Bob/commit/2e7aca3b2f95c60098d73b50f1986bff7f8f3cbd) | [wiki](scores/cascade-iq4nl-wiki.tsv), [code](scores/cascade-iq4nl-code.tsv): R-NL |
 | NemoChonk Nano 95B-A7B | WICK-2-R IQ2_XXS | [prices/nemochonk](prices/nemochonk), corrected with its own layer check | [nemochonk-2bit](nemochonk-2bit) | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e), first half [`9ae1aa15`](https://github.com/MouseWurX/Bob/commit/9ae1aa15eeb2b18da549c77235ad99ad19ffbd55) and [`20871e1c`](https://github.com/MouseWurX/Bob/commit/20871e1c0fb0dc66566905a513e689e026286647) | [wiki](scores/nemochonk-2bit-wiki.tsv), [code](scores/nemochonk-2bit-code.tsv): WICK-R |
+| NemoChonk Nano 95B-A7B | WICK-27GB-R IQ2_XXS | the 29.8 GB file's experts; the rest is mix S3 of [nemosmall.py](nemochonk-sizes/nemosmall.py), chosen from [parts.json](nemochonk-sizes/parts.json) | [nemosmall.sh](nemochonk-sizes/nemosmall.sh), llama.cpp's rounding outside the experts | [`9a9548f2`](https://github.com/MouseWurX/WickTrim/commit/9a9548f21ce7e7c73c7c5aa61f6e8e1d112b4938) (WickTrim) | [fresh text](nemochonk-sizes/result.json): S3 |
+| NemoChonk Nano 95B-A7B | WICK-34GB-R IQ2_M, WICK-46GB-R IQ3_M | [prices/nemochonk](prices/nemochonk), planned by [plan.py](nemochonk-sizes/plan.py) | [nemoladder.sh](nemochonk-sizes/nemoladder.sh); the 34 GB file joined by [nemo34.sh](nemochonk-sizes/nemo34.sh) | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e), the join [`9a9548f2`](https://github.com/MouseWurX/WickTrim/commit/9a9548f21ce7e7c73c7c5aa61f6e8e1d112b4938) (WickTrim) | [fresh text](nemochonk-sizes/result.json): OURS-34, OURS-46; [wiki](scores/nemochonk-sizes-wiki.tsv), [code](scores/nemochonk-sizes-code.tsv): W-46 |
+| NemoChonk Nano 95B-A7B | WICK-40GB-R IQ3_XXS | none: every expert has one type | [nemoladder.sh](nemochonk-sizes/nemoladder.sh) | [`ec64894b`](https://github.com/MouseWurX/Bob/commit/ec64894ba6223351f53a36bc6bd41a1127ce882e) | [fresh text](nemochonk-sizes/result.json): OURS-40; [wiki](scores/nemochonk-sizes-wiki.tsv), [code](scores/nemochonk-sizes-code.tsv): POOL3 |
 
 In every score table the columns are: name, mean KL divergence from the full model, its error, how often both models pick the same next
 word (%), and the perplexity ratio. STOCK rows are llama.cpp's own files at the same type. The Glimmer IQ4_XS row of `glimmer-4-5bit` is
@@ -46,6 +49,9 @@ In `qwen4-in-between`, STOCK is llama.cpp's file with our joining matrices, T8 m
 
 In `nemochonk-2bit`, PROBE-n is layer n squeezed alone, PLAN is the plan with llama.cpp's rounding, and "jobs" in `result.json` is a score on our private job text, of the same kind as the text behind the prices.
 Its step `x_to_hess.py` is [in Bob](https://github.com/MouseWurX/Bob/blob/ec64894ba6223351f53a36bc6bd41a1127ce882e/app/model-lab/forge/pod/trellis/x_to_hess.py).
+
+In `nemochonk-sizes`, PROBE-n is layer n squeezed alone to IQ3_XXS and UP-n only its up experts, POOL3 is every expert at IQ3_XXS with our rounding, STOCK the same with llama.cpp's, and W-41 is a mix we did not publish
+([study 38](../docs/studies.md#38-three-bigger-sizes-of-nemochonk)). S1 and S2 in `result.json` were not published either ([study 37](../docs/studies.md#37-nemochonk-with-smaller-types-outside-the-experts)). `types/` lists every weight's type, read from the published files.
 
 ## How to read these scripts
 

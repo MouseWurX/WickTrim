@@ -46,6 +46,8 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 34 | [Two files on fresh text](#34-two-files-on-fresh-text) | Muse Glimmer 1.5 30B, NemoChonk Nano 95B-A7B | 23 Dec | NemoChonk **better** than both rivals' 2-bit files; Glimmer **worse** than Xylolabs', **better** than ISTA DASLab's |
 | 35 | [Four more sizes of Qwen 4](#35-four-more-sizes-of-qwen-4) | Qwen 4 35B-A3B | 23 Dec | **better** than llama.cpp's at all four, two of them slower; ahead of ISTA DASLab's on wikitext, **worse** on code than Xylolabs' slightly bigger files |
 | 36 | [The program with the stop check](#36-the-program-with-the-stop-check) | Qwen3 0.6B | 23 Dec | closer on text and code, but **slower** than the file from llama.cpp's planner |
+| 37 | [NemoChonk with smaller types outside the experts](#37-nemochonk-with-smaller-types-outside-the-experts) | NemoChonk Nano 95B-A7B | 23 Dec | **better** than Xylolabs' 2-bit file, and 0.9 GB smaller; released |
+| 38 | [Three bigger sizes of NemoChonk](#38-three-bigger-sizes-of-nemochonk) | NemoChonk Nano 95B-A7B | 23 Dec | **better** at 40 GB than two makers' 41.4 GB files; no rival scored near 34 or 46 GB; released |
 
 ## 1. Better rounding on trellis codes
 
@@ -694,6 +696,63 @@ plan would win. The file to beat was the one from llama.cpp's own planner. Qwen3
   bytes, both with ordinary rounding, that plan was 7% closer than the planner's on wikitext and 10% on code. On three layers the rounding took off another 26% and 24%.
 - **Its forecast was too careful.** It expected 0.379 and 0.297 for the finished file.
 - **On wikitext alone, study 25 did better** (0.218), where the program read nothing but wikitext. This plan has to serve code too. We did not score study 25's file on code.
+
+## 37. NemoChonk with smaller types outside the experts
+
+Our 29.83 GB file of [study 33](#33-nemochonk-at-2-bits) keeps everything outside its experts at Q8_0, 5.4 GB in all. First we measured what those parts cost at lower types, one part at a time, with the experts as
+Mistral ships them. KLD on wikitext-2, against the same model with all of these parts at Mistral's full size (at Q8_0 all together cost 0.0016):
+
+| Part | Now | at Q5_K | at IQ4_XS | at IQ3_XXS |
+|---|---|---|---|---|
+| Mixing attention | 2.09 GB | 0.0029 | 0.0079 | 0.0272 |
+| Output | 0.86 GB | 0.0011 | 0.0050 | 0.0276 |
+| Embeddings | 0.86 GB | 0.0011 | 0.0012 | **0.0019** |
+| Shared experts | 0.75 GB | 0.0027 | 0.0071 | 0.0281 |
+| Dense layers | 0.32 GB | 0.0015 | 0.0034 | |
+| Plain attention | 0.23 GB | 0.0023 | 0.0059 | |
+| Joining matrices | 0.14 GB | 0.0030 | 0.0084 | |
+| Small attention parts | 0.03 GB | 0.0010 | 0.0011 | |
+
+Then we made three mixes with the same experts and scored them on the fresh texts of [study 34](#34-two-files-on-fresh-text), 32 pieces of 2,048 tokens each:
+
+| Download | File | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|---|
+| 26.76 GB | Unsloth, UD-IQ2_XXS | 0.2629 ± 0.0032 | 0.3355 ± 0.0049 | 0.2456 ± 0.0038 |
+| 27.32 GB | **WickTrim, released** | **0.1280 ± 0.0016** | **0.2145 ± 0.0035** | **0.1711 ± 0.0029** |
+| 27.56 GB | mix 2 | 0.1213 ± 0.0016 | 0.2083 ± 0.0034 | 0.1648 ± 0.0028 |
+| 27.86 GB | mix 1 | 0.1175 ± 0.0015 | 0.2035 ± 0.0033 | 0.1644 ± 0.0028 |
+| 28.21 GB | Xylolabs, IQ2_XXS | 0.1331 ± 0.0019 | 0.8383 ± 0.0081 | 0.5261 ± 0.0061 |
+| 29.83 GB | WickTrim, everything else at Q8_0 | 0.1143 ± 0.0015 | 0.1997 ± 0.0033 | 0.1596 ± 0.0028 |
+
+- **Smaller than Xylolabs' file by 0.9 GB and closer on all three texts**, by 4%, 74% and 67%. It is 0.6 GB bigger than Unsloth's and 51%, 36% and 30% closer.
+- **It was picked on these texts**: the smallest of the three mixes that beat Xylolabs' file by 2% on each. So the 4% on Wikipedia may be partly luck.
+- **2.5 GB saved for 12%, 7% and 7% more drift** than our 29.83 GB file. It also writes 18% faster, 105 against 89 tokens a second on one A100.
+- **The embeddings can go to 3 bits for almost nothing. The output can't**: at IQ3_XXS it costs 15 times as much.
+- It got 10 of 10 short questions right, but 1 of its 4 long replies got stuck repeating itself. The 29.83 GB file had none.
+- Time ran out before the last six of 28 part tests, the routers among them. These parts have llama.cpp's ordinary rounding. Ours on them is unproven in our lab, as we have yet to test.
+- Scripts and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes) (`nemorest.sh`, `parts.json`, `nemosmall.sh`, `result.json`).
+
+## 38. Three bigger sizes of NemoChonk
+
+Every expert was rounded once at IQ3_XXS. With the rounded 2-bit experts of study 33 and the experts as Mistral ships them (MXFP4), that makes three pools, and a plan picks from them for each size. Everything else stays at Q8_0.
+The same fresh texts; the 29.83 GB file scored the same as in study 34, so both runs are one test.
+
+| Download | File | KLD, Wikipedia | KLD, C code | KLD, other code | Writing speed |
+|---|---|---|---|---|---|
+| 33.99 GB | **WickTrim, IQ2_M size** | **0.0709 ± 0.0010** | **0.1438 ± 0.0026** | **0.1084 ± 0.0020** | 86 tokens a second |
+| 39.99 GB | **WickTrim, IQ3_XXS size** | **0.0322 ± 0.0005** | **0.0760 ± 0.0016** | **0.0573 ± 0.0013** | 84 |
+| 41.38 GB | Xylolabs, IQ3_XXS | 0.0372 ± 0.0006 | 0.0793 ± 0.0016 | 0.0604 ± 0.0012 | |
+| 41.40 GB | Unsloth, UD-IQ3_XXS | 0.0509 ± 0.0009 | 0.0887 ± 0.0017 | 0.0615 ± 0.0014 | |
+| 45.92 GB | **WickTrim, IQ3_M size** | **0.0187 ± 0.0003** | **0.0478 ± 0.0011** | **0.0347 ± 0.0008** | 90 |
+
+- **At 3 bits, 1.4 GB smaller than Xylolabs' file and 13%, 4% and 5% closer.** The two leads on code are only just past both margins of error together. Against Unsloth's file it is 37%, 14% and 7%.
+- **The 40 GB file has no plan.** Every expert is at IQ3_XXS. A planned mix of 41.37 GB came out about level with it on our usual texts (0.0313 and 0.0391, against 0.0287 and 0.0395), so we kept the smaller file.
+  llama.cpp's rounding with the same types scored 0.0895 and 0.0830 there, so the rounding took off 68% and 52%.
+- **We scored no other maker's file near 34 or 46 GB**, so those two have nothing to be better than.
+- **Each got 10 of 10 short questions right.** The 34 GB file got stuck repeating itself in 1 of 4 long replies, the other two in none.
+- **Speeds** are the middle of three rounds in turns on one A100, against each other. We timed no plain file and no rival there.
+- The prices were off by up to 78 times between layers, against a limit of 8, and were corrected with eight layers before any plan, as in study 33. Those layers were scored on our two usual texts, so go by the fresh scores.
+- The 34 and 46 GB plans can be [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes).
 
 ## Tried, with no result
 

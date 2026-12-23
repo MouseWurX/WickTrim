@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the README's graphs from docs/results.json: one for each model, ours and llama.cpp's files as two lines.
+"""Draw the README's graphs from docs/results.json: one for each model, ours and llama.cpp's files as two lines (for NemoChonk, ours and two other makers').
 
     python tools/figure.py
 
@@ -49,11 +49,36 @@ def draw(model):
     return "\n".join(out) + "\n</svg>\n"
 
 
+def draw_makers(model):
+    """several makers' files, each maker's sizes joined up; the numbers stand beside the points, [x, y] from them"""
+    X, Y = lambda gb: 90 + (gb - 26) / (47 - 26) * 630, lambda v: 380 - v / 0.28 * 250
+    ink = {OURS: OURS_INK, "#b06a00": "#8a5300"}
+    said = "; ".join(f"{m['name']}: " + ", ".join(f"{gb:g} GB {v:.3f}" for gb, v, *_ in m["files"]) for m in model["makers"])
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">',
+           f"<title>{escape(model['name'])}: error on Wikipedia text compared with the full model, lower is better. {said}.</title>", f'<rect width="760" height="440" rx="8" fill="{PAGE}"/>',
+           text(24, 36, f"{model['name']}: error on Wikipedia text, by file size", 19, anchor="start", bold=True), text(24, 60, "Compared with the full model. Lower is better.", ink=SOFT, anchor="start")]
+    x = 32
+    for m in reversed(model["makers"]):
+        out += [f'<circle cx="{x}" cy="84" r="6" fill="{m["ink"]}"/>', text(x + 15, 89, m["name"], anchor="start")]
+        x += len(m["name"]) * 8 + 50
+    for v in (0, 0.1, 0.2):
+        out += [f'<line x1="84" x2="736" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{GRID if v else "#8a7f7a"}"/>', text(74, Y(v) + 5, f"{v:g}", 13, SOFT, "end")]
+    out += [text(X(gb), 402, f"{gb} GB", 14, SOFT) for gb in (28, 32, 36, 40, 44)] + [text(410, 426, "Download size", 13, SOFT)]
+    for m in model["makers"]:
+        out.append(f'<polyline points="{" ".join(f"{X(gb):.1f},{Y(v):.1f}" for gb, v, *_ in m["files"])}" fill="none" stroke="{m["ink"]}" stroke-width="3" stroke-linejoin="round"/>')
+    for m in model["makers"]:
+        for gb, v, dx, dy in m["files"]:
+            out += [f'<circle cx="{X(gb):.1f}" cy="{Y(v):.1f}" r="6" fill="{m["ink"]}" stroke="{PAGE}" stroke-width="2"/>', text(X(gb) + dx, Y(v) + dy, f"{v:.3f}", 14, ink.get(m["ink"], m["ink"]), bold=m["ink"] == OURS)]
+    return "\n".join(out) + "\n</svg>\n"
+
+
 if __name__ == "__main__":
     with open(os.path.join(DOCS, "results.json"), encoding="utf-8") as f:
-        models = json.load(f)["models"]
+        results = json.load(f)
     os.makedirs(os.path.join(DOCS, "graphs"), exist_ok=True)
-    for model in models:
+    for model in results["models"]:
         with open(os.path.join(DOCS, "graphs", model["file"] + ".svg"), "w", encoding="utf-8", newline="\n") as f:
             f.write(draw(model))
         print(alt(model))
+    with open(os.path.join(DOCS, "graphs", "nemochonk.svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(draw_makers(results["nemochonk"]))

@@ -1,0 +1,238 @@
+{
+ "files": {
+  "XYLO-IQ2_XXS": {
+   "who": "Xylolabs",
+   "gb": 28.206656,
+   "wiki-new": {
+    "kld": 0.133125,
+    "pm": 0.001866,
+    "top": 85.102
+   },
+   "code-c": {
+    "kld": 0.838259,
+    "pm": 0.008101,
+    "top": 75.58
+   },
+   "code-more": {
+    "kld": 0.526117,
+    "pm": 0.00614,
+    "top": 80.886
+   }
+  },
+  "UNSLOTH-IQ2_XXS": {
+   "who": "Unsloth",
+   "gb": 26.760020512,
+   "wiki-new": {
+    "kld": 0.262891,
+    "pm": 0.003229,
+    "top": 79.39
+   },
+   "code-c": {
+    "kld": 0.3355,
+    "pm": 0.004911,
+    "top": 86.437
+   },
+   "code-more": {
+    "kld": 0.245552,
+    "pm": 0.00381,
+    "top": 87.326
+   }
+  },
+  "XYLO-IQ3_XXS": {
+   "who": "Xylolabs",
+   "gb": 41.37851488,
+   "wiki-new": {
+    "kld": 0.037184,
+    "pm": 0.000579,
+    "top": 91.654
+   },
+   "code-c": {
+    "kld": 0.079331,
+    "pm": 0.001557,
+    "top": 93.698
+   },
+   "code-more": {
+    "kld": 0.060437,
+    "pm": 0.001206,
+    "top": 94.0
+   }
+  },
+  "UNSLOTH-IQ3_XXS": {
+   "who": "Unsloth",
+   "gb": 41.400149536,
+   "wiki-new": {
+    "kld": 0.050899,
+    "pm": 0.000886,
+    "top": 90.921
+   },
+   "code-c": {
+    "kld": 0.088737,
+    "pm": 0.001746,
+    "top": 93.573
+   },
+   "code-more": {
+    "kld": 0.061463,
+    "pm": 0.001443,
+    "top": 94.187
+   }
+  },
+  "OURS-29.8": {
+   "who": "ours",
+   "gb": 29.82742832,
+   "wiki-new": {
+    "kld": 0.114293,
+    "pm": 0.001521,
+    "top": 85.863
+   },
+   "code-c": {
+    "kld": 0.199672,
+    "pm": 0.003323,
+    "top": 89.761
+   },
+   "code-more": {
+    "kld": 0.159632,
+    "pm": 0.002788,
+    "top": 90.298
+   }
+  },
+  "S1": {
+   "who": "ours",
+   "gb": 27.864490432,
+   "wiki-new": {
+    "kld": 0.117464,
+    "pm": 0.001522,
+    "top": 85.291
+   },
+   "code-c": {
+    "kld": 0.203488,
+    "pm": 0.003346,
+    "top": 89.541
+   },
+   "code-more": {
+    "kld": 0.164386,
+    "pm": 0.002834,
+    "top": 90.042
+   }
+  },
+  "S2": {
+   "who": "ours",
+   "gb": 27.557781952,
+   "wiki-new": {
+    "kld": 0.121345,
+    "pm": 0.001575,
+    "top": 85.191
+   },
+   "code-c": {
+    "kld": 0.208253,
+    "pm": 0.003394,
+    "top": 89.385
+   },
+   "code-more": {
+    "kld": 0.164824,
+    "pm": 0.002772,
+    "top": 89.742
+   }
+  },
+  "S3": {
+   "who": "ours",
+   "gb": 27.320278976,
+   "wiki-new": {
+    "kld": 0.127962,
+    "pm": 0.001647,
+    "top": 84.748
+   },
+   "code-c": {
+    "kld": 0.214509,
+    "pm": 0.003473,
+    "top": 89.159
+   },
+   "code-more": {
+    "kld": 0.171082,
+    "pm": 0.002874,
+    "top": 89.638
+   }
+  },
+  "OURS-34": {
+   "who": "ours",
+   "gb": 33.992372192,
+   "wiki-new": {
+    "kld": 0.070938,
+    "pm": 0.001034,
+    "top": 88.664
+   },
+   "code-c": {
+    "kld": 0.143822,
+    "pm": 0.002617,
+    "top": 91.587
+   },
+   "code-more": {
+    "kld": 0.10835,
+    "pm": 0.002045,
+    "top": 92.137
+   }
+  },
+  "OURS-40": {
+   "who": "ours",
+   "gb": 39.994421216,
+   "wiki-new": {
+    "kld": 0.032168,
+    "pm": 0.000544,
+    "top": 92.397
+   },
+   "code-c": {
+    "kld": 0.075953,
+    "pm": 0.001555,
+    "top": 94.104
+   },
+   "code-more": {
+    "kld": 0.057274,
+    "pm": 0.001279,
+    "top": 94.306
+   }
+  },
+  "OURS-46": {
+   "who": "ours",
+   "gb": 45.920972992,
+   "wiki-new": {
+    "kld": 0.018727,
+    "pm": 0.000318,
+    "top": 94.141
+   },
+   "code-c": {
+    "kld": 0.047813,
+    "pm": 0.001091,
+    "top": 95.235
+   },
+   "code-more": {
+    "kld": 0.034742,
+    "pm": 0.000833,
+    "top": 95.726
+   }
+  }
+ },
+ "same_test": true,
+ "mixes": {
+  "S1": {
+   "output": "Q5_K",
+   "embeddings": "IQ3_XXS",
+   "shared experts": "Q5_K",
+   "dense layers": "Q5_K",
+   "mixing attention": "Q5_K"
+  },
+  "S2": {
+   "output": "Q5_K",
+   "embeddings": "IQ3_XXS",
+   "shared experts": "Q5_K",
+   "dense layers": "Q5_K",
+   "mixing attention": "IQ4_XS"
+  },
+  "S3": {
+   "output": "Q5_K",
+   "embeddings": "IQ3_XXS",
+   "shared experts": "IQ4_XS",
+   "dense layers": "IQ4_XS",
+   "mixing attention": "IQ4_XS",
+   "plain attention": "Q5_K"
+  }
+ }
+}

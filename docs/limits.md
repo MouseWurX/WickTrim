@@ -8,7 +8,7 @@
   models on, but some are of the same kind. The Qwen 4 prices were measured on the Uncensored version of the model.
 - **The Glimmer plans leaned on the Wikipedia test text.** The layer check behind them used the same text that we score with, so their Wikipedia scores may look
   better for it. On fresh text the 3-bit file fell further behind Xylolabs' (18% on Wikipedia, against 6% before). The larger Glimmer files have no fresh score yet. NemoChonk's layer check used both of our usual texts,
-  so use its fresh scores. The three mixed Cascade files used only our finished files' total scores on it ([details](reproduce.md#what-you-cant-repeat-and-why)).
+  so use its fresh scores. Its 27.3 GB file was picked out of three on the fresh texts themselves, so its 4% lead over Xylolabs' on Wikipedia may be partly luck. The three mixed Cascade files used only our finished files' total scores on it ([details](reproduce.md#what-you-cant-repeat-and-why)).
 - **The rounding text is half code**, our own public source. A model that sees other text may gain less.
 - **The newest part of the plan is hardly tested.** The program now also plans the output head and the word embeddings, and keeps small matrices between layers
   (`hc_*` on Qwen 4) at 8 bits where there is room, all inside the same file size. It has done so on small models only, and is unproven in our lab, as we have
