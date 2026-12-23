@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo/wicktrim-icon.svg" width="72" alt="">
+
 # WickTrim
 
 **Squeeze a language model to an exact file size, and spend the bytes where they matter most.**
