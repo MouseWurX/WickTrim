@@ -25,7 +25,7 @@ Where to start reading: main() at the bottom, then recording_forward() (experts)
 layers) and read_text(), which runs one chunk forward and back.
 """
 
-import argparse, gc, subprocess, sys, json, os, re, time, types
+import argparse, contextlib, gc, subprocess, sys, json, os, re, time, types
 
 import torch
 import torch.nn.functional as F
@@ -829,6 +829,19 @@ def host_copies():
     torch.Tensor.to = to
 
 
+def off_card(m, kind="cuda"):
+    """while the model reads: what autograd saves for the backward pass waits in ordinary memory. Weights stay where they are"""
+    fixed = {p.untyped_storage().data_ptr() for p in m.parameters()}
+
+    def pack(t):
+        if t.device.type != kind or t.untyped_storage().data_ptr() in fixed:
+            return t
+        c = torch.empty(t.shape, dtype=t.dtype, pin_memory=kind == "cuda")
+        return t.device, c.copy_(t)
+
+    return torch.autograd.graph.saved_tensors_hooks(pack, lambda s: s if torch.is_tensor(s) else s[1].to(s[0]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -864,6 +877,11 @@ def main():
         "each position's last hidden state, its gradient at the word embedding, its word and its weight. Reads back to the embeddings, whatever --only says",
     )
     ap.add_argument("--no-out", action="store_true", help="H_in only (LDLQ/GPTQ), no backward pass")
+    ap.add_argument(
+        "--spare-card",
+        action="store_true",
+        help="keep what the backward pass needs in ordinary memory instead of on the card. The same sums, somewhat slower",
+    )
     ap.add_argument("--attn", default="sdpa", help="attention: sdpa (fused, little memory) or eager")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument(
@@ -978,9 +996,9 @@ def main():
             if name in seg_no_hin:
                 acc.setdefault(name, {"H_in": None, "H_out": None, "n": 0, "n_out": 0})
                 return
-            d = acc.setdefault(
-                name, {"H_in": torch.zeros(x.shape[1], x.shape[1], device=x.device), "H_out": None, "n": 0, "n_out": 0}
-            )
+            if name not in acc:  # made once: a wide layer's square is over half a GB
+                acc[name] = {"H_in": torch.zeros(x.shape[1], x.shape[1], device=x.device), "H_out": None, "n": 0, "n_out": 0}
+            d = acc[name]
             d["H_in"].addmm_(x.T, x)
             d["n"] += x.shape[0]
 
@@ -1162,7 +1180,8 @@ def main():
                 e = emb(x).detach().requires_grad_(late is None)  # a leaf that needs grad, so the backward hooks fire
                 if parts and first_pass[0]:
                     parts.on = True
-                logits = m(inputs_embeds=e, **ple_kw(x)).logits.float()
+                with off_card(m) if a.spare_card else contextlib.nullcontext():
+                    logits = m(inputs_embeds=e, **ple_kw(x)).logits.float()
                 if parts:
                     parts.on = False
                 if not torch.isfinite(logits).all():
@@ -1192,6 +1211,8 @@ def main():
                 if parts and first_pass[0]:
                     parts.keep(x[0], e, logits[0], w if wts is not None else torch.ones(a.ctx))
                 del loss, logits, e
+            if cuda and c == 0:
+                print(f"hess_hf: {tag}: most card memory in use {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB", flush=True)
             if c % 8 == 0 or c == n - 1:
                 print(f"hess_hf: {tag}: chunk {c + 1}/{n} ({time.time() - t0:.0f} s)", flush=True)
 

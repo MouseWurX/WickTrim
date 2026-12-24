@@ -81,6 +81,20 @@ def test_recomputing_the_solver_changes_no_gradient(folder, monkeypatch):
     assert torch.allclose(*out)
 
 
+def test_keeping_the_working_values_off_the_card_changes_no_gradient(folder):
+    import hess_hf
+
+    m, out, x = dory2.load(folder, dtype=torch.float32), [], torch.randint(0, 64, (1, 16))
+    [p.requires_grad_(False) for p in m.parameters()]
+    for kind in ("cuda", "cpu"):  # no card here: the first keeps everything in place, the second moves it all
+        e = m.get_input_embeddings()(x).detach().requires_grad_()
+        with hess_hf.off_card(m, kind):
+            y = m(inputs_embeds=e).logits
+        y.logsumexp(-1).sum().backward()
+        out.append(e.grad)
+    assert torch.equal(*out)
+
+
 def test_a_word_never_sees_a_later_one(folder):
     m = dory2.load(folder, dtype=torch.float32)
     x = torch.randint(0, 64, (1, 30))
