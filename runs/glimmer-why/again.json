@@ -1,0 +1,50 @@
+{
+ "what": {
+  "N-11": "the plan with ordinary rounding",
+  "NEW-QUARTER": "the same with a quarter of the layers rounded on the coder text",
+  "OLD-QUARTER": "the same with those layers from study 40's rounding"
+ },
+ "scores": {
+  "N-11": {
+   "wiki-new": {
+    "kld": 0.09178,
+    "pm": 0.001402,
+    "top": 88.288
+   },
+   "code-c": {
+    "kld": 0.086906,
+    "pm": 0.001866,
+    "top": 93.457
+   },
+   "code-more": {
+    "kld": 0.09719,
+    "pm": 0.001803,
+    "top": 91.966
+   }
+  },
+  "NEW-QUARTER": {
+   "wiki-new": {
+    "kld": 0.091398,
+    "pm": 0.00142,
+    "top": 88.429
+   },
+   "code-c": {
+    "kld": 0.080985,
+    "pm": 0.001752,
+    "top": 93.613
+   },
+   "code-more": {
+    "kld": 0.091939,
+    "pm": 0.001729,
+    "top": 92.333
+   }
+  },
+  "OLD-QUARTER": {
+   "wiki-new": {
+    "kld": 0.091119,
+    "pm": 0.001391,
+    "top": 88.481
+   }
+  }
+ }
+}
