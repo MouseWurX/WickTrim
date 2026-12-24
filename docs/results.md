@@ -160,7 +160,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 
 | Model | Files | Size |
 |---|---|---|
-| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | eight sizes with learned rounding; the Uncensored files are on the same page | 24.08, 25.09, 26.09, 27.24, 29.40, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
+| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | eight sizes with learned rounding; the earlier Uncensored files are in [the page's history](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF/tree/9569a501130546c9f4f009e5a29ca1a041265f5b) | 24.08, 25.09, 26.09, 27.24, 29.40, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
 | [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding, the smallest one also forward tuned | 11.50, 15.26, 16.94 and 19.81 GB |
 | [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | seven sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 15.19, 16.00, 17.00, 17.98, 18.90 and 22.57 GB |
 | [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) | five sizes with learned rounding | 27.32, 29.83, 33.99, 39.99 and 45.92 GB |

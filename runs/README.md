@@ -10,6 +10,14 @@ check us:
 
 What to expect from both, and what can't be repeated, is in [docs/reproduce.md](../docs/reproduce.md).
 
+## Where the runs kept their working files
+
+Most scripts name a work repository, `MouseWurX/<model>-WickTrim-work`, where a run saved its pieces. Its measurements and results are now
+in the `work/` folder of each model page on Hugging Face, and the work repositories are being retired. To run a script yourself, set
+`WORK_REPO` to a repository of your own where the script takes it. Some scripts also read files an earlier run left there, such as
+llama.cpp's own files, which you would have to make first. The Qwen 4 importance matrix is now `work/regular/imatrix.dat`: rename it to
+`imatrix.gguf`.
+
 ## Which run made which file
 
 The engine in every run is [Lamplight](https://github.com/MouseWurX/lamplight/tree/57d81b408243b808358ccfc7cb0db289322abdc4), our
