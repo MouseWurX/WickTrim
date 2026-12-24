@@ -103,6 +103,14 @@ def test_one_step_down():
     assert [pg.lower(o, t) for t in ("Q8_0", "IQ4_XS", "IQ3_XXS", "IQ2_XXS")] == ["IQ4_XS", "IQ2_XXS", "IQ2_XXS", "IQ2_XXS"]
 
 
+def test_the_corrected_table_keeps_the_weights_outside_the_layers(tmp_path):
+    """a Dory2 run stopped at its last step because the corrected table had lost the word embeddings and the output layer"""
+    t = tmp_path / "p.tsv"
+    t.write_text("# name\ttype\tbytes\tdrift\nblk.0.attn_q.weight\tQ4_K\t10\t0.1\noutput.weight\tQ4_K\t20\t0.2\ntoken_embd.weight\tQ4_K\t30\t0.3\n")
+    assert set(pg.read_err([t])) == {"blk.0.attn_q.weight"}
+    assert [l.split("\t")[0] for l in pg.outside([t])] == ["output.weight", "token_embd.weight"]
+
+
 def test_experts_are_their_own_half():
     n = [f"blk.{i}.{k}.weight" for i in range(6) for k in ("ffn_down_exps", "ffn_up_exps", "attn_q")]
     G = pg.Groups(n)
