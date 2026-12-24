@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 552" width="760" height="552" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
-<title>Glimmer 1.5 30B: error on Wikipedia text, lower is better. WickTrim: 10 GB 0.113, 11 GB 0.082, 13 GB 0.034, 14.5 GB 0.024, 16 GB 0.011, 18.5 GB 0.005; Xylolabs GSQ: 10 GB 0.118, 11 GB 0.085, 12 GB 0.056, 13 GB 0.031; ISTA DASLab: 8 GB 0.301, 9 GB 0.234, 10 GB 0.169, 11 GB 0.107; Unsloth: 10 GB 0.121, 11 GB 0.085, 12 GB 0.078, 13 GB 0.036, 14.5 GB 0.024, 18.5 GB 0.007; Xylolabs other: 11 GB 0.105, 12 GB 0.060, 13 GB 0.038, 14.5 GB 0.020, 16 GB 0.013, 18.5 GB 0.006; llama.cpp: own recipe not scored on this text yet.</title>
+<title>Glimmer 1.5 30B: error on Wikipedia text, lower is better. WickTrim: 10 GB 0.108, 11 GB 0.079, 13 GB 0.034, 14.5 GB 0.024, 16 GB 0.011, 18.5 GB 0.005; Xylolabs GSQ: 10 GB 0.118, 11 GB 0.085, 12 GB 0.056, 13 GB 0.031; ISTA DASLab: 8 GB 0.301, 9 GB 0.234, 10 GB 0.169, 11 GB 0.107; Unsloth: 10 GB 0.121, 11 GB 0.085, 12 GB 0.078, 13 GB 0.036, 14.5 GB 0.024, 18.5 GB 0.007; Xylolabs other: 11 GB 0.105, 12 GB 0.060, 13 GB 0.038, 14.5 GB 0.020, 16 GB 0.013, 18.5 GB 0.006; llama.cpp: own recipe not scored on this text yet.</title>
 <rect width="760" height="552" rx="8" fill="#fff4f0"/>
 <text x="24.0" y="36.0" font-size="19" fill="#1a1817" text-anchor="start" font-weight="700">Glimmer 1.5 30B: error on Wikipedia text</text>
 <text x="24.0" y="60.0" font-size="14" fill="#5b524e" text-anchor="start">By the graphics memory each file fills, on fresh text. Lower is better.</text>
@@ -15,7 +15,7 @@
 <polyline points="260.8,234.2 300.1,262.6 329.2,268.2 424.0,301.2 505.6,311.4 665.2,324.6" fill="none" stroke="#a0409a" stroke-width="2.5" stroke-linejoin="round"/>
 <polyline points="166.0,92.0 207.8,145.2 249.6,196.5 290.9,245.6" fill="none" stroke="#2f5fc4" stroke-width="2.5" stroke-linejoin="round"/>
 <polyline points="248.6,236.6 289.9,262.8 337.8,285.5 423.5,305.6" fill="none" stroke="#b06a00" stroke-width="2.5" stroke-linejoin="round"/>
-<polyline points="256.8,241.0 299.1,265.3 422.5,302.8 482.1,311.1 567.8,321.0 706.0,326.4" fill="none" stroke="#00889c" stroke-width="3.5" stroke-linejoin="round"/>
+<polyline points="256.8,244.3 299.1,267.4 422.5,302.8 482.1,311.1 567.8,321.0 706.0,326.4" fill="none" stroke="#00889c" stroke-width="3.5" stroke-linejoin="round"/>
 <path d="M274.6 238.8L282.6 246.8L274.6 254.8L266.6 246.8Z" fill="#fff4f0" stroke="#b06a00" stroke-width="2"/>
 <path d="M344.5 274.2L352.5 282.2L344.5 290.2L336.5 282.2Z" fill="#fff4f0" stroke="#b06a00" stroke-width="2"/>
 <path d="M404.1 292.3L412.1 300.3L404.1 308.3L396.1 300.3Z" fill="#fff4f0" stroke="#b06a00" stroke-width="2"/>
@@ -36,8 +36,8 @@
 <path d="M289.9 254.8L296.9 268.8L282.9 268.8Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
 <path d="M337.8 277.5L344.8 291.5L330.8 291.5Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
 <path d="M423.5 297.6L430.5 311.6L416.5 311.6Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
-<circle cx="256.8" cy="241.0" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
-<circle cx="299.1" cy="265.3" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="256.8" cy="244.3" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="299.1" cy="267.4" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
 <circle cx="422.5" cy="302.8" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
 <circle cx="482.1" cy="311.1" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
 <circle cx="567.8" cy="321.0" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
@@ -54,8 +54,8 @@
 <text x="24.0" y="356.0" font-size="13" fill="#5b524e" text-anchor="start">Size, GB</text>
 <circle cx="30.0" cy="377.0" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
 <text x="42.0" y="382.0" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">WickTrim</text>
-<text x="252.7" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.113</text>
-<text x="291.4" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.082</text>
+<text x="252.7" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.108</text>
+<text x="291.4" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.079</text>
 <text x="417.4" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.034</text>
 <text x="487.2" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.024</text>
 <text x="563.7" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.011</text>

@@ -1,0 +1,65 @@
+{
+ "O11-plain": {
+  "beats_itself": true,
+  "measured": {
+   "wiki-new": 0.087556,
+   "code-c": 0.071694,
+   "code-more": 0.085988
+  }
+ },
+ "O11-full": {
+  "beats_itself": true,
+  "measured": {
+   "wiki-new": 0.08574,
+   "code-c": 0.07103,
+   "code-more": 0.086228
+  }
+ },
+ "O14-plain": {
+  "beats_itself": false,
+  "measured": {
+   "wiki-new": 0.033162,
+   "code-c": 0.02613,
+   "code-more": 0.031448
+  }
+ },
+ "O14-full": {
+  "beats_itself": false,
+  "measured": {
+   "wiki-new": 0.033375,
+   "code-c": 0.026863,
+   "code-more": 0.031796
+  }
+ },
+ "B11-full": {
+  "beats_itself": false,
+  "measured": {
+   "wiki-new": 0.081951,
+   "code-c": 0.071138,
+   "code-more": 0.081275
+  }
+ },
+ "B10-full": {
+  "beats_itself": false,
+  "measured": {
+   "wiki-new": 0.112115,
+   "code-c": 0.099655,
+   "code-more": 0.110644
+  }
+ },
+ "before": {
+  "O11": {
+   "wiki-new": 0.108989,
+   "code-c": 0.073458,
+   "code-more": 0.094346
+  },
+  "O14": {
+   "wiki-new": 0.034364,
+   "code-c": 0.026253,
+   "code-more": 0.032053
+  }
+ },
+ "save": [
+  "O11-full"
+ ]
+}

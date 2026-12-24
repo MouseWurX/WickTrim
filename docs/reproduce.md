@@ -46,7 +46,7 @@ The 14.31 GB Cascade file is missing because one input of its plan, how much the
 in its place, 2 of its 46 weights come out differently. The last three files are put together from pieces of the 14.31, 17.98 and 18.90 GB ones. Their plan
 ([`casplan.py`](../runs/cascade-sizes/casplan.py)) also starts from those files' measured scores and from the 14.31 GB file's types, and its budget is for the whole file.
 
-WICK-3-R and WICK-3-RT are earlier 11.50 GB Glimmer files that have since been replaced. The script reads their headers from the page's history, so it still works. The plans of WICK-3-RT and the 10.67, 11.50 and 14.10 GB files
+WICK-3-R and WICK-3-RT are earlier 11.50 GB Glimmer files that have since been replaced. The script reads their headers from the page's history, so it still works. The 10.67 and 11.50 GB files were replaced once under the same names. Their types didn't change, so they rebuild from the same plans. The plans of WICK-3-RT and the 10.67, 11.50 and 14.10 GB files
 ([`glimplan.py`](../runs/glimmer-tuned/glimplan.py)) also start from the scores of [study 39](studies.md#39-what-glimmers-parts-really-cost), where twelve groups of matrices were squeezed one at a time.
 
 Two NemoChonk files are not in the list because they have no plan of their own. The 27.32 GB file has the experts of the 29.83 GB one, with everything else at one of three mixes we tried
@@ -141,7 +141,7 @@ against a BF16 file you converted from the original weights.
   and the rounding never read either.
 - **The Glimmer plans did lean on the Wikipedia test text.** Their prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
   ([script](../runs/glimmer-layer-check/glimprobe.sh)). On fresh text our first 3-bit file did fall further behind the
-  best rival ([study 34](studies.md#34-two-files-on-fresh-text)). The plans of the 10.67, 11.50 and 14.10 GB files used total scores on both the Wikipedia test text and the code text, so go by their fresh scores. We also chose between versions of those three by the fresh scores. NemoChonk's prices were put on the scale of eight layers scored on the Wikipedia test text and on the code text, so go by its fresh scores.
+  best rival ([study 34](studies.md#34-two-files-on-fresh-text)). The plans of the 10.67, 11.50 and 14.10 GB files used total scores on both the Wikipedia test text and the code text, so go by their fresh scores. We also chose between versions of those three by the fresh scores, and how far to stretch the first two ([study 48](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch)). NemoChonk's prices were put on the scale of eight layers scored on the Wikipedia test text and on the code text, so go by its fresh scores.
 - **Cascade's layer check used another part.** Its single layers were scored on wikitext-2's validation part ([script](../runs/cascade-14gb/casround.sh)), which shares no
   paragraph with the test part. The 14.31 GB plan used nothing from the test part. The three mixed files (15.19, 16.00 and 17.00 GB) used four numbers from it, the finished files'
   own scores, to weigh one type against another ([`casplan.py`](../runs/cascade-sizes/casplan.py)). With those files' code scores in their place, the 15.19 GB plan comes out the same, and 9 and 18 of
@@ -150,8 +150,8 @@ against a BF16 file you converted from the original weights.
   weights. Its joining matrices were raised to 8 bits or more afterwards, outside the plan.
 - **Half of the rounding text is our own source code.** The rounding read 24 pieces of wikitext-2's train part and 24 of [Bob](https://github.com/MouseWurX/Bob)'s source, fetched at a fixed
   commit. It is public, but it is not neutral: a model that sees a lot of code may gain more from it.
-  The 14.10 GB Glimmer file and the replaced WICK-3-RT read a third text as well, C and C++ from curl and fmt ([`text3.py`](../runs/glimmer-tuned/text3.py)). The importance matrix of the 10.67 and 11.50 GB files read 393,000 tokens: wikitext-2's train part, Bob's source and
-  code in 14 languages ([sources](../runs/glimmer-why/SOURCES.txt)). WICK-3-RT's forward tune read wikitext-2 and code from 14 projects ([sources](../runs/glimmer-tuned/SOURCES.txt)).
+  The 14.10 GB Glimmer file and the replaced WICK-3-RT read a third text as well, C and C++ from curl and fmt ([`text3.py`](../runs/glimmer-tuned/text3.py)). The rounding of the 10.67 and 11.50 GB files read another text, 328,000 tokens of wikitext-2's train part and code in 14 languages. Their importance matrix read 393,000 tokens: wikitext-2's train part, Bob's source and
+  code in 14 languages ([sources of both](../runs/glimmer-why/SOURCES.txt)). WICK-3-RT's forward tune read wikitext-2 and code from 14 projects ([sources](../runs/glimmer-tuned/SOURCES.txt)).
 - **The first three runs were fixed while they ran**, so their saved scripts are close to what ran, not an exact record. The Bob commit of every run is in
   [`runs/README.md`](../runs/README.md).
 - **Our engine, not stock llama.cpp, did the scoring** of the large files. It is llama.cpp with our patches, at a public commit. The files themselves use only

@@ -67,9 +67,9 @@ NEMO_SIZES = [(NEMO.replace("fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c", "a606864
 GLIMMER_PAGE = "https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/resolve/"
 GLIMMER_LATER = [(GLIMMER_PAGE + commit + "/Muse-Glimmer-1.5-30B-" + name, size) for commit, name, size in (
     ("00b1b040453362c5fd2df5f565451151cd0c1c9f", "WICK-3-RT-IQ3_XXS.gguf", "11"),
-    ("f9329afa04b7d330cee030db8390f72089220b74", "WICK-10.7GB-IQ2_XXS.gguf", "E-10"),
-    ("f9329afa04b7d330cee030db8390f72089220b74", "WICK-11.5GB-IQ3_XXS.gguf", "E-11"),
-    ("f9329afa04b7d330cee030db8390f72089220b74", "WICK-14.1GB-R-Q3_K_M.gguf", "14"))]
+    ("db6a4c66a692cb44293388d322ce6f3d4efe71b4", "WICK-10.7GB-IQ2_XXS.gguf", "E-10"),
+    ("db6a4c66a692cb44293388d322ce6f3d4efe71b4", "WICK-11.5GB-IQ3_XXS.gguf", "E-11"),
+    ("db6a4c66a692cb44293388d322ce6f3d4efe71b4", "WICK-14.1GB-R-Q3_K_M.gguf", "14"))]
 
 
 def run(script, *args):

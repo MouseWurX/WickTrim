@@ -55,6 +55,9 @@ If the second check fails, the run stops and says why. The judging texts are one
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
 
+At 2 and 3 bits this rounding leaves each row a little too short. [`stretch.py`](../runs/glimmer-two/stretch.py) can put some or all of that length back by changing only the scales. It helped our 10.67 and 11.50 GB Glimmer files and
+harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so it is not part of the program. Always score a file both ways.
+
 **Test.** The finished file meets llama.cpp's files of the same size, on Wikipedia text and on source code that no plan, price or rounding has read. The gate has read them, but only to say go or stop.
 
 | The report says | When |

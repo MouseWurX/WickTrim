@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The plans of glimplan.sh with better importance matrices, and llama.cpp's ordinary rounding (study 46 in docs/studies.md, second half). One A100 with 80 GB.
-# This run made the released 10.7 and 11.5 GB files: B-10 and B-11. In glimplan.sh Unsloth's own types with our matrix drifted 21% more than Unsloth's file.
+# This run made the first 10.7 and 11.5 GB files with these plans, B-10 and B-11. They were replaced the same day by the ones of ../glimmer-two. In glimplan.sh Unsloth's own types with our matrix drifted 21% more than Unsloth's file.
 # Our matrix had read 131,000 tokens and left out the output layer. Theirs read 819,000 and has it.
 #   V-10, V-11, V-14   our plans with Unsloth's public matrix (Apache-2.0)
 #   B-10, B-11, B-14   our plans with a bigger one of our own: 393,000 tokens of wikitext-2 train, Bob's source and code in 14 languages (round-coder.txt), output layer included

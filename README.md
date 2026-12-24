@@ -40,21 +40,21 @@ The graphs show every maker whose files we've scored, including the sizes where 
 
 ### Glimmer 1.5 30B
 
-![Glimmer 1.5 30B: error on Wikipedia text, lower is better. WickTrim: 10 GB 0.113, 11 GB 0.082, 13 GB 0.034, 14.5 GB 0.024, 16 GB 0.011, 18.5 GB 0.005; Xylolabs GSQ: 10 GB 0.118, 11 GB 0.085, 12 GB 0.056, 13 GB 0.031; ISTA DASLab: 8 GB 0.301, 9 GB 0.234, 10 GB 0.169, 11 GB 0.107; Unsloth: 10 GB 0.121, 11 GB 0.085, 12 GB 0.078, 13 GB 0.036, 14.5 GB 0.024, 18.5 GB 0.007; Xylolabs other: 11 GB 0.105, 12 GB 0.060, 13 GB 0.038, 14.5 GB 0.020, 16 GB 0.013, 18.5 GB 0.006; llama.cpp: own recipe not scored on this text yet.](docs/graphs/glimmer-wiki.svg)
+![Glimmer 1.5 30B: error on Wikipedia text, lower is better. WickTrim: 10 GB 0.108, 11 GB 0.079, 13 GB 0.034, 14.5 GB 0.024, 16 GB 0.011, 18.5 GB 0.005; Xylolabs GSQ: 10 GB 0.118, 11 GB 0.085, 12 GB 0.056, 13 GB 0.031; ISTA DASLab: 8 GB 0.301, 9 GB 0.234, 10 GB 0.169, 11 GB 0.107; Unsloth: 10 GB 0.121, 11 GB 0.085, 12 GB 0.078, 13 GB 0.036, 14.5 GB 0.024, 18.5 GB 0.007; Xylolabs other: 11 GB 0.105, 12 GB 0.060, 13 GB 0.038, 14.5 GB 0.020, 16 GB 0.013, 18.5 GB 0.006; llama.cpp: own recipe not scored on this text yet.](docs/graphs/glimmer-wiki.svg)
 
-![Glimmer 1.5 30B: error on C code, lower is better. WickTrim: 10 GB 0.098, 11 GB 0.070, 13 GB 0.026, 14.5 GB 0.031, 16 GB 0.015, 18.5 GB 0.006; Xylolabs GSQ: 10 GB 0.117, 11 GB 0.093, 12 GB 0.066, 13 GB 0.035; ISTA DASLab: 8 GB 0.246, 9 GB 0.212, 10 GB 0.163, 11 GB 0.111; Unsloth: 10 GB 0.109, 11 GB 0.077, 12 GB 0.075, 13 GB 0.036, 14.5 GB 0.024, 18.5 GB 0.008; Xylolabs other: 11 GB 0.158, 12 GB 0.090, 13 GB 0.060, 14.5 GB 0.034, 16 GB 0.021, 18.5 GB 0.010; llama.cpp: own recipe not scored on this text yet.](docs/graphs/glimmer-c.svg)
+![Glimmer 1.5 30B: error on C code, lower is better. WickTrim: 10 GB 0.084, 11 GB 0.062, 13 GB 0.026, 14.5 GB 0.031, 16 GB 0.015, 18.5 GB 0.006; Xylolabs GSQ: 10 GB 0.117, 11 GB 0.093, 12 GB 0.066, 13 GB 0.035; ISTA DASLab: 8 GB 0.246, 9 GB 0.212, 10 GB 0.163, 11 GB 0.111; Unsloth: 10 GB 0.109, 11 GB 0.077, 12 GB 0.075, 13 GB 0.036, 14.5 GB 0.024, 18.5 GB 0.008; Xylolabs other: 11 GB 0.158, 12 GB 0.090, 13 GB 0.060, 14.5 GB 0.034, 16 GB 0.021, 18.5 GB 0.010; llama.cpp: own recipe not scored on this text yet.](docs/graphs/glimmer-c.svg)
 
-![Glimmer 1.5 30B: error on other code, lower is better. WickTrim: 10 GB 0.111, 11 GB 0.081, 13 GB 0.032, 14.5 GB 0.034, 16 GB 0.017, 18.5 GB 0.006; Xylolabs GSQ: 10 GB 0.130, 11 GB 0.101, 12 GB 0.067, 13 GB 0.038; ISTA DASLab: 8 GB 0.280, 9 GB 0.228, 10 GB 0.189, 11 GB 0.128; Unsloth: 10 GB 0.115, 11 GB 0.082, 12 GB 0.081, 13 GB 0.039, 14.5 GB 0.025, 18.5 GB 0.008; Xylolabs other: 11 GB 0.164, 12 GB 0.098, 13 GB 0.065, 14.5 GB 0.035, 16 GB 0.021, 18.5 GB 0.010; llama.cpp: own recipe not scored on this text yet.](docs/graphs/glimmer-other.svg)
+![Glimmer 1.5 30B: error on other code, lower is better. WickTrim: 10 GB 0.091, 11 GB 0.066, 13 GB 0.032, 14.5 GB 0.034, 16 GB 0.017, 18.5 GB 0.006; Xylolabs GSQ: 10 GB 0.130, 11 GB 0.101, 12 GB 0.067, 13 GB 0.038; ISTA DASLab: 8 GB 0.280, 9 GB 0.228, 10 GB 0.189, 11 GB 0.128; Unsloth: 10 GB 0.115, 11 GB 0.082, 12 GB 0.081, 13 GB 0.039, 14.5 GB 0.025, 18.5 GB 0.008; Xylolabs other: 11 GB 0.164, 12 GB 0.098, 13 GB 0.065, 14.5 GB 0.035, 16 GB 0.021, 18.5 GB 0.010; llama.cpp: own recipe not scored on this text yet.](docs/graphs/glimmer-other.svg)
 
 - **The text is fresh**: no plan or rounding of ours has read it. It's also harder than the Qwen 4 text, so don't compare across models.
-- **10 GB, our 10.7 GB download:** ours is the closest we've scored. It has 7% and 10% less error than Unsloth's on Wikipedia text and C code, and is about level on other code.
-- **11 GB, our 11.5 GB download:** ours is the closest, by a little. It has 9% less error than Unsloth's on C code. Its 4% lead on Wikipedia text is about as big as the margin, and other code is level.
-- **12 GB:** take someone else's. We don't have a file here, and Xylolabs' GSQ-RCO one is the closest we've scored.
+- **10 GB, our 10.7 GB download:** ours is the closest we've scored. It has 11% less error than Unsloth's on Wikipedia text, 22% less on C code and 21% less on other code. Against Xylolabs' GSQ-RCO file it has 8%, 28% and 30% less.
+- **11 GB, our 11.5 GB download:** ours is the closest, and most of the lead is on code. It has 19% less error than Unsloth's on C code and 20% less on other code. On Wikipedia text the two are about level. Against Xylolabs' GSQ-RCO file it has 7%, 33% and 35% less.
+- **12 GB:** we don't have a file here. Xylolabs' GSQ-RCO one is much closer than our 11.5 GB file for plain English. On code the two are about level, and ours is 0.9 GB smaller.
 - **13 GB, our 14.1 GB download:** ours for code, Xylolabs' GSQ-RCO file for plain English. Ours has 11% more error on Wikipedia text, 25% less on C code and 17% less on other code.
 - **14.5 GB:** no clear win. Xylolabs' regular file beats ours on Wikipedia text, 0.020 against 0.024. Ours has 10% less error on C code. With 0.5 GB more room, Unsloth's file is the better pick, and for code
   our own 13 GB one is closer too.
 - **16 GB and up:** ours are the closest we've scored. They're also a little bigger, by 0.2 GB at 16 and 0.6 GB at 18.5.
-- **Our three smallest are new.** We picked them by their scores on this text, so their small leads may be partly luck. The 10.7 and 11.5 GB files have llama.cpp's ordinary rounding, not ours.
+- **Our three smallest are new.** We picked them by their scores on this text, so small leads may be partly luck. For the 10.7 and 11.5 GB ones we also chose the last scaling step that way, from three choices. Those two were replaced on 24 December under the same names, so [check your copy](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) if you have an older one.
 
 ### Cascade 3 30B
 
@@ -206,7 +206,7 @@ We scored two more models on newer text that no file of ours was planned or roun
 | model | file | download | error, Wikipedia | error, C code | error, other code |
 |---|---|---|---|---|---|
 | Glimmer 1.5 30B | Xylolabs IQ2_XS | 11.5 GB | 0.085 | 0.093 | 0.101 |
-| | **ours** | 11.5 GB | **0.082** | **0.070** | **0.081** |
+| | **ours** | 11.5 GB | **0.079** | **0.062** | **0.066** |
 | | ISTA DASLab IQ3_S | 13.4 GB | 0.107 | 0.111 | 0.128 |
 | Glimmer 1.5 30B | Xylolabs Q3_K_XL | 14.1 GB | **0.031** | 0.035 | 0.038 |
 | | **ours** | 14.1 GB | 0.034 | **0.026** | **0.032** |
@@ -229,7 +229,7 @@ Yes. Everything our published files were made with is here:
 - **[Repeat it](docs/reproduce.md)**: rebuild nineteen of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores.
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
-- **[See all 46 studies](docs/studies.md)**: what worked, what tied and what failed.
+- **[See all 48 studies](docs/studies.md)**: what worked, what tied and what failed.
 
 One part can't be repeated. Some of the text we used to measure which parts matter is private, so you can use those measurements but not make them again.
 [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).
