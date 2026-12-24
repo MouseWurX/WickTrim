@@ -1,77 +1,34 @@
-"""The gate, replayed on what Glimmer's runs measured (tests/gate/, numbers from our rented cards, Dec 22 and 23 2026): it must stop
-the plan that lost to another maker's file, and pass the one made from corrected prices."""
-import glob
+"""The gate: nothing is rounded before every part was tested and the plan beat the rivals' real files. Glimmer's scores are from our rented cards
+(tests/gate/, Dec 22 and 23 2026)."""
 import json
 import os
 import subprocess
 import sys
 
+import gguf
+import numpy as np
 import pytest
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS, D = os.path.join(HERE, "src", "wicktrim", "scripts"), os.path.join(HERE, "tests", "gate")
-sys.path.insert(0, SCRIPTS)
-import plan_gate as pg  # noqa: E402
+from gatekit import SCRIPTS, edit, passed, pg, ps
 
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate")
 TEXTS = ("wiki", "code")
-CUTS = (19, 37)   # where the measured groups were cut
 
 
-@pytest.fixture(scope="module")
-def glimmer(tmp_path_factory):
-    out = tmp_path_factory.mktemp("prices")
-    subprocess.run([sys.executable, os.path.join(SCRIPTS, "plain_correct.py"), "--err", *sorted(glob.glob(os.path.join(HERE, "runs", "prices", "glimmer", "*.tsv"))),
-                    "--kld", os.path.join(D, "glimmer-layers.tsv"), "--out", str(out)], check=True, capture_output=True)
-    T = pg.read_err(sorted(glob.glob(str(out / "*.tsv"))))
-    lines = {n: pg.read_lines(os.path.join(D, f"glimmer-{n}.lines")) for n in ("PLAN-3", "XYLO", "N1")}
-    return T, lines, {t: pg.read_kld(os.path.join(D, f"glimmer-{t}.tsv")) for t in TEXTS}
+def of(name):
+    return {t: pg.read_kld(os.path.join(D, f"glimmer-{t}.tsv"))[name] for t in TEXTS}
 
 
-def of(scores, name):
-    return {t: scores[t][name] for t in TEXTS}
-
-
-def test_the_old_plan_is_stopped_and_the_new_one_passes(glimmer):
-    _, _, s = glimmer
-    good, why = pg.ahead(of(s, "PLAN-3"), of(s, "XYLO"), 0.02)
+def test_the_old_plan_is_stopped_and_the_new_one_passes():
+    good, why = pg.ahead(of("PLAN-3"), of("XYLO"), pg.LEAD)
     assert not good and all("MORE" in w for w in why)
-    good, why = pg.ahead(of(s, "N1"), of(s, "XYLO"), 0.02)
+    good, why = pg.ahead(of("N1"), of("XYLO"), pg.LEAD)
     assert good and not any("MORE" in w for w in why)
 
 
-def test_the_old_prices_are_caught_and_corrected(glimmer):
-    T, lines, s = glimmer
-    G = pg.Groups(T, CUTS)
-    low = {n: "IQ2_XXS" for n in T}
-    probes = {t: {g: v for g, v in s[t].items() if g == "XYLO" or G.of(g)} for t in TEXTS}
-    rows, f, bad = pg.check_prices(T, lines["XYLO"], low, G, probes, name="XYLO")
-    assert len(rows) == 24 and {"front-attn", "mid-ffn"} <= set(bad)
-    # with the corrected prices the old plan costs more than the new one, and the planner's own answer is as good as N1
-    F = pg.corrected(T, G, f, set(lines["XYLO"].values()))
-    budget = sum(pg.size(T[n], t) for n, t in lines["N1"].items())
-    new = pg.make_plan(F, budget)
-    c = lambda ty: pg.cost(T, G, f, ty)
-    assert c(new) <= 1.005 * c(lines["N1"]) < 0.9 * c(lines["PLAN-3"])
-    attn = lambda ty: sum(pg.size(T[n], t) for n, t in ty.items() if "attn" in n)
-    assert attn(new) < attn(lines["PLAN-3"])   # bytes moved from attention to feed-forward
-    # measured against corrected prices, nothing disagrees by depth any more
-    rows, _, bad = pg.check_prices({n: {t: (b, d * f[G.cell[n]]) for t, (b, d) in o.items()} for n, o in T.items()}, lines["XYLO"], low, G, probes, name="XYLO")
-    assert not bad
-
-
-def test_the_scale_of_the_tables_does_not_matter(glimmer):
-    """tables in units a million times off gave every group a ratio of 1.00: found on a small model, Dec 23 2026"""
-    T, lines, s = glimmer
-    G, low = pg.Groups(T, CUTS), {n: "IQ2_XXS" for n in T}
-    probes = {t: {g: v for g, v in s[t].items() if g == "XYLO" or G.of(g)} for t in TEXTS}
-    big = {n: {t: (b, 1e6 * d) for t, (b, d) in o.items()} for n, o in T.items()}
-    a, b = (pg.check_prices(x, lines["XYLO"], low, G, probes, name="XYLO") for x in (T, big))
-    assert a[2] == b[2] and [r["ratio"] for r in a[0]] == pytest.approx([r["ratio"] for r in b[0]])
-
-
 def test_the_old_rounding_is_stopped():
-    """whole-file scores of that run: a gain on wiki, a loss on code. The few-layer trial itself was never run on that rounding"""
-    good, why = pg.ahead({"wiki": (0.068278, 0.0012), "code": (0.056587, 0.0014)}, {"wiki": (0.080175, 0.0012), "code": (0.055580, 0.0013)}, 0.02)
+    """whole-file scores of that run: a gain on wiki, a loss on code"""
+    good, why = pg.ahead({"wiki": (0.068278, 0.0012), "code": (0.056587, 0.0014)}, {"wiki": (0.080175, 0.0012), "code": (0.055580, 0.0013)}, pg.GAIN)
     assert not good and "MORE" in why[1] and "MORE" not in why[0]
 
 
@@ -81,41 +38,86 @@ def test_a_text_that_was_planned_on_is_refused(tmp_path):
     assert pg.overlap(tmp_path / "b", tmp_path / "a") > 0.9 and pg.overlap(tmp_path / "c", tmp_path / "a") == 0
 
 
-def require(tmp_path, lines, *more):
-    return subprocess.run([sys.executable, os.path.join(SCRIPTS, "plan_gate.py"), "require", "--out", str(tmp_path), "--types", lines, *more], capture_output=True, text=True)
+@pytest.fixture
+def model(tmp_path):
+    ref = str(tmp_path / "ref.gguf")
+    w = gguf.GGUFWriter(ref, "llama")
+    for i in range(6):
+        w.add_tensor(f"blk.{i}.ffn_up.weight", np.ones((4, 64), np.float32))
+        w.add_tensor(f"blk.{i}.attn_norm.weight", np.ones(64, np.float32))
+    w.write_header_to_file(); w.write_kv_data_to_file(); w.write_tensors_to_file(); w.close()
+    return tmp_path, ref
 
 
-def test_only_the_plan_that_passed_may_go_on(tmp_path):
-    new, old = (os.path.join(D, f"glimmer-{n}.lines") for n in ("N1", "PLAN-3"))
-    assert require(tmp_path, new).returncode == pg.STOP   # no gate was run
-    d = {"judge": {"pass": True}, "trial": {"pass": True}, "plan": {"key": pg.key_of(pg.read_lines(new))}}
-    (tmp_path / "gate.json").write_text(json.dumps(d))
-    assert require(tmp_path, new).returncode == 0
-    assert require(tmp_path, old).returncode == pg.STOP
-    assert require(tmp_path, old, "--override", "yes").returncode == pg.STOP
-    r = require(tmp_path, old, "--override", "the owner wants this one")
-    assert r.returncode == 0 and "OVERRIDDEN" in r.stdout
-    assert json.loads((tmp_path / "gate.json").read_text())["override"]["reason"] == "the owner wants this one"
+def require(g, a, env=None, *more):
+    r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "plan_gate.py"), "require", "--out", g.dir, "--ref", a.ref, "--types", a.lines, *more], capture_output=True, text=True, env={**os.environ, **(env or {})})
+    return r.returncode, r.stdout + r.stderr
 
 
-def test_one_step_down():
-    o = {"IQ2_XXS": (2062, .9), "IQ3_XXS": (3062, .3), "IQ4_XS": (4250, .1), "Q8_0": (8500, .001)}
-    assert [pg.lower(o, t) for t in ("Q8_0", "IQ4_XS", "IQ3_XXS", "IQ2_XXS")] == ["IQ4_XS", "IQ2_XXS", "IQ2_XXS", "IQ2_XXS"]
+def test_only_the_plan_that_passed_may_go_on(model):
+    d, ref = model
+    g, a = passed(d, ref, "Q5_0")
+    rc, said = require(g, a)
+    assert rc == 0 and "every part was tested alone at every size" in said
+    pg.write_lines(a.lines, dict.fromkeys(pg.read_lines(a.lines), "Q4_0"))
+    assert require(g, a)[0] == pg.STOP
 
 
-def test_the_corrected_table_keeps_the_weights_outside_the_layers(tmp_path):
-    """a Dory2 run stopped at its last step because the corrected table had lost the word embeddings and the output layer"""
-    t = tmp_path / "p.tsv"
-    t.write_text("# name\ttype\tbytes\tdrift\nblk.0.attn_q.weight\tQ4_K\t10\t0.1\noutput.weight\tQ4_K\t20\t0.2\ntoken_embd.weight\tQ4_K\t30\t0.3\n")
-    assert set(pg.read_err([t])) == {"blk.0.attn_q.weight"}
-    assert [l.split("\t")[0] for l in pg.outside([t])] == ["output.weight", "token_embd.weight"]
+@pytest.mark.parametrize("what", ["a missing test", "no gate", "no rival", "not beaten", "beaten on wiki only", "another size", "no code", "no trial", "a bad trial", "written in by hand", "another table", "no check"])
+def test_what_is_missing_stops_it(model, what):
+    d, ref = model
+    g, a = passed(d, ref, "Q5_0")
+    if what == "a missing test":
+        p = os.path.join(a.dir, "sweep.tsv")
+        L = open(p).read().splitlines(True)
+        open(p, "w").writelines(L[1:])
+    elif what == "no gate":
+        os.remove(g.path)
+    elif what == "another table":
+        open(a.prices, "a").write("\n")
+    elif what == "no check":
+        os.remove(os.path.join(a.dir, "check.json"))
+    else:
+        edit(g.path, {"no rival": lambda x: x["judge"].update(rivals={}), "not beaten": lambda x: x["judge"]["rivals"]["other"]["scores"].update(wiki=[0.08, 0], code=[0.08, 0]),
+                      "beaten on wiki only": lambda x: x["judge"]["rivals"]["other"]["scores"].update(code=[0.07, 0]), "another size": lambda x: x["judge"]["rivals"]["other"].update(bytes=900),
+                      "no code": lambda x: (x["judge"]["ours"].pop("code"), x["judge"]["rivals"]["other"]["scores"].pop("code")), "no trial": lambda x: x.pop("trial"),
+                      "a bad trial": lambda x: x["trial"]["rounded"].update(code=[0.07, 0]),
+                      "written in by hand": lambda x: x.update(judge={"pass": True}, trial={"pass": True}, override={"reason": "the owner wants this one"})}[what])
+    rc, said = require(g, a, {"GATE_OVERRIDE": "the owner wants this one", "GO_ON": "1", "KC_SMALL": "1"})
+    assert rc == pg.STOP and "STOP" in said, said
 
 
-def test_experts_are_their_own_half():
+def test_there_is_no_way_past_it(model):
+    d, ref = model
+    g, a = passed(d, ref, "Q5_0", trial=False)
+    for more in (("--override", "the owner wants this one"), ("--anyway",), ("--rehearse",)):
+        assert require(g, a, None, *more)[0] == 2
+    r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "plan_gate.py"), "run", "--help"], capture_output=True, text=True).stdout
+    assert not any(x in r for x in ("--lead", "--off ", "--far", "--rehearse", "--rival ")) and "--rival-file" in r
+
+
+def test_before_the_trial_only_its_own_layers_may_be_rounded(model):
+    d, ref = model
+    g, a = passed(d, ref, "Q5_0", trial=False)
+    types = pg.read_lines(a.lines)
+    pg.allow(g.dir, ref, types, {1, 3, 5})
+    for layers in ({0}, {1, 2}, None):
+        with pytest.raises(SystemExit) as e:
+            pg.allow(g.dir, ref, types, layers)
+        assert e.value.code == pg.STOP
+
+
+def test_the_layers_of_the_trial():
     n = [f"blk.{i}.{k}.weight" for i in range(6) for k in ("ffn_down_exps", "ffn_up_exps", "attn_q")]
-    G = pg.Groups(n)
-    assert len(G.of("front-experts")) == 4 and len(G.of("back-attn")) == 2 and pg.trial_layers(dict.fromkeys(n, "IQ2_XXS")) == [1, 3, 5]
+    assert pg.trial_layers(dict.fromkeys(n, "IQ2_XXS")) == [1, 3, 5]
     assert pg.trial_layers({x: "Q8_0" if x.startswith("blk.5") else "IQ2_XXS" for x in n}) == [0, 2, 4]   # layer 5 has nothing to round
+
+
+def test_the_scripts_agree_on_what_can_be_rounded():
+    from wicktrim import gate
+    with open(os.path.join(SCRIPTS, "iq_round.py"), encoding="utf-8") as f:
+        said = next(x for x in f if x.startswith("Types: ")).split("Types: ")[1].split(".")[0].split()
+    assert set(pg.ROUNDS) == gate.ROUNDS == set(said)
 
 
 # --- the program around it ------------------------------------------------------------------------------------------------
@@ -133,9 +135,6 @@ def program(tmp_path, monkeypatch):
 
     def python(name, args, log, env=None, ok=(0,)):
         ran.append(args)
-        if args[0] == "types":
-            with open(args[2], "w", encoding="utf-8") as f:
-                f.write(f"^blk\\.0\\.attn_q\\.weight$={says.get('rival', 'iq3_xxs')}\n")
         if args[0] == "run":
             with open(os.path.join(args[2], "gate.json"), "w", encoding="utf-8") as f:
                 json.dump(says["run"], f)
@@ -146,65 +145,23 @@ def program(tmp_path, monkeypatch):
     (tmp_path / "logs").mkdir()
     P = lambda n: str(tmp_path / n)
     g = gate.Gate(P("gate"), P("logs"), FakeLlama())
-    ask = lambda: g.plan("ref", "im", P("plan.gguf"), P("types.txt"), P("prices.tsv"), P("rival.gguf"), {"plan": {"wiki": P("a")}, "seen": {"read": P("b")}, "judge": {"wiki": P("c")}}, 16, 512)
-    return g, ask, ran, says
+    ask = lambda: g.plan("ref", "im", P("plan.gguf"), P("types.txt"), "sweep", P("prices.tsv"), [P("rival.gguf")], {"seen": {"read": P("b")}, "judge": {"wiki": P("c"), "code": P("a")}})
+    return g, ask, ran, says, P
 
 
 def test_the_gate_starts_over_for_another_rival(program):
-    g, ask, ran, says = program
-    says["run"] = {"judge": {"pass": True}}
-    assert ask() == says["run"] and "--offload" in ran[-1]
+    g, ask, ran, says, P = program
+    says["run"] = {"judge": {}}
+    assert ask() == says["run"] and "--offload" in ran[-1] and "--sweep" in ran[-1] and "--rival-file" in ran[-1]
     kept = g.p("kept.txt"); open(kept, "w").close()
     ask()
     assert os.path.exists(kept)          # the same question: what was measured stays
-    says["rival"] = "iq2_xxs"; ask()
+    open(P("rival.gguf"), "w").write("another file"); ask()
     assert not os.path.exists(kept) and os.path.exists(g.p("files", "PLAN.gguf"))
 
 
-def test_a_stop_says_why_and_what_to_do(program):
+def test_a_stop_says_why_and_what_to_do():
     from wicktrim import gate
-    d = {"stopped": {"check": "plan", "why": ["wiki: 0.2000 against 0.1000, 100.0% MORE drift"]}}
-    said = gate.reasons(d, "other.gguf")
-    assert "would not beat other.gguf" in said and "100.0% more" in said and "Wikipedia:" in said and "--anyway" in said
-    assert all(k in gate.FIX for k in ("plan", "forecast", "text"))
-
-
-def test_only_the_checked_plan_is_rounded(program):
-    from wicktrim import core
-    g, _, ran, says = program
-    says["exit"] = 3
-    with pytest.raises(core.StepFailed, match="not the one that was checked"):
-        g.require("types.txt", False)
-    says["exit"] = 0; g.require("types.txt", True)
-    assert len(ran[-1][-1].split()) >= 3   # plan_gate wants a reason in words
-
-
-def test_the_scripts_agree_on_what_can_be_rounded():
-    from wicktrim import gate
-    with open(os.path.join(SCRIPTS, "iq_round.py"), encoding="utf-8") as f:
-        said = next(x for x in f if x.startswith("Types: ")).split("Types: ")[1].split(".")[0].split()
-    assert set(pg.ROUNDS) == gate.ROUNDS == set(said)
-
-
-def test_tables_that_claim_far_more_than_the_model_shows_stop_it(glimmer):
-    T, lines, s = glimmer
-    raw = {t: {"PLAN": s[t]["PLAN-3"], "RIVAL": s[t]["XYLO"]} for t in TEXTS}
-    assert not pg.claim(T, lines["PLAN-3"], lines["XYLO"], raw)[2]   # wrong by thirds: check 1 mends that
-    assert not pg.jumps(T)
-    # Dory2, Dec 24 2026: one stretch of layers priced 100 times too high. The planner starves the rest, and says it wins
-    bent = {n: {t: (b, d * (100 if int(pg.NAME.match(n)[1]) < 38 else 1)) for t, (b, d) in o.items()} for n, o in T.items()}
-    plan = pg.make_plan(bent, sum(pg.size(T[n], t) for n, t in lines["XYLO"].items()))
-    said, real, wrong = pg.claim(bent, plan, lines["XYLO"], {"wiki": {"PLAN": (0.15, 0.001), "RIVAL": (0.10, 0.001)}})
-    assert said < 0.6 and wrong
-    assert {(a, b) for _, a, b, _ in pg.jumps(bent)} == {(37, 38)}
-
-
-def test_a_rehearsal_never_opens_the_gate(tmp_path, glimmer):
-    _, lines, _ = glimmer
-    f = tmp_path / "p.lines"
-    pg.write_lines(str(f), lines["N1"])
-    g = pg.Gate(str(tmp_path / "g"))
-    g.keep(rehearsal=True, judge={"pass": True}, trial={"pass": True}, plan={"key": pg.key_of(lines["N1"])})
-    with pytest.raises(SystemExit) as e:
-        pg.cmd_require(type("a", (), {"out": str(tmp_path / "g"), "types": str(f), "override": ""}))
-    assert e.value.code == pg.STOP
+    said = gate.reasons({"stopped": {"check": "plan", "why": ["wiki: 0.2000 against 0.1000, 100.0% MORE drift"]}}, "other.gguf")
+    assert "would not beat other.gguf" in said and "100.0% more" in said and "Wikipedia:" in said and "anyway" not in said
+    assert all(k in gate.FIX for k in ("parts", "size", "plan", "rounding", "text"))

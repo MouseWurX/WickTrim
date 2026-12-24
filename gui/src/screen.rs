@@ -3,7 +3,7 @@ use crate::run::{llama_args, program, Job, Run};
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, ScrollArea, Stroke, TextEdit, Ui};
 use lightsmith_ui::icons::icon;
 use lightsmith_ui::tokens::*;
-use lightsmith_ui::widgets::{badge, divider, strong, switch, theme, Kind, Status};
+use lightsmith_ui::widgets::{badge, divider, strong, theme, Kind, Status};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
@@ -56,7 +56,7 @@ impl Screen {
 
     fn load(&mut self, v: &Value) {
         let t = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-        self.job = Job { model: t("model"), prompts: t("prompts"), beat: t("beat"), anyway: false, out: t("out"), llama: t("llama"), quick: v["quick"].as_bool().unwrap_or(false), size: String::new() };
+        self.job = Job { model: t("model"), prompts: t("prompts"), beat: t("beat"), out: t("out"), llama: t("llama"), size: String::new() };
         self.gb = t("gb");
         self.by_gb = v["by_gb"].as_bool().unwrap_or(false);
         self.bits = (v["bits"].as_u64().unwrap_or(1) as usize).min(BITS.len() - 1);
@@ -65,7 +65,7 @@ impl Screen {
     fn save(&self) {
         let Some(p) = &self.settings else { return };
         let j = &self.job;
-        let v = json!({ "model": j.model, "prompts": j.prompts, "beat": j.beat, "out": j.out, "llama": j.llama, "quick": j.quick, "gb": self.gb, "by_gb": self.by_gb, "bits": self.bits });
+        let v = json!({ "model": j.model, "prompts": j.prompts, "beat": j.beat, "out": j.out, "llama": j.llama, "gb": self.gb, "by_gb": self.by_gb, "bits": self.bits });
         if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); }
         let _ = std::fs::write(p, v.to_string());
     }
@@ -234,15 +234,6 @@ impl Screen {
             if field(ui, "Your prompts (optional)", "One a line. The file is fitted to the model's answers", &mut self.job.prompts, "Public text is used without them", Some("document")) { want = Some(Pick::Prompts); }
             if field(ui, "File to beat (optional)", "Another maker's file of this model, about the same size", &mut self.job.beat, "llama.cpp's own best at this size", Some("document")) { want = Some(Pick::Beat); }
             if field(ui, "Save in", "", &mut self.job.out, "A folder with plenty of room", Some("folder")) { want = Some(Pick::Out); }
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(ui.available_width() - 48.0);
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label("Quick try");
-                    ui.label(RichText::new("Little text, rough numbers").size(SMALL).color(t.muted));
-                });
-                switch(ui, &mut self.job.quick);
-            });
         });
         ui.add_space(SPACE[3]);
         if let Some(w) = want { self.pick(&ctx, w); }
@@ -330,7 +321,6 @@ impl Screen {
         });
         ui.add_space(SPACE[1]);
         ui.label(line);
-        if r["quick"] == true { ui.label(RichText::new("This was a quick try, so treat every number as a rough one.").color(t.warning)); }
         ui.add_space(SPACE[3]);
         table(ui, &r, "test", "Closeness to the full model, on wikitext-2");
         if r["results"]["code"].is_object() { ui.add_space(SPACE[3]); table(ui, &r, "code", "The same, on source code"); }
@@ -351,18 +341,7 @@ impl Screen {
     /// The plan would not win, so the slow part was not started.
     fn lost(&mut self, ui: &mut Ui, text: &str) {
         self.told(ui, Status::Warn, "Stopped early", "This file would not win", text);
-        let (mut back, mut on) = (false, false);
-        ui.horizontal(|ui| {
-            back = button(ui, Kind::Secondary, None, "Back").clicked();
-            on = button(ui, Kind::Ghost, None, "Make it anyway").clicked();
-        });
-        if back { self.view = View::Start; }
-        if on {
-            let ctx = ui.ctx().clone();
-            self.job.anyway = true;
-            self.start(&ctx);
-            self.job.anyway = false;
-        }
+        if button(ui, Kind::Secondary, None, "Back").clicked() { self.view = View::Start; }
     }
 
     fn ended(&mut self, ui: &mut Ui, s: Status, word: &str, title: &str, text: &str) {
@@ -381,8 +360,8 @@ impl Screen {
     }
 }
 
-/// The program's words for a command line, without the line about its option: here that is a button.
-pub fn for_window(text: &str) -> String { text.lines().filter(|l| !l.contains("--anyway")).map(|l| l.trim_start_matches("  ")).collect::<Vec<_>>().join("\n") }
+/// The program's words for a command line, without their indents.
+pub fn for_window(text: &str) -> String { text.lines().map(|l| l.trim_start_matches("  ")).collect::<Vec<_>>().join("\n") }
 
 /// The result in a word and a sentence. The words are the program's (report.py).
 pub fn verdict(w: &str) -> (Status, &'static str, &'static str) {
@@ -517,8 +496,8 @@ mod tests {
         assert_eq!(s.job().args(), ["make", "a/b", "--size", "3", "--out", "x", "--progress"]);
         s.by_gb = true;
         for (typed, size) in [("14", "14GB"), ("13,5 gb", "13.5GB"), ("14GB", "14GB")] { s.gb = typed.into(); assert_eq!(s.job().size, size); assert!(s.job().problem().is_none()); }
-        s.job.quick = true; s.job.prompts = "p.txt".into(); s.job.llama = "l".into();
-        assert_eq!(&s.job().args()[6..], ["--progress", "--prompts", "p.txt", "--quick", "--llama", "l"]);
+        s.job.prompts = "p.txt".into(); s.job.llama = "l".into();
+        assert_eq!(&s.job().args()[6..], ["--progress", "--prompts", "p.txt", "--llama", "l"]);
     }
 
     #[test]
@@ -547,11 +526,11 @@ mod tests {
     fn a_plan_that_would_lose_is_not_a_failure() {
         let mut s = filled();
         s.view = View::Working;
-        s.heard(&json!({ "lost": "Stopped.\n  - further\nTo make the file anyway, use --anyway." }));
+        s.heard(&json!({ "lost": "Stopped.\n  - further" }));
         s.heard(&json!({ "ended": "" }));
         assert_eq!(s.view, View::Lost("Stopped.\n- further".into()));
-        s.job.beat = "b.gguf".into(); s.job.anyway = true;
-        assert_eq!(&s.job().args()[7..], ["--beat", "b.gguf", "--anyway"]);
+        s.job.beat = "b.gguf".into();
+        assert_eq!(&s.job().args()[7..], ["--beat", "b.gguf"]);
     }
 
     #[test]

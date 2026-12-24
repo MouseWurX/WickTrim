@@ -16,15 +16,12 @@ import json
 import os
 import re
 import statistics
-import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.path.dirname(HERE)
-SCRIPTS = os.path.join(RUNS, "..", "src", "wicktrim", "scripts")
-sys.path.insert(0, SCRIPTS)
-import plain_plan  # noqa: E402
+sys.path.insert(0, os.path.join(RUNS, "..", "tools"))
+import old_prices  # noqa: E402
 
 RELEASE, SHIPPED = 53382640032, 855638016   # bytes of Mistral's file, and of one of its 56 expert matrices at MXFP4
 SIZES = {"34": 34000000000, "46": 46000000000}   # the most bytes a whole file may take
@@ -39,12 +36,10 @@ def side(name):
     return "up" if "_up_" in name else "down"
 
 
-def prices(tmp):
+def prices():
     """{(matrix, type): (bytes, drift after our rounding)}"""
-    table = os.path.join(RUNS, "prices", "nemochonk", "err-experts.tsv")
-    subprocess.run([sys.executable, os.path.join(SCRIPTS, "plain_correct.py"), "--err", table, "--kld", os.path.join(HERE, "probe-kld.tsv"),
-                    "--type", "IQ3_XXS", "--out", tmp], check=True, stdout=subprocess.DEVNULL)
-    table = rows(tmp, "err-experts.tsv")
+    raw = old_prices.table([os.path.join(RUNS, "prices", "nemochonk", "err-experts.tsv")])
+    table = [(n, t, b, d) for n, o in old_prices.on_measured_layers(raw, os.path.join(HERE, "probe-kld.tsv"), "IQ3_XXS").items() for t, (b, d) in o.items()]
     alone = {}
     for text in ("wiki", "code"):
         for r in rows(RUNS, "scores", f"nemochonk-sizes-{text}.tsv"):
@@ -64,14 +59,12 @@ def prices(tmp):
 
 def plans():
     """{size: {matrix: type}}"""
-    with tempfile.TemporaryDirectory() as tmp:
-        price = prices(tmp)
+    price = prices()
     two = {n: t.upper() for n, t in (line.split() for line in open(os.path.join(RUNS, "nemochonk-2bit", "WICK-2-IQ2_XXS.txt")))}
     ladder = {n: {"IQ3_XXS": price[n, "IQ3_XXS"], "MXFP4": (SHIPPED, 0.0), two[n]: price[n, two[n]]} for n in sorted(two)}
     out = {}
     for size, total in SIZES.items():
-        parts, _ = plain_plan.plan(ladder, total - (RELEASE - len(ladder) * SHIPPED))
-        out[size] = {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts}
+        out[size] = old_prices.plan(ladder, total - (RELEASE - len(ladder) * SHIPPED))
     return out
 
 

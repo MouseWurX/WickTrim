@@ -2,6 +2,7 @@
 import argparse
 import importlib.util
 import os
+import shutil
 import sys
 import tempfile
 
@@ -29,6 +30,8 @@ def check(a):
         f"Not found: {', '.join(ll.missing())}. Get and build it (with an NVIDIA card, add -DGGML_CUDA=ON to the second line):",
         *steps, "Then choose its folder below." if a.progress else "Then name its folder with --llama."]))
     row(bool(core.folder()), "WickTrim's own scripts")
+    row(bool(shutil.which("g++")) and os.path.isfile(os.path.join(ll.root, "src", "llama-model.h")), "a C++ compiler (g++) and llama.cpp's source, to test every part of the model",
+        "Install g++ (Linux: build-essential, Mac: xcode-select --install, Windows: run WickTrim inside WSL).")
     if importlib.util.find_spec("torch"):
         from .make import cards, ram
         mem = cards()
@@ -112,9 +115,7 @@ def main(argv=None):
     m.add_argument("--out", required=True, help="folder for the file and its report")
     m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the file is fitted to those answers")
     m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt and the same three for code, to use other text or work offline")
-    m.add_argument("--beat", metavar="FILE.gguf", help="another file of this model that yours has to beat: the run stops before the slow part if its plan would not (default: llama.cpp's own best at the same size)")
-    m.add_argument("--anyway", action="store_true", help="go on even if the plan would not win")
-    m.add_argument("--quick", action="store_true", help="read and test on little text: for trying it out, not for a file you keep")
+    m.add_argument("--beat", metavar="FILE.gguf", help="another file of this model that yours has to beat, at the same size, besides llama.cpp's own: the run stops before the slow part if its plan does not")
     m.add_argument("--llama", **llama); m.set_defaults(fn=make)
     k = s.add_parser("compare", help="measure how close GGUF files are to the full model")
     k.add_argument("full", help="the full model as a GGUF (BF16 or F16)"); k.add_argument("files", nargs="+")

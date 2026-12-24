@@ -4,20 +4,18 @@
     python3 runs/glimmer-tuned/glimplan.py
 
 The prices are put right twice before the planner sees them. First each layer, on the scale of six layers that were squeezed alone
-(plain_correct.py, as for our first Glimmer files). Then the parts inside the layers: twelve groups of matrices were squeezed one at a
+(tools/old_prices.py, as for our first Glimmer files). Then the parts inside the layers: twelve groups of matrices were squeezed one at a
 time (glimsplit.sh; the scores are runs/scores/glimmer-split-*.tsv), and the prices of each group are scaled to what it really cost.
 Wikipedia and code count the same. 11 is the plan of the released file; 12 and 14 are the two sizes on hold."""
 import glob
 import os
-import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.path.dirname(HERE)
-SCRIPTS = os.path.join(RUNS, "..", "src", "wicktrim", "scripts")
-sys.path[:0] = [HERE, SCRIPTS]
+sys.path[:0] = [HERE, os.path.join(RUNS, "..", "src", "wicktrim", "scripts"), os.path.join(RUNS, "..", "tools")]
 import glimsplit as split  # noqa: E402
+import old_prices  # noqa: E402
 from bits_pick import clean_ladder, pick  # noqa: E402
 
 # the most bytes the 416 planned matrices may take. The first is our first 3-bit file's, plus what the output layer frees at Q5_K; in the others 1,699,780,896 bytes go to the rest of the file
@@ -38,10 +36,8 @@ def scaled(table):
 
 def plans():
     """{size: {matrix: type}}"""
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([sys.executable, os.path.join(SCRIPTS, "plain_correct.py"), "--err", *sorted(glob.glob(os.path.join(RUNS, "prices", "glimmer", "err-*.tsv"))),
-                        "--kld", os.path.join(RUNS, "glimmer-3bit", "probe-kld.tsv"), "--out", tmp], check=True, stdout=subprocess.DEVNULL)
-        table = split.read_tables(sorted(glob.glob(os.path.join(tmp, "err-*.tsv"))))
+    paths = sorted(glob.glob(os.path.join(RUNS, "prices", "glimmer", "err-*.tsv")))
+    table = split.as_table(old_prices.on_measured_layers(old_prices.table(paths), os.path.join(RUNS, "glimmer-3bit", "probe-kld.tsv")))
     scale, types, out = scaled(table), [t for t in split.BITS if t not in ("q2_k", "q3_k")], {}
     for size, budget in SIZES.items():
         parts = [{"name": n, "ladder": clean_ladder([{"type": t, "bytes": split.size(table[n], t), "err": split.price(table[n], t) * scale[split.cell(n)]} for t in types])} for n in sorted(table)]

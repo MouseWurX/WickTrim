@@ -120,22 +120,22 @@ pip install ./llama.cpp/gguf-py
 # 3. See whether anything is missing
 wicktrim check --llama llama.cpp
 
-# 4. Try it: a small model, no card needed (a little over an hour on a 4-core computer)
-wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --quick --llama llama.cpp
+# 4. Make a file. Every part of the model is tested alone at every size first, so a small model takes many hours without a card
+wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --llama llama.cpp
 ```
 
-`my-model` then holds the WickTrim file, llama.cpp's file of the same size, and a report that says which one is closer. Leave out `--quick` for a file you
-want to keep.
+`my-model` then holds the WickTrim file, llama.cpp's file of the same size, and a report that says which one is closer. A run that stops goes on
+where it was when you start it again.
 
 > [!NOTE]
 > This is an early release. The program has made whole files of small models only so far. We made the big files above with
-> [our own run scripts](runs/README.md), which use the same method.
+> [our own run scripts](runs/README.md), and planned them from calculated prices. Since 24 December 2026 every part is tested instead, and we have not made a file from start to finish that way yet.
 
 ### What if the file would lose?
 
 Then WickTrim tells you before the slow part. Once it has a plan, it tests it on Wikipedia text and source code that it hasn't planned on, against
-llama.cpp's own best file of the same size. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat a file
-you already have, name it with `--beat FILE.gguf`. To make yours in spite of the stop, add `--anyway`.
+llama.cpp's own best file of the same size, the finished file itself. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat a file
+you already have, name it with `--beat FILE.gguf`. There is no option to round it all the same.
 
 ### Is there an app?
 

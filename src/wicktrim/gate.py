@@ -8,7 +8,6 @@ from . import core
 
 # the types iq_round.py works on
 ROUNDS = {"IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K"}
-ANYWAY = "the user chose to go on with --anyway"
 
 
 class Stopped(SystemExit):
@@ -49,15 +48,10 @@ class Gate:
     def call(self, what, *args):
         return core.python("plan_gate.py", [what, "--out", self.dir, *args], os.path.join(self.logs, f"gate-{what}.log"), self.env, ok=(0, 3))
 
-    def types(self, gguf, to):
-        """a finished file's types, as lines the gate can read"""
-        core.python("plan_gate.py", ["types", gguf, to], os.path.join(self.logs, "gate-types.log"), self.env)
-        return to
-
-    def plan(self, ref, im, plan, lines, prices, rival, texts, chunks, ctx):
-        """checks 1 and 2. texts: {"plan" | "seen" | "judge": {name: file}}. -> gate.json, where "stopped" is set for a plan that would not win"""
-        to = self.types(rival, os.path.join(self.logs, "gate-rival.lines"))
-        now, old = digest([lines, prices, to, *texts["plan"].values(), *texts["seen"].values(), *texts["judge"].values()]) + f" {chunks}x{ctx}", self.p("inputs.txt")
+    def plan(self, ref, im, plan, lines, sweep, prices, rivals, texts):
+        """every part tested, and the plan ahead of the rivals' finished files. texts: {"seen" | "judge": {name: file}}. -> gate.json, where "stopped" is set
+        for a plan that would not win"""
+        now, old = digest([lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values()]), self.p("inputs.txt")
         before = None
         if os.path.isfile(old):
             with open(old, encoding="utf-8") as f:
@@ -69,8 +63,8 @@ class Gate:
             f.write(now)
         same_file(plan, self.p("files", "PLAN.gguf"))
         named = lambda k: [f"{n}={f}" for n, f in texts[k].items()]
-        self.call("run", "--ref", ref, "--imatrix", im, "--llama", self.bin, "--offload", "", "--err", prices, "--types", lines, "--rival", to, "--rival-file", rival,
-                  "--chunks", chunks, "--ctx", ctx, "--plan-text", *named("plan"), "--seen-text", *named("seen"), "--judge-text", *named("judge"))
+        self.call("run", "--ref", ref, "--imatrix", im, "--llama", self.bin, "--offload", "", "--sweep", sweep, "--prices", prices, "--types", lines, "--rival-file", *rivals,
+                  "--seen-text", *named("seen"), "--judge-text", *named("judge"))
         return self.read()
 
     def trial(self, ref, hess):
@@ -78,23 +72,14 @@ class Gate:
         self.call("trial", "--ref", ref, "--llama", self.bin, "--offload", "", "--hess", hess)
         return self.read()
 
-    def require(self, lines, anyway):
-        """right before the full rounding: only the plan that passed goes on"""
-        if self.call("require", "--types", lines, *(["--override", ANYWAY] if anyway else [])):
-            raise core.StepFailed(f"wicktrim: the plan to round is not the one that was checked. Full log: {os.path.join(self.logs, 'gate-require.log')}")
-
-    @staticmethod
-    def read_types(lines):
-        with open(lines, encoding="utf-8") as f:
-            return {n.strip("^$").replace("\\", ""): t.upper() for n, _, t in (l.strip().rpartition("=") for l in f) if n}
-
     def clean(self):
         shutil.rmtree(self.p("files"), ignore_errors=True)
         shutil.rmtree(self.p("scores"), ignore_errors=True)
 
 
-FIX = {"plan": "ask for another size, or give it your own prompts so the plan fits your work",
-       "forecast": "ask for a bigger size", "text": "the test text shares passages with the text the plan read: use other files in the --text folder"}
+FIX = {"parts": "run it again: the tests that are there are kept, and only the missing ones run", "plan": "ask for another size, or give it your own prompts so the plan fits your work",
+       "size": "ask for the size of the file you want to beat", "rounding": "keep the ordinary rounding",
+       "text": "the test text shares passages with the text the plan read: use other files in the --text folder"}
 
 
 def plain(why):
@@ -105,7 +90,6 @@ def plain(why):
 def reasons(d, rival):
     """what a person reads when the run stops"""
     s = d["stopped"]
-    head = {"plan": f"Stopped before the slow part: this plan would not beat {rival}.",
-            "forecast": f"Stopped before the slow part: even with better rounding this file would not beat {rival}."}.get(s["check"], "Stopped before the slow part.")
-    return "\n".join([head, *(f"  - {w}" for w in plain(s["why"])), f"What you can do: use {rival}, or {FIX[s['check']]}." if s["check"] != "text" else f"What you can do: {FIX['text']}.",
-                      "To make the file anyway, give the same command with --anyway. Everything measured so far is kept."])
+    head = {"plan": f"Stopped before the slow part: this plan would not beat {rival}.", "parts": "Stopped: not every part of the model was tested at every size."}.get(s["check"], "Stopped before the slow part.")
+    return "\n".join([head, *(f"  - {w}" for w in plain(s["why"])), f"What you can do: use {rival}, or {FIX[s['check']]}." if s["check"] == "plan" else f"What you can do: {FIX[s['check']]}.",
+                      "Everything measured so far is kept."])

@@ -1,5 +1,7 @@
 # News
 
+- **24 December 2026.** No plan without a test of every part. The program and its scripts now squeeze every part of a model alone, at every size, before they plan, and round only a plan that has beaten the rivals' finished files of
+  the same size. The calculated prices, the shorter tests, `--quick`, `--anyway` and every script that went around the tests are gone ([how it works now](method.md)). Our published files were made the old way and stay as they are.
 - **24 December 2026.** Unsloth's Qwen 4 files on our test ([study 45](studies.md#45-every-maker-on-qwen-4)). On Wikipedia text no file we've scored beats ours for the same room on the card. On code, Unsloth's do below 19 GB.
 - **24 December 2026.** Every maker's Glimmer and NemoChonk files on the same fresh text: ours, Xylolabs', ISTA DASLab's, and Unsloth's ([study 42](studies.md#42-every-maker-on-fresh-text)). Our Glimmer files are the closest at 16.9 and
   19.8 GB, but at 15.3 GB an ordinary file by Xylolabs, without GSQ-RCO, beats ours on Wikipedia, and at 11.5 GB Unsloth's and Xylolabs' both do. Our NemoChonk files are ahead up to 40 GB. Rivals' 50 GB files are far closer than our biggest. We also found that Glimmer's loss on Wikipedia comes from our
@@ -16,7 +18,7 @@
 - **23 December 2026.** [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) at 29.83 GB, our first file of a 95B model. On fresh text it is 14% closer than Xylolabs' GSQ-RCO file on
   Wikipedia and 70% to 76% on code, for 1.6 GB more ([study 34](studies.md#34-two-files-on-fresh-text)).
 - **23 December 2026.** On the same fresh text our 3-bit Glimmer file is further behind Xylolabs' than we had measured: 18%, 9% and 16% more drift, where the old tests said 6% and 12%.
-- **23 December 2026.** Our 17.98 GB Cascade 3 file, made again from public parts with one script, in 65 minutes for $2.27: the same scores ([how](reproduce.md#3-make-a-published-file-again)).
+- **23 December 2026.** Our 17.98 GB Cascade 3 file, made again from public parts with one script, in 65 minutes for $2.27: the same scores ([how](reproduce.md#3-a-full-size-file-made-twice)).
 - **23 December 2026.** Cascade 3 at 15.19, 16.00 and 17.00 GB, mixed from finished files with nothing rounded again: 22% to 38% closer than public files of 16 and 17 GB
   ([study 31](studies.md#31-cascade-3-at-in-between-sizes)). Now on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF), for cards that can't fit the 18 GB file.
 - **23 December 2026.** Our files beside 15 public GSQ-RCO files by two makers, ISTA DASLab and Xylolabs, on Qwen 4 and Glimmer. At 3 bits we are ahead of some and behind

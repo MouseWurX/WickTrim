@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Make the plan: one llama.cpp type per weight, the lowest summed price at an exact number of bytes.
 
-  plain_plan.py --err prices.tsv [--err more.tsv] --budget-bytes B --out types.txt [--report plan.json] [--floor 'RE=TYPE']
+  plain_plan.py --ref REF.gguf --imatrix IM.gguf --sweep SWEEP --prices prices.tsv --budget-bytes B --out types.txt [--report plan.json]
 
-prices.tsv holds plain_drift.py's rows (name, type, bytes, drift). bits_pick.pick() spends the budget. types.txt is what
-llama-quantize reads with --tensor-type-file, one '^name$=type' a line, so llama-quantize writes the file itself and it runs
-in any llama.cpp that knows the types. --floor keeps matching weights at no less than a type's bytes.
+prices.tsv is part_sweep.py's table. Before anything is planned, part_sweep.py counts again, from the model's own file and the raw scores, that
+every part was tested alone at every size, that the table is what those tests measured, and that it was held against real plans. If not, it exits 3
+and there is no plan. bits_pick.pick() spends the budget, and the finished plan is checked against the model's list once more. types.txt is what
+llama-quantize reads with --tensor-type-file, one '^name$=type' a line, so llama-quantize writes the file itself and it runs in any llama.cpp that
+knows the types.
 """
 
 import argparse, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
+import part_sweep  # noqa: E402
 from bits_pick import clean_ladder, pick  # noqa: E402
 
 
@@ -29,46 +32,33 @@ def read_err(paths):
     return out
 
 
-def plan(err, budget, floors=()):
+def plan(err, budget):
     parts = []
     for n, opts in sorted(err.items()):
         lad = [{"type": t, "bytes": b, "err": d} for t, (b, d) in opts.items()]
-        for rx, ft in floors:
-            if re.search(rx, n) and ft in opts:
-                lad = [o for o in lad if o["bytes"] >= opts[ft][0]] or lad
         parts.append({"name": n, "ladder": clean_ladder(lad), "fixed": None})
     used = pick(parts, budget)
     return parts, used
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--err", action="append", required=True)
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for x in ("ref", "imatrix", "sweep", "prices", "out"):
+        ap.add_argument("--" + x, required=True)
     ap.add_argument("--budget-bytes", type=int, required=True)
-    ap.add_argument("--out", required=True)
     ap.add_argument("--report", default=None)
-    ap.add_argument(
-        "--floor", action="append", default=[], help="'REGEX=TYPE': matching tensors take at least that type's bytes"
-    )
-    a = ap.parse_args()
-    err = read_err(a.err)
-    if not err:
-        raise SystemExit("plain_plan: no rows")
-    types = sorted({t for o in err.values() for t in o})
-    short = [n for n, o in err.items() if len(o) < len(types)]
-    if short:
-        print(
-            f"plain_plan: {len(short)} tensor(s) lack some types (llama-quantize's fallbacks merge types), e.g. {short[:2]}",
-            file=sys.stderr,
-        )
-    floors = [tuple(f.rsplit("=", 1)) for f in a.floor]
-    parts, used = plan(err, a.budget_bytes, floors)
+    a = ap.parse_args(argv)
+    a.dir, a.lines = a.sweep, a.out + ".part"
+    part_sweep.checked(a)
+    parts, used = plan(read_err([a.prices]), a.budget_bytes)
     if used > a.budget_bytes:
         raise SystemExit(f"plain_plan: even the smallest types take {used} bytes, over the budget {a.budget_bytes}")
-    with open(a.out, "w") as f:
+    with open(a.lines, "w") as f:
         for p in parts:
             o = p["ladder"][p["pick"]]
             f.write("^" + re.escape(p["name"]).replace("\\_", "_") + "$=" + o["type"].lower() + "\n")
+    part_sweep.cover(a)   # it says so and stops, and then there is no types.txt
+    os.replace(a.lines, a.out)
     count = {}
     for p in parts:
         t = p["ladder"][p["pick"]]["type"]

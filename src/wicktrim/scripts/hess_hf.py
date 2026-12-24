@@ -255,8 +255,8 @@ def match_segments(model, by_blk, used, lin, exp, rows, lshape, cos, log):
 
 class Parts:
     """The output head and the word embeddings, which sit outside the layers. For every position read, this keeps the last
-    hidden state (the head's input) and the gradient at the word's embedding, in main memory in 16 bits. parts_drift.py turns
-    them into a drift for each type, on plain_drift.py's scale.
+    hidden state (the head's input) and the gradient at the word's embedding, in main memory in 16 bits. They were
+    used to calculate prices until Dec 24 2026; part_sweep.py measures these two parts now.
     """
 
     def __init__(self, m):
@@ -886,7 +886,7 @@ def main():
         "--parts",
         default=None,
         metavar="FILE",
-        help="also save what parts_drift.py needs to price the output head and the word embeddings: "
+        help="also save the output head's input and the gradient at each word's embedding, for study: "
         "each position's last hidden state, its gradient at the word embedding, its word and its weight. Reads back to the embeddings, whatever --only says",
     )
     ap.add_argument("--no-out", action="store_true", help="H_in only (LDLQ/GPTQ), no backward pass")

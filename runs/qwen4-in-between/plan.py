@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Plan the four in-between Qwen 4 sizes so that as little as possible has to be rounded anew (study 35).
 
-    python3 runs/qwen4-in-between/plan.py            # compare with the plans the run used
-    python3 runs/qwen4-in-between/plan.py --out DIR  # also write DIR/24.tsv, 25.tsv, 27.tsv, 29.tsv
+    python3 runs/qwen4-in-between/plan.py  # compare with the plans the run used
 
 Prices come from runs/prices/qwen4. published.tsv holds the type and bytes of every planned matrix in our four files that
 were already public: 3 (IQ3_XXS), 4 (IQ4_XS), 4K (Q4_K_M) and 5 (Q5_K_M). The bytes each size may spend are in
@@ -13,7 +12,6 @@ The planner is the usual one (bits_pick.py). What differs is what it may choose 
 - or IQ2_XXS, IQ2_S, IQ3_XXS or IQ3_S, with PENALTY added to its price for each billion weights to round anew;
 - a matrix rounded for one size is free for the other three, so the sizes are planned in turn, four times over.
 """
-import argparse
 import glob
 import json
 import math
@@ -78,21 +76,12 @@ def plan(prices, published, budgets):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", help="write the plans here")
-    a = ap.parse_args()
     prices, published = read_prices(), read_published()
     budgets = {s: v["bytes"] for s, v in json.load(open(os.path.join(HERE, "plans", "plan.json"))).items()}
     for size, types in sorted(plan(prices, published, budgets).items()):
         used = dict(line.split("\t")[:2] for line in open(os.path.join(HERE, "plans", size + ".tsv")))
         off = [f"{n}: {types[n]} here, {used[n]} in the file" for n in types if types[n] != used[n]]
         print(f"{size} GB: {len(off)} of {len(types)} matrices differ" + "".join("\n  " + o for o in off))
-        if a.out:
-            os.makedirs(a.out, exist_ok=True)
-            with open(os.path.join(a.out, size + ".tsv"), "w") as f:
-                for n in sorted(types, key=lambda n: (int(n.split(".")[1]), n)):
-                    source = next((k for k, (t, _) in published[n].items() if t == types[n]), "new")
-                    f.write(f"{n}\t{types[n]}\t{source}\n")
 
 
 if __name__ == "__main__":

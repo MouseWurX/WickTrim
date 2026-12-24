@@ -9,8 +9,6 @@ WORDS = {"better": "Closer to the full model than every other file it was tested
          "broken": "Do not use this file. It fails a simple question the full model answers."}
 
 
-NAMES = {"output.weight": "the output head", "token_embd.weight": "the word embeddings"}
-
 
 def summary(i):
     return "\n".join([f"Result: {i['verdict'].upper()}. {WORDS[i['verdict']]}"] + [f"  - {w}" for w in i["why"]])
@@ -27,11 +25,9 @@ def table(res, i):
 
 
 def write(folder, i):
-    p, rd, t = i["prices"], i["rounding"], i["text"]
+    rd, t = i["rounding"], i["text"]
     L = [f"# {i['file']}", "", f"Made from `{i['model']}` with [WickTrim](https://github.com/MouseWurX/WickTrim), at the size of llama.cpp's own {i['size']} file.",
          "", f"**{WORDS[i['verdict']]}**", ""] + [f"- {w[0].upper()}{w[1:]}" for w in i["why"]]
-    if i["quick"]:
-        L += ["", "This was a quick run: little text was read and tested, so treat every number as a rough one."]
     L += ["", "## Test: wikitext-2", "", *table(i["results"]["test"], i)]
     if i["results"].get("code"):
         L += ["", "## Test: source code that nothing was planned on", "", *table(i["results"]["code"], i)]
@@ -41,23 +37,8 @@ def write(folder, i):
           "", "## What was done", "",
           f"- Text read: {'wikitext-2 and source code' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2 and source code'}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
-    if i.get("kept"):
-        L.append(f"- {i['kept']} small matrices were kept at 8 bits. The plan spent that much less, so the file is no bigger.")
-    if i.get("parts"):
-        L.append("- The parts outside the layers were planned too: " + ", ".join(f"{NAMES[n]} at {t}" for n, t in sorted(i["parts"].items())) + ".")
-    elif i.get("parts_why"):
-        L.append(f"- The output head and the word embeddings are as in the stock file: {i['parts_why']}.")
-    if i.get("unplanned"):
-        L.append("- Under 8 bits without a plan, as in the stock file: " + ", ".join(f"`{n}` at {t}" for n, t in sorted(i["unplanned"].items())) + ".")
-    L.append({"good": "- The price list was checked against real layers and ranked them well enough to use as it was.",
-              "corrected": "- The price list ranked some layers wrongly, so it was put on the scale of the layers that were measured for real.",
-              "not checked": f"- The price list was not checked on real layers ({p.get('why', '')})."}[p["state"]])
-    g = i.get("gate") or {}
-    if g.get("state") in ("won", "lost"):
-        L.append(f"- Before the rounding, the plan was held against {g['against']} with both rounded the ordinary way: " + ("it was closer." if g["state"] == "won" else "**it was not expected to win, and was made anyway.**")
-                 + " " + "; ".join(g["why"]) + "." + (" The plan had been made again from corrected prices." if g["remade"] else ""))
-    elif g:
-        L.append(f"- Whether the plan would win was not checked first ({g['why']}).")
+    L += ["- Before the plan, every part of the model was squeezed alone at every size and tested:", "", *(f"  - {x}" for x in i["count"]), "",
+          f"- Before the rounding, the plan was held against these finished files on text that nothing was planned on, code included, and was closer: {i['gate']['against']}."]
     if rd["used"]:
         L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after on Wikipedia text, {rd['code']['plan']['kld']:.4f} before, {rd['code']['rounded']['kld']:.4f} after on code.")
     else:

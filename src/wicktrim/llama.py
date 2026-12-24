@@ -73,43 +73,6 @@ def planned(stock, have):
             and len([x for x in sh if x > 1]) in (2, 3) and n in have]
 
 
-# small matrices that every layer's output passes through: between layers, into the state-space layers, and the readers of an n-gram table or an index.
-# llama-quantize leaves them alone for some model families and squeezes them to the file's main type for others. On Qwen 4 that cost our 3-bit
-# file a third of its closeness, for 0.23 GB
-JOINING = re.compile(r"(?:^|\.)(?:output_)?hc_|\.ple_(?:key|value)\.|\.ssm_(?:alpha|beta)|\.indexer")
-
-
-def joining(q8, names, unseen=(), share=0.015):
-    """the small weights to keep at 8 bits instead of planning or squeezing them, as lists of one kind each, most useful first: the joining matrices, then
-    any other layer weight the planner has no price for. Together they stay under a share of the layers' bytes at 8 bits. q8: tensors() of the 8-bit copy"""
-    layers, kinds = {n.split(".")[1] for n in names}, {}
-    for n, (t, b, sh) in q8.items():
-        m = re.match(r"(?:blk\.(\d+)\.|output_hc_)(.+)\.weight$", n)
-        if m and t not in PLAIN and n not in unseen and (m[1] is None or m[1] in layers) and len([x for x in sh if x > 1]) >= 2:
-            kinds.setdefault(m[2] if m[1] else n, []).append(n)
-    known, room, out = set(names), share * sum(b for n, (_, b, _) in q8.items() if n.startswith("blk.")), []
-    size = lambda k: sum(q8[n][1] for n in kinds[k])
-    pick = [k for k, ns in kinds.items() if JOINING.search(ns[0]) or not known & set(ns)]
-    for k in sorted(pick, key=lambda k: (not JOINING.search(kinds[k][0]), size(k))):
-        if size(k) <= room:
-            room -= size(k)
-            out.append(sorted(kinds[k]))
-    return out
-
-
-HEAD, EMBED = "output.weight", "token_embd.weight"
-
-
-def part_types(width):
-    """what the output head and the word embeddings may become, by the width of their rows"""
-    return ("IQ3_S", "IQ4_XS", "Q5_K", "Q6_K", "Q8_0") if width % 256 == 0 else ("Q4_0", "Q5_0", "Q8_0")
-
-
-def squeezed(st, plan):
-    """{kind: type} of the weights a file stores under 8 bits though nobody planned them. Layers of one kind count once"""
-    return {re.sub(r"^blk\.\d+\.", "", n): t for n, (t, _, sh) in st.items() if n not in plan and t not in PLAIN and t != "Q8_0" and len([x for x in sh if x > 1]) > 1}
-
-
 def pattern(names):
     """one short regular expression that matches exactly these layer tensors: layers with the same parts share a group"""
     by = {}
@@ -121,16 +84,6 @@ def pattern(names):
         groups.setdefault(tuple(sorted(parts)), []).append(layer)
     alt = ["(?:" + "|".join(map(str, sorted(ls))) + r")\.(?:" + "|".join(p.replace(".", r"\.") for p in ps) + ")" for ps, ls in sorted(groups.items())]
     return r"^blk\.(?:" + "|".join(alt) + r")\.weight$"
-
-
-WIDE = ("IQ2_XXS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q5_K", "Q6_K", "Q8_0")   # rows that divide by 256
-NARROW = ("Q2_0", "MXFP4", "IQ4_NL", "Q5_0", "Q8_0")                                 # any other row
-
-
-def ladder(stock, names):
-    """the types to try. Where most of the bytes sit in rows the 256-wide types can't hold, the narrow ones"""
-    wide = sum(stock[n][1] for n in names if stock[n][2][0] % 256 == 0)
-    return WIDE if wide * 2 >= sum(stock[n][1] for n in names) else NARROW
 
 
 # the stock recipes a size can be named by, smallest first

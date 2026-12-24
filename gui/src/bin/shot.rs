@@ -26,7 +26,7 @@ fn main() {
     let out = std::path::PathBuf::from(a.next().unwrap_or_else(|| ".".into()));
     std::fs::create_dir_all(&out).unwrap();
     let report: Value = a.next().map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()).unwrap_or_else(|| json!({
-        "verdict": "better", "quick": true, "file": "Example-4B-WickTrim-IQ3_XXS.gguf", "bytes": { "WickTrim": 1.7e9, "stock IQ3_XXS": 1.7e9, "llama.cpp planner": 1.7e9 },
+        "verdict": "better", "file": "Example-4B-WickTrim-IQ3_XXS.gguf", "bytes": { "WickTrim": 1.7e9, "stock IQ3_XXS": 1.7e9, "llama.cpp planner": 1.7e9 },
         "results": { "test": { "WickTrim": { "kld": 0.1 }, "stock IQ3_XXS": { "kld": 0.2 }, "llama.cpp planner": { "kld": 0.15 } }, "code": { "WickTrim": { "kld": 0.08 }, "stock IQ3_XXS": { "kld": 0.17 }, "llama.cpp planner": { "kld": 0.12 } }, "speed": { "WickTrim": 100.0, "stock IQ3_XXS": 100.0, "llama.cpp planner": 100.0 } } }));
     let ctx = Context::default();
     lightsmith_ui::install(&ctx, Theme::dark());
@@ -34,7 +34,6 @@ fn main() {
     let mut s = Screen::new(None);
     s.job.model = "Qwen/Qwen3-0.6B".into();
     s.job.out = "models/qwen3-3bit".into();
-    s.job.quick = true;
     for (n, ok, fix) in [("Python 3.12", true, ""), ("torch", true, ""), ("transformers", true, ""), ("llama.cpp", false, "Not found. Build llama.cpp, then choose its folder below."), ("WickTrim's own scripts", true, "")] {
         s.heard_check(&json!({ "check": n, "ok": ok, "fix": fix }));
     }

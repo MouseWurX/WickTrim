@@ -790,7 +790,7 @@ Six more groups, by kind of matrix, are in the script's scores. With all twelve 
 - **The prices were wrong inside the layers too.** The new plan drifts 14% less than our first on wikitext and 16% less on code, before any learned rounding.
 - **These two texts helped to price the new plan**, so they flatter it. Study 40 has fresh ones.
 - Two other ways to use the measurements, one more careful and one for code only, came out within 2% on wikitext and 6% on code.
-- Scripts and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimsplit.sh`), [`glimmer-split`](../runs/scores/glimmer-split-wiki.tsv).
+- Scripts and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) ([`glimsplit.sh`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-tuned/glimsplit.sh)), [`glimmer-split`](../runs/scores/glimmer-split-wiki.tsv).
 
 ## 40. Glimmer planned again at three sizes
 
@@ -825,7 +825,7 @@ Then on the fresh texts of [study 34](#34-two-files-on-fresh-text), which neithe
 - All three got 10 of 10 short questions right, and none of their 4 long replies looped.
 - New plans for the Q4_K_M and Q5_K_M sizes, with ordinary rounding, came out 3% closer to 11% further than the ones we published, so those files stay.
 - **The 12.42 and 14.10 GB files are not released** until we know why Wikipedia lags. The 11.50 GB one went on to study 41.
-- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimre.sh`, `glimplan.py`, `fresh.json`), [`glimmer-remade`](../runs/scores/glimmer-remade-wiki.tsv).
+- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) ([`glimre.sh`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-tuned/glimre.sh), `glimplan.py`, `fresh.json`), [`glimmer-remade`](../runs/scores/glimmer-remade-wiki.tsv).
 
 ## 41. Forward tune on the remade Glimmer file
 
@@ -975,7 +975,7 @@ Then we rounded three layers (8, 26 and 43) with other texts, and scored them wi
 
 - **More varied text looked better**, by 9% on Wikipedia against the old text.
 - **But three layers can't promise a whole file.** With the old text too they came out 6% closer than ordinary rounding on Wikipedia, and the whole file 19% further. Hence study 44.
-- Script, plans and scores: [`runs/glimmer-why`](../runs/glimmer-why) (`glimwhy.sh`, `result.json`).
+- Script, plans and scores: [`runs/glimmer-why`](../runs/glimmer-why) ([`glimwhy.sh`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-why/glimwhy.sh), `result.json`).
 
 ## 44. Glimmer rounded again with more varied text
 
@@ -990,7 +990,7 @@ The same 11.5 GB plan with the coder text of study 43, this time in the whole fi
 - **No gain on Wikipedia**: level with the old rounding and with ordinary rounding. So we stopped, and nothing was published. On code it was 7% and 5% closer than ordinary rounding.
 - **The old rounding shows no loss on these layers either.** Its 19% must come from the other three quarters, or from all of them together. We don't know which yet.
 - The file on the model page is still the one of [study 41](#41-forward-tune-on-the-remade-glimmer-file).
-- Script and scores: [`runs/glimmer-why`](../runs/glimmer-why) (`glimagain.sh`, `again.json`).
+- Script and scores: [`runs/glimmer-why`](../runs/glimmer-why) ([`glimagain.sh`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-why/glimagain.sh), `again.json`).
 
 ## 45. Every maker on Qwen 4
 

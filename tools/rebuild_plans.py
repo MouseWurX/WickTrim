@@ -7,6 +7,8 @@
 A few seconds on any computer, no graphics card, no model download; only numpy is needed. Each line says how many of the planned
 weights came out at another type than in the published file: 0 means the same plan.
 
+It compares and writes nothing: those prices were calculated, and no new file may be planned from such (docs/method.md).
+
 What this proves: the plans follow from the prices by the code in this repository. What it does not: the prices themselves, which
 need the model, a large card and our private tuning text. Cascade's 14.3 GB file is not in the list, because one of its inputs
 was not kept; its 18.0 GB (R), 18.9 GB and 22.6 GB files have no plan. Its 15.2, 16 and 17 GB files
@@ -16,15 +18,14 @@ import argparse
 import glob
 import json
 import os
-import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS, RUNS = os.path.join(HERE, "src", "wicktrim", "scripts"), os.path.join(HERE, "runs")
+RUNS = os.path.join(HERE, "runs")
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(RUNS, "cascade-sizes"), os.path.join(RUNS, "nemochonk-sizes"), os.path.join(RUNS, "glimmer-tuned")]
 import casplan  # noqa: E402
 import glimplan  # noqa: E402
+import old_prices  # noqa: E402
 import plan as nemoplan  # noqa: E402
 from gguf_types import tensor_types  # noqa: E402
 
@@ -66,12 +67,6 @@ NEMO_SIZES = [(NEMO.replace("fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c", "a606864
 GLIMMER_TUNED = "https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/resolve/00b1b040453362c5fd2df5f565451151cd0c1c9f/Muse-Glimmer-1.5-30B-WICK-3-RT-IQ3_XXS.gguf"
 
 
-def run(script, *args):
-    p = subprocess.run([sys.executable, os.path.join(SCRIPTS, script), *map(str, args)], capture_output=True, text=True)
-    if p.returncode:
-        sys.exit(f"{script} stopped:\n{p.stdout}{p.stderr}")
-
-
 def read_types(path):
     return {n: t.upper() for n, t in (line.split() for line in open(path))}
 
@@ -91,19 +86,10 @@ def budget(stock, sizes):
     return sum(sizes[n].get(stock[n]) or round(sizes[n]["Q8_0"] / 8.5 * BITS[stock[n]]) for n in sizes)
 
 
-def after_rounding(prices, gain, out):
+def after_rounding(prices, gain):
     """the prices, times the part of each type's error that our rounding leaves (measured on a sample, for the up and the down experts)"""
     left = json.load(open(gain))
-    with open(out, "w") as f:
-        for name, kind, size, drift in (line.split("\t") for line in open(prices)):
-            f.write(f"{name}\t{kind}\t{size}\t{float(drift) * left['up' if '_up_' in name else 'down'][kind]:.6g}\n")
-
-
-def plain_plan(tables, b, tmp):
-    """-> weight -> type, by plain_plan.py at b bytes"""
-    out, report = os.path.join(tmp, "plan.txt"), os.path.join(tmp, "plan.json")
-    run("plain_plan.py", *(x for t in tables for x in ("--err", t)), "--budget-bytes", b, "--out", out, "--report", report)
-    return json.load(open(report))["tensors"]
+    return {n: {t: (b, float(f"{d * left['up' if '_up_' in n else 'down'][t]:.6g}")) for t, (b, d) in o.items()} for n, o in prices.items()}
 
 
 def main():
@@ -111,36 +97,26 @@ def main():
     ap.add_argument("--online", action="store_true", help="read the types from the published files (a few megabytes each)")
     a = ap.parse_args()
     wrong = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        for model, files in FILES.items():
-            tables = sorted(glob.glob(os.path.join(RUNS, "prices", model, "err-*.tsv")))
-            if model == "glimmer":  # its raw prices ranked layers wrongly: put them on the scale of six measured layers
-                run("plain_correct.py", "--err", *tables, "--kld", os.path.join(RUNS, "glimmer-3bit", "probe-kld.tsv"), "--out", tmp)
-                tables = [os.path.join(tmp, os.path.basename(t)) for t in tables]
-            sizes = read_prices(tables)
-            for url, stock, ours, speed in files:
-                ours = os.path.join(RUNS, ours)
-                b = stock if isinstance(stock, int) else budget(read_types(os.path.join(RUNS, stock)), sizes)
-                if speed:
-                    folder = os.path.join(RUNS, "glimmer-iq4xs")
-                    run("plan_speed.py", os.path.join(folder, "files.json"), os.path.join(RUNS, stock), tmp, f"plan={speed}", *tables)
-                    plan = read_types(os.path.join(tmp, "plan.txt"))
-                else:
-                    plan = plain_plan(tables, b, tmp)
-                there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else read_types(ours)
-                differ = sum(plan[n].upper() != there[n] for n in sizes)
-                wrong += differ
-                print(f"{os.path.basename(url)}: {differ} of {len(sizes)} planned weights differ (budget {b:,} bytes)")
-        for url, b, ours in NEMOCHONK:
-            folder = os.path.join(RUNS, "nemochonk-2bit")
-            run("plain_correct.py", "--err", os.path.join(RUNS, "prices", "nemochonk", "err-experts.tsv"), "--kld", os.path.join(folder, "probe-kld.tsv"), "--type", "IQ2_XXS", "--out", tmp)
-            costs = os.path.join(tmp, "costs.tsv")
-            after_rounding(os.path.join(tmp, "err-experts.tsv"), os.path.join(folder, "gain.json"), costs)
-            plan = plain_plan([costs], b, tmp)
+    for model, files in FILES.items():
+        tables = sorted(glob.glob(os.path.join(RUNS, "prices", model, "err-*.tsv")))
+        prices, sizes = old_prices.table(tables), read_prices(tables)
+        if model == "glimmer":  # its raw prices ranked layers wrongly: put them on the scale of six measured layers
+            prices = old_prices.on_measured_layers(prices, os.path.join(RUNS, "glimmer-3bit", "probe-kld.tsv"))
+        for url, stock, ours, speed in files:
+            b = stock if isinstance(stock, int) else budget(read_types(os.path.join(RUNS, stock)), sizes)
+            plan = old_prices.plan_with_speed(prices, os.path.join(RUNS, "glimmer-iq4xs", "files.json"), b, float(speed)) if speed else old_prices.plan(prices, b)
             there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else read_types(os.path.join(RUNS, ours))
-            differ = sum(plan[n].upper() != there[n] for n in plan)
+            differ = sum(plan[n].upper() != there[n] for n in sizes)
             wrong += differ
-            print(f"{os.path.basename(url)}: {differ} of {len(plan)} planned weights differ (budget {b:,} bytes)")
+            print(f"{os.path.basename(url)}: {differ} of {len(sizes)} planned weights differ (budget {b:,} bytes)")
+    for url, b, ours in NEMOCHONK:
+        folder = os.path.join(RUNS, "nemochonk-2bit")
+        prices = old_prices.on_measured_layers(old_prices.table([os.path.join(RUNS, "prices", "nemochonk", "err-experts.tsv")]), os.path.join(folder, "probe-kld.tsv"))
+        plan = old_prices.plan(after_rounding(prices, os.path.join(folder, "gain.json")), b)
+        there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else read_types(os.path.join(RUNS, ours))
+        differ = sum(plan[n].upper() != there[n] for n in plan)
+        wrong += differ
+        print(f"{os.path.basename(url)}: {differ} of {len(plan)} planned weights differ (budget {b:,} bytes)")
     plan, there = glimplan.plans()["11"], glimplan.used("11")
     if a.online:
         there = {n: t.upper() for n, t in tensor_types(GLIMMER_TUNED).items()}
