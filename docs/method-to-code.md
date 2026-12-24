@@ -41,6 +41,16 @@ curvature of the KL divergence at the full model.
 | the measurement: the KL divergence of a file | `kld_check.sh`, and `kld` in `src/wicktrim/measure.py` | both run llama.cpp's `llama-perplexity` |
 | putting the prices on the measured scale | `plain_correct.py` | `factors` |
 
+## Sweep: the measured price of every part
+
+| In the method | Script | Function |
+|---|---|---|
+| the whole list of tensors, and what to squeeze together | `part_sweep.py` | `lay_out` |
+| squeezing a part inside the loaded model and reading the text | `part_sweep.py` | `cmd_build` builds the C++ program beside it |
+| a matrix's price from the two measurements it is in | `part_sweep.py` | `prices`, `settle`, `curve` |
+| do the parts add up to real plans | `part_sweep.py` | `foretold`, `judge`, `cmd_check` |
+| nothing left out: of the prices, of a plan | `part_sweep.py` | `cmd_require`, `cmd_cover` |
+
 ## Plan: the least drift for the exact bytes
 
 | In the method | Script | Function |
@@ -58,6 +68,7 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 | In the method | Script | Function |
 |---|---|---|
 | are the prices right between groups of weights; if not, correct them and plan again | `plan_gate.py` | `check_prices`, `fit`, `corrected`, `make_plan` |
+| do the prices claim far more than the model shows | `plan_gate.py` | `claim`, `jumps` |
 | does the plan beat the best rival's types at the same bytes, on every text | `plan_gate.py` | `cmd_run`, `ahead` |
 | does the rounding help on three layers alone, on every text | `plan_gate.py` | `cmd_trial`, `trial_layers` |
 | is the judging text really unseen | `plan_gate.py` | `overlap` |

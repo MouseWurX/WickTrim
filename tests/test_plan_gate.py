@@ -184,3 +184,27 @@ def test_the_scripts_agree_on_what_can_be_rounded():
     with open(os.path.join(SCRIPTS, "iq_round.py"), encoding="utf-8") as f:
         said = next(x for x in f if x.startswith("Types: ")).split("Types: ")[1].split(".")[0].split()
     assert set(pg.ROUNDS) == gate.ROUNDS == set(said)
+
+
+def test_tables_that_claim_far_more_than_the_model_shows_stop_it(glimmer):
+    T, lines, s = glimmer
+    raw = {t: {"PLAN": s[t]["PLAN-3"], "RIVAL": s[t]["XYLO"]} for t in TEXTS}
+    assert not pg.claim(T, lines["PLAN-3"], lines["XYLO"], raw)[2]   # wrong by thirds: check 1 mends that
+    assert not pg.jumps(T)
+    # Dory2, Dec 24 2026: one stretch of layers priced 100 times too high. The planner starves the rest, and says it wins
+    bent = {n: {t: (b, d * (100 if int(pg.NAME.match(n)[1]) < 38 else 1)) for t, (b, d) in o.items()} for n, o in T.items()}
+    plan = pg.make_plan(bent, sum(pg.size(T[n], t) for n, t in lines["XYLO"].items()))
+    said, real, wrong = pg.claim(bent, plan, lines["XYLO"], {"wiki": {"PLAN": (0.15, 0.001), "RIVAL": (0.10, 0.001)}})
+    assert said < 0.6 and wrong
+    assert {(a, b) for _, a, b, _ in pg.jumps(bent)} == {(37, 38)}
+
+
+def test_a_rehearsal_never_opens_the_gate(tmp_path, glimmer):
+    _, lines, _ = glimmer
+    f = tmp_path / "p.lines"
+    pg.write_lines(str(f), lines["N1"])
+    g = pg.Gate(str(tmp_path / "g"))
+    g.keep(rehearsal=True, judge={"pass": True}, trial={"pass": True}, plan={"key": pg.key_of(lines["N1"])})
+    with pytest.raises(SystemExit) as e:
+        pg.cmd_require(type("a", (), {"out": str(tmp_path / "g"), "types": str(f), "override": ""}))
+    assert e.value.code == pg.STOP

@@ -10,6 +10,7 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Read | `imatrix_gaps.py` | the full GGUF and its importance matrix | the weights it does not cover |
 | Price | `plain_drift.py` | the full GGUF, the statistics, one GGUF per type | `prices.tsv`: weight, type, bytes, drift |
 | Price | `parts_drift.py` | the same, for the output head and the word embeddings | more rows of the same |
+| Sweep | `part_sweep.py`, `part_sweep.cpp` | the full GGUF, a text | the real cost of every part at every width, and prices made from it; or a stop |
 | Check | `plain_probe.py` | the prices and the measured KLD of a few layers | whether the prices rank layers right |
 | Check | `plain_correct.py` | the same | prices on the scale of the measured layers |
 | Plan | `plain_plan.py` | prices and a number of bytes | a type list for `llama-quantize --tensor-type-file` |

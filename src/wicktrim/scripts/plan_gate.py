@@ -13,6 +13,9 @@ much on attention and too little on feed-forward, and the rounding helped on wik
    squeezed one step further, one group at a time, and the real KL divergence is held against what the price tables say.
    Where they disagree the tables are corrected and the plan is made again (GATE/prices-fixed.tsv). The new plan is used only
    when it measures better than the first. GATE/plan.lines is the plan to build.
+   Before that, the tables' claim is held against the model: if they call our plan far better than the rival's types and the
+   model does not (--far, 2 times), they are wrong in a way three thirds can't mend, and it stops there. Dory2's tables said 4.7
+   times better, the model said worse: one stretch of layers was priced 100 to 300 times too high, inside a third.
  2 plan. The plan, with llama.cpp's ordinary rounding, must beat the best rival's types at the same bytes, rounded the same
    way, on EVERY judge text. Without --rival give the stock file's types there.
  3 trial. Our rounding on three layers alone must lower the drift on EVERY judge text.
@@ -237,6 +240,37 @@ def check_prices(T, base, low, G, scores, name="PLAN", off=1.3, small=0.05):
     return rows, {c: v / top for c, v in f.items()}, bad
 
 
+def jumps(T, times=20):
+    """neighbouring layers whose summed prices, at the smallest type they share, are `times` apart: [(half, layer, layer, how many times)]"""
+    kinds, out = {}, []
+    for n, opts in T.items():
+        m = NAME.match(n)
+        kinds.setdefault((half(m[2]), m[2]), {})[int(m[1])] = opts
+    for h in sorted({k[0] for k in kinds}):
+        mine = [v for k, v in kinds.items() if k[0] == h]
+        L = sorted({l for v in mine for l in v})
+        for a, b in zip(L, L[1:]):
+            both = [(v[a], v[b]) for v in mine if a in v and b in v]
+            t = [set(x) & set(y) for x, y in both]
+            if not both or not all(t):
+                continue
+            low = [min(s, key=lambda k: x[k][0]) for s, (x, _) in zip(t, both)]
+            pa, pb = (sum(o[i][k][1] for o, k in zip(both, low)) for i in (0, 1))
+            if pa > 0 and pb > 0 and max(pa / pb, pb / pa) >= times:
+                out.append((h, a, b, max(pa / pb, pb / pa)))
+    return out
+
+
+def claim(T, plan, rival, scores, far=2.0):
+    """what the tables say of our plan against the rival's types, and what the model says. scores: {text: {"PLAN": (KLD, margin), "RIVAL": ..}}
+    -> (tables' ratio, measured ratio, are they too far apart?)"""
+    ends = lambda o, t: t if between(o, t) else (min if size(o, t) < min(b for b, _ in o.values()) else max)(o, key=lambda k: o[k][0])
+    c = lambda types: sum(price(T[n], ends(T[n], t)) for n, t in types.items() if n in T)
+    said_ = c(plan) / c(rival)
+    real = math.exp(sum(math.log(k["PLAN"][0] / k["RIVAL"][0]) for k in scores.values()) / len(scores))
+    return said_, real, real > far * said_ and real > 1
+
+
 def corrected(T, G, factors, types=()):
     """the tables with every weight's drift times its cell's factor, plus the in-between types a rival uses and we had not priced"""
     out = {}
@@ -406,7 +440,7 @@ def cmd_run(a):
     if g.d.get("judge", {}).get("pass") and os.path.isfile(g.d.get("file", "")):
         return say(f"gate 1 and 2 passed before: {g.p('plan.lines')}")
     g.d.pop("stopped", None)
-    g.keep(key=key, need={"lead": a.lead, "off": a.off})
+    g.keep(key=key, rehearsal=a.rehearse, need={"lead": a.lead, "off": a.off})
 
     shared = {f"{j} and {p}": overlap(judge[j], f) for j in judge for p, f in [*planning.items(), *seen.items()]}
     g.keep(overlap=shared)
@@ -424,6 +458,16 @@ def cmd_run(a):
     f = lambda n: g.p("files", n + ".gguf")
     for t, r in tool.score("plan", planning, "PLAN", f("PLAN")).items():
         scores[t]["PLAN"] = r
+    for t, r in tool.score("plan", planning, "RIVAL", f("RIVAL")).items():
+        scores[t]["RIVAL"] = r
+    said_, real, wrong = claim(T, plan, rival, scores, a.far)
+    leaps = jumps(T)
+    g.keep(claim={"tables": said_, "measured": real, "jumps": leaps})
+    say(f"the tables put our plan at {said_:.2f} times the rival's drift, the model at {real:.2f}")
+    if wrong and not a.rehearse:
+        g.stop("prices", [f"the tables say our plan drifts {said_:.2f} times as much as the rival's types, the model says {real:.2f}",
+                          *[f"{h}: layers {x} and {y} are priced {k:.0f} times apart" for h, x, y, k in leaps]],
+               "these prices rank the layers wrongly. Measure them: part_sweep.py")  # fmt: skip
     for grp in G.worth_measuring(T, plan):
         have = {t: read_kld(g.p("scores", f"plan-{t}", "kld.tsv")) for t in planning}
         if not all(grp in h for h in have.values()):
@@ -434,6 +478,9 @@ def cmd_run(a):
             os.remove(f(grp))
     rows, factors, bad = check_prices(T, plan, low, G, scores, off=a.off)
     table(rows)
+    if a.rehearse and not bad:
+        bad = [rows[0]["group"]]
+        say("rehearsal: the prices are treated as wrong, so that the way with corrected prices is walked too")
     g.keep(prices={"rows": rows, "disagree": bad, "corrected": bool(bad)})
     budget = sum(size(T[n], t) for n, t in plan.items())
     name = "PLAN"
@@ -475,6 +522,9 @@ def cmd_run(a):
     if a.rival_file:
         g.keep(rival_finished=tool.score("judge", judge, "RIVAL-DONE", a.rival_file))
     good, why = ahead(ours, them, a.lead)
+    if a.rehearse and not good:
+        good = True
+        say("rehearsal: a losing plan goes on, this result says nothing")
     g.keep(judge={"pass": good, "ours": ours, "rival": them, "why": why, "at_rival_bytes": judged == "MATCH"}, judge_text=judge, file=f(name), chunks=a.chunks, ctx=a.ctx)
     for w in why:
         say("  " + w)
@@ -525,6 +575,7 @@ def cmd_trial(a):
         if os.path.exists(f):
             os.remove(f)
     good, why = ahead(r["TRIAL-ROUNDED"], r["TRIAL-ORDINARY"], a.gain)
+    good = good or bool(g.d.get("rehearsal"))
     kept = {"pass": good, "layers": L, "rounded": r["TRIAL-ROUNDED"], "ordinary": r["TRIAL-ORDINARY"], "why": why}
     if done_ := g.d.get("rival_finished"):  # what the finished file may score, if the whole model gains what the three layers did
         kept["gain"] = good
@@ -547,6 +598,8 @@ def cmd_require(a):
     if not d:
         why.append("the gate has not been run")
     else:
+        if d.get("rehearsal"):
+            why.append("it was only a rehearsal")
         if d.get("stopped"):
             why += [f"it stopped at the {d['stopped']['check']} check", *d["stopped"]["why"]]
         if not d.get("judge", {}).get("pass"):
@@ -605,6 +658,8 @@ def main():
     r.add_argument("--ctx", type=int, default=2048)
     r.add_argument("--lead", type=float, default=0.02, help="how much less drift than the rival the plan needs on every text (0.02 is 2%%)")
     r.add_argument("--off", type=float, default=1.3, help="how many times too high or low a group's price may be")
+    r.add_argument("--far", type=float, default=2.0, help="how many times better the tables may call our plan than the model does")
+    r.add_argument("--rehearse", action="store_true", help="for a kit's small first pass: walk the corrected-prices way whatever the scores say. `require` refuses this gate")
     t.add_argument("--hess", required=True, help="the input sums, at least of the layers that `layers` names")
     t.add_argument("--round", default="", help="more iq_round.py options, the same as the full run will use")
     t.add_argument("--gain", type=float, default=0.02, help="how much the rounding must take off on every text")

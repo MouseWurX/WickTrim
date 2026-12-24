@@ -39,11 +39,19 @@ comes from the gradient at each word read.
 **Check.** The estimate prices each layer alone, and on one model it ranked the layers wrongly by up to 702 times. So six single layers are squeezed
 for real. If the estimates and the measurements disagree by more than 8 times, the prices are put on the measured scale first.
 
+**Sweep.** That check looks at six layers, and it can be left out: on Dory2 one stretch of layers was priced 100 to 300 times too high, and eight files came out worse
+than another maker's. [`part_sweep.py`](../src/wicktrim/scripts/part_sweep.py) measures instead. It starts from the file's whole list of tensors, squeezes one part at a time on the
+real model in llama.cpp, and reads the KL divergence: every kind of matrix in the front, middle and back at every width, and every layer at three (`--each`: every matrix of every layer).
+Whatever can't be measured or squeezed is listed with the reason, and a tensor with neither stops the run. A calculated price may only share a measured
+cost between matrices. Then the summed prices are held against real mixed plans, and no plan is made if they don't foretell them.
+
 **Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
 
 **Gate.** Rounding is the slow part, so the plan has to earn it first ([`plan_gate.py`](../src/wicktrim/scripts/plan_gate.py)). Our own 11.5 GB Glimmer file is why: it cost a full run and came out behind
 another maker's file of its size. Three checks, each on Wikipedia text and on source code:
+
+Before these, the prices' own claim is tested: if they call the plan far better than the rival's types and the model does not, they rank the layers wrongly, and the run stops there.
 
 1. Groups of weights are squeezed one step further, one group at a time. Where the real KL divergence disagrees with the prices, the prices are corrected and the plan is made
    again. The new plan is used only if it measures closer.
