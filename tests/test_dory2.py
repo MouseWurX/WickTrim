@@ -70,6 +70,17 @@ def test_every_layer_weight_gets_an_output_side(folder):
     assert seen == {n: 4 if ".layers.0." not in n and int(n.split(".")[2]) < 4 else 1 for n in lin}
 
 
+def test_recomputing_the_solver_changes_no_gradient(folder, monkeypatch):
+    m, out = dory2.load(folder, dtype=torch.float32), []
+    x = torch.randint(0, 64, (1, 16))
+    for ck in (dory2.checkpoint, lambda f, *a, use_reentrant: f(*a)):
+        monkeypatch.setattr(dory2, "checkpoint", ck)
+        e = m.get_input_embeddings()(x).detach().requires_grad_()
+        m(inputs_embeds=e).logits.logsumexp(-1).sum().backward()
+        out.append(e.grad)
+    assert torch.allclose(*out)
+
+
 def test_a_word_never_sees_a_later_one(folder):
     m = dory2.load(folder, dtype=torch.float32)
     x = torch.randint(0, 64, (1, 30))

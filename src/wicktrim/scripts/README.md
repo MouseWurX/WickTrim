@@ -38,8 +38,9 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 ## Dory2.0 (NVIDIA)
 
 `dory2.py` loads NVIDIA's [Dory2.0 4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16) into PyTorch, because Transformers has no class for it yet; `hess_hf.py` picks it up by itself. The model
-runs its 24 middle layers up to four times for each word, and every loop is counted. `WICKTRIM_LOOPS=2` measures at two loops. It has run on
-the real weights on a processor. It has not been compared with an engine or run on a graphics card: unproven in our lab, as we have yet to test.
+runs its 24 middle layers up to four times for each word, and every loop is counted. `WICKTRIM_LOOPS=2` measures at two loops. On the
+real weights its odds match our engine's on a processor (a KL divergence of 0.0006 at two loops and 0.0005 at four, 254 words of C code). It has
+not run on a graphics card: unproven in our lab, as we have yet to test.
 
 ## NemoChonk (Mistral 5 Nano)
 

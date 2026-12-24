@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 BLOCK = 192  # Householder steps solved together
 
@@ -129,7 +130,10 @@ class GDP(nn.Module):
         g = -F.softplus(self.a_proj(x).float() + self.dt_bias.float()) * torch.exp(self.A_log.float())
         g = F.pad(g[:, :, None], (0, 0, 0, m - 1)).reshape(B, T * m, hv).transpose(1, 2)  # only a word's first step decays
         b = torch.sigmoid(self.b_proj(x).float()).reshape(B, T * m, hv).transpose(1, 2)
-        o = gdp(q, k, v, g, b).transpose(1, 2).reshape(B, T, -1) * F.silu(self.z_proj(x).float())
+        # the solver's own tables are about 2 GB a layer at 2048 words, so a backward pass makes them again instead of keeping them.
+        # No weight sits inside it: nothing hess_hf.py counts runs twice
+        o = checkpoint(gdp, q, k, v, g, b, use_reentrant=False) if torch.is_grad_enabled() else gdp(q, k, v, g, b)
+        o = o.transpose(1, 2).reshape(B, T, -1) * F.silu(self.z_proj(x).float())
         o = rms(o.reshape(B, T, hk, -1), self.eps).reshape(B, T, -1) * self.norm.weight.float()
         return self.out_proj(o.to(x.dtype))
 
