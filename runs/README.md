@@ -12,11 +12,13 @@ What to expect from both, and what can't be repeated, is in [docs/reproduce.md](
 
 ## Where the runs kept their working files
 
-Most scripts name a work repository, `MouseWurX/<model>-WickTrim-work`, where a run saved its pieces. Its measurements and results are now
-in the `work/` folder of each model page on Hugging Face. The NemoChonk and Cascade work repositories are gone. To run a script yourself, set
-`WORK_REPO` to a repository of your own where the script takes it. Some scripts also read files an earlier run left there, such as
-llama.cpp's own files, which you would have to make first. The Qwen 4 importance matrix is now `work/regular/imatrix.dat`: rename it to
-`imatrix.gguf`.
+Most scripts name a work repository, `MouseWurX/<model>-WickTrim-work`, where a run saved its pieces. Those repositories are gone. Their
+measurements and results are in the history of the model pages: [Qwen 4](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF/tree/0e88fedac1fc5252b5b2957f0f652c5d42005779/work),
+[Glimmer](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/tree/48069249dfec4dc109bdbb86d5de4dd08d576fc6/work),
+[Cascade 3](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF/tree/f8d4ffcd28f2803eb8a5e29e6bb7b73aa6f6ae4d/work) and
+[NemoChonk](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF/tree/f3e4dd2935d5389efa5ae5268f30bf187787771b/work). To run a script yourself,
+set `WORK_REPO` to a repository of your own where the script takes it. Some scripts also read files an earlier run left there, such as
+llama.cpp's own files, which you would have to make first. The Qwen 4 importance matrix is `regular/imatrix.dat`: rename it to `imatrix.gguf`.
 
 ## Which run made which file
 
