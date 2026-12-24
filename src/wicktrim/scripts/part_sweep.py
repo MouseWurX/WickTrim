@@ -2,7 +2,7 @@
 """Break the model into parts, squeeze each part at each bit width, and measure what that does to its answers.
 
     part_sweep.py build  --llama LLAMA_CPP_SOURCE --bin BUILD/bin --out part_sweep
-    part_sweep.py arms   --ref REF.gguf [--imatrix IM.gguf] --dir SWEEP [--cut 14,38] [--types ...]
+    part_sweep.py arms   --ref REF.gguf [--imatrix IM.gguf] --dir SWEEP [--cut 14,38] [--types ...] [--once]
     part_sweep --ref REF.gguf --arms SWEEP/arms.tsv --out SWEEP/sweep.tsv --imatrix IM.gguf --cache SWEEP/cache --noise --text wiki=.. --text code=..
     part_sweep.py prices --ref REF.gguf --dir SWEEP [--calc prices.tsv ...] --out prices.tsv
     part_sweep.py mixes  --dir SWEEP --ref REF.gguf --mix NAME=types.lines ...      then part_sweep again with SWEEP/mixes.tsv and mixes-scores.tsv
@@ -18,6 +18,7 @@ eight files all came out 2 to 4 times worse than another maker's. So nothing is 
    a reason stops the run (exit 3).
  - Every kind of matrix, in the front, middle and back of the model, is squeezed alone at every width that fits its rows.
  - Every layer is squeezed alone too, attention and feed-forward apart, at about 2, 3 and 4 bits. That finds the layers that matter.
+   With --once every matrix is squeezed alone instead, at about 3 bits, for 15 to 25% more time; with --each, alone at every width, for 4 to 8 times as much.
  - A matrix's price is its share of both measurements: the kinds' add up to what the kind cost, the layers' to what the layer cost. The
    calculated prices of plain_drift.py (--calc) may only split a measured cost between matrices, never set its size.
  - `check` holds the summed prices against real mixed plans. Off by more than --off (1.5 times, after one common factor), or two plans in the
@@ -118,8 +119,8 @@ def read_lines(path):
 # --- what to measure ----------------------------------------------------------------------------------------------------
 
 
-def lay_out(T, types, have, cuts=(), each=False):
-    """each: every matrix of every layer alone, instead of kinds by thirds and layers by halves. T: tensors(). -> (arms [(name, [(tensor, TYPE)])], notes {tensor: reason}). have: tensors with importance data"""
+def lay_out(T, types, have, cuts=(), each=False, once=False):
+    """each: every matrix of every layer alone at every width, instead of kinds by thirds and layers by halves. once: kinds by thirds, and every matrix alone at one width instead of layers by halves. T: tensors(). -> (arms [(name, [(tensor, TYPE)])], notes {tensor: reason}). have: tensors with importance data"""
     layers = sorted({int(m[1]) for m in map(LAY.match, T) if m})
     whole = sum(w * r for w, r, d, _ in T.values())
     cuts = list(cuts) or ([layers[len(layers) // 3], layers[2 * len(layers) // 3]] if len(layers) >= 6 else [])
@@ -164,9 +165,14 @@ def lay_out(T, types, have, cuts=(), each=False):
                 for n in mine:
                     notes[n] = (notes[n] + "; " if n in notes else "") + f"under {TINY:.2%} of the weights: measured with its kind over the whole model, at two widths"
             arms += [(f"{g}|{t}", [(n, t) for n in mine]) for t in ts]
+    # every matrix alone, once: how its kind's cost is shared out among the layers
+    for n in can if once and not each else ():
+        if LAY.match(n) and T[n][2] >= 2 and len(can[n]) > 1:
+            t = min(can[n], key=lambda t: abs(bits(t) - LAYER_BITS[1]))
+            arms.append((f"one|{n}|{t}", [(n, t)]))
     # every layer, half by half. Only halves that weigh something: the small kinds are in the sweep above
     cells = defaultdict(list)
-    for n in can if not each else ():
+    for n in can if not (each or once) else ():
         m = LAY.match(n)
         if m and T[n][2] >= 2 and sum(T[x][0] * T[x][1] for x in kinds[m[2]]) >= TINY * whole and len(can[n]) > 1:
             cells[int(m[1]), half(m[2])].append(n)
@@ -183,7 +189,7 @@ def lay_out(T, types, have, cuts=(), each=False):
 
 def cmd_arms(a):
     T = tensors(a.ref)
-    arms, notes, cuts = lay_out(T, {"all": TYPES, "spaced": SPACED}.get(a.types, a.types).split(), important(a.imatrix), [int(x) for x in a.cut.split(",") if x], a.each)
+    arms, notes, cuts = lay_out(T, {"all": TYPES, "spaced": SPACED}.get(a.types, a.types).split(), important(a.imatrix), [int(x) for x in a.cut.split(",") if x], a.each, a.once)
     os.makedirs(os.path.join(a.dir, "cache"), exist_ok=True)
     # by type, so that one type's tables and cached files are warm
     with open(os.path.join(a.dir, "arms.tsv"), "w", encoding="utf-8") as f:
@@ -280,7 +286,18 @@ def prices(T, D, S, calc, missing=()):
         else:
             layer[int(q[1]), q[2]][q[3]] = M[n]
     P = defaultdict(dict)
+    grouped = {t for by in groups.values() for _, ns in by.values() for t in ns}
+    alone = {n: max(next(iter(by.values())), 1e-9) for n, by in one.items() if n in grouped}  # --once: measured alone, so its share of its kind is known
+
+    def share(ns, t, even):
+        """how a kind's measured cost is split: as each matrix alone was measured, else as calculated, else evenly"""
+        g = {n: alone.get(n, 0.0) for n in ns}
+        g = g if min(g.values()) > 0 else {n: calc.get(n, {}).get(t, 0.0) for n in ns}
+        return g if min(g.values()) > 0 else {n: even(n) for n in ns}
+
     for n, by in one.items():
+        if n in grouped:
+            continue
         if by[min(by, key=bits)] == 0:
             none[n] = "squeezing it to its smallest type changes nothing: reading text never uses it"
         else:
@@ -297,8 +314,7 @@ def prices(T, D, S, calc, missing=()):
                 P[ns[0]][t] = v
         elif z == "all":  # a small kind: the layers share it alike, or as calculated
             for t, (v, ns) in by.items():
-                g = {n: calc.get(n, {}).get(t, 0.0) for n in ns}
-                g = g if min(g.values()) > 0 else {n: 1.0 for n in ns}
+                g = share(ns, t, lambda n: 1.0)
                 for n in ns:
                     P[n][t] = v * g[n] / sum(g.values())
         else:
@@ -311,8 +327,7 @@ def prices(T, D, S, calc, missing=()):
                     continue
                 v, ns = by[t]
                 kinds[k] = max(v, 1e-12)
-                g = {n: calc.get(n, {}).get(t, 0.0) for n in ns}
-                g = g if min(g.values()) > 0 else {n: float(T[n][0] * T[n][1]) for n in ns}
+                g = share(ns, t, lambda n: float(T[n][0] * T[n][1]))
                 s = sum(g.values())
                 cells.update({(int(LAY.match(n)[1]), k): kinds[k] * g[n] / s for n in ns})
             rows = {l: curve(layer[l, h])(bits(t)) for l in {c[0] for c in cells} if (l, h) in layer}
@@ -464,6 +479,7 @@ def main():
     P["arms"].add_argument("--types", default="all", help="all, spaced, or a list")
     P["arms"].add_argument("--cut", default="", help="layers where the model changes, e.g. where its loop starts and ends")
     P["arms"].add_argument("--each", action="store_true", help="every matrix of every layer alone at every width: the strictest sweep, and the dearest")
+    P["arms"].add_argument("--once", action="store_true", help="kinds by thirds at every width, and every matrix alone at about 3 bits instead of each layer's halves")
     P["prices"].add_argument("--calc", nargs="*", default=[])
     P["prices"].add_argument("--out", required=True)
     for n in ("mixes", "check"):

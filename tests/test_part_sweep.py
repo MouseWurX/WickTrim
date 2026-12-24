@@ -31,16 +31,16 @@ def true_cost(n, t):
     return hard * 1e-3 * 4 ** (4 - ps.bits(t)) if t != "BF16" else 1e-9
 
 
-def sweep(T, each=False):
-    arms, notes, cuts = ps.lay_out(T, ps.TYPES.split(), {n for n in T if n != "token_embd.weight"}, each=each)
+def sweep(T, **how):
+    arms, notes, cuts = ps.lay_out(T, ps.TYPES.split(), {n for n in T if n != "token_embd.weight"}, **how)
     S = {n: {"wiki": (sum(true_cost(x, t) for x, t in items if not x.startswith("mtp")), 0.0)} for n, items in arms}
     return {"arms": dict(arms), "notes": notes, "cuts": cuts}, {n: s for n, s in S.items() if "mtp." not in n}
 
 
-@pytest.mark.parametrize("each", [False, True])
-def test_every_tensor_is_measured_or_has_a_reason(each):
+@pytest.mark.parametrize("how", [{}, {"once": True}, {"each": True}])
+def test_every_tensor_is_measured_or_has_a_reason(how):
     T = model()
-    D, S = sweep(T, each)
+    D, S = sweep(T, **how)
     P, none = ps.prices(T, D, S, {}, missing=["mtp.head.weight"])
     assert [n for n in T if n not in P and n not in none and n not in D["notes"]] == []
     assert "drafter" in none["mtp.head.weight"] and "Q8_0" in D["notes"]["vision.table"]
@@ -49,6 +49,18 @@ def test_every_tensor_is_measured_or_has_a_reason(each):
     # a layer that is far worse than its neighbours is found, inside its third
     q = lambda l: sum(P[f"blk.{l}.{k}"]["IQ3_XXS"] for k in KINDS)
     assert q(4) == pytest.approx(sum(true_cost(f"blk.4.{k}", "IQ3_XXS") for k in KINDS), rel=0.01) and q(4) > 20 * q(3)
+
+
+def test_once_tests_every_matrix_alone_and_shares_each_kind_by_it():
+    T = model()
+    D, S = sweep(T, once=True)
+    alone = [n.split("|")[1] for n in D["arms"] if n.startswith("one|")]
+    assert len(alone) == len(set(alone)) and {f"blk.{l}.{k}" for l in range(LAYERS) for k in KINDS} <= set(alone)
+    assert not any(n.startswith("layer|") for n in D["arms"])
+    P, _ = ps.prices(T, D, S, {}, missing=["mtp.head.weight"])
+    for t in ("IQ2_XXS", "IQ3_XXS", "Q6_K"):   # one matrix's price at a width it was never alone at
+        for l in (3, 4):
+            assert P[f"blk.{l}.ffn_down.weight"][t] == pytest.approx(true_cost(f"blk.{l}.ffn_down.weight", t), rel=0.01)
 
 
 def test_a_missing_score_stops_it():

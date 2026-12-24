@@ -41,7 +41,7 @@ for real. If the estimates and the measurements disagree by more than 8 times, t
 
 **Sweep.** That check looks at six layers, and it can be left out: on Dory2 one stretch of layers was priced 100 to 300 times too high, and eight files came out worse
 than another maker's. [`part_sweep.py`](../src/wicktrim/scripts/part_sweep.py) measures instead. It starts from the file's whole list of tensors, squeezes one part at a time on the
-real model in llama.cpp, and reads the KL divergence: every kind of matrix in the front, middle and back at every width, and every layer at three (`--each`: every matrix of every layer).
+real model in llama.cpp, and reads the KL divergence: every kind of matrix in the front, middle and back at every width, and every layer at three (`--once`: every matrix alone at about 3 bits instead of the layers; `--each`: every matrix alone at every width).
 Whatever can't be measured or squeezed is listed with the reason, and a tensor with neither stops the run. A calculated price may only share a measured
 cost between matrices. Then the summed prices are held against real mixed plans, and no plan is made if they don't foretell them.
 Tried on Qwen3 0.6B on a processor (264 tests, two texts): 13 mixed plans in the range one would ship (KL divergence 0.02 to 0.7) came out within 23% of what was foretold, none in the wrong order.
