@@ -19,7 +19,8 @@ same weights with an importance matrix.
 | Qwen 4 35B-A3B Uncensored | 25.82 GB (IQ3_XXS) | **0.162** | 0.268 | better, same speed |
 | Qwen 4 35B-A3B Uncensored | 30.85 GB (IQ4_XS) | **0.066** | 0.096 | better, but writes at 92% to 99% of the speed, by card |
 | Muse Glimmer 1.5 30B, first 3-bit file | 11.50 GB (IQ3_XXS) | **0.068** | 0.105 | better, on the second try (the first: 0.345). Since replaced |
-| Muse Glimmer 1.5 30B, new plan | 11.50 GB (IQ3_XXS) | **0.071** | 0.107 | better. This text helped with the plan. Released after one more step, which was scored [on fresh text](#against-gsq-rco) only |
+| Muse Glimmer 1.5 30B, new plan | 11.50 GB (IQ3_XXS) | **0.071** | 0.107 | better. This text helped with the plan. Released after one more step, and since replaced by a file that was scored [on fresh text](#against-gsq-rco) only |
+| Muse Glimmer 1.5 30B | 14.10 GB (Q3_K_M) | **0.023** | 0.063 at 13.86 GB | better, 98% of the speed. This text helped with the plan: see [the fresh scores](#against-gsq-rco) |
 | Muse Glimmer 1.5 30B | 16.94 GB (Q4_K_M) | **0.008** | 0.017 | better, 54 against 52 tokens a second |
 | Muse Glimmer 1.5 30B | 19.81 GB (Q5_K_M) | **0.003** | 0.005 | better, 48 against 46 tokens a second |
 | Muse Glimmer 1.5 30B | 15.26 GB (IQ4_XS) | **0.015** | 0.022 | better here, 99% of the speed. This text helped with the plan: on fresh text it is **worse** on Wikipedia than [Xylolabs' regular IQ4_XS file](#against-gsq-rco) |
@@ -72,19 +73,24 @@ GSQ rounding with RCO's choice of types is the strongest rival we know of, and t
 | Muse Glimmer 1.5 30B, first file | Xylolabs, the same file size | 0.068 against **0.064** | 0.057 against **0.050** | worse |
 
 Glimmer's plans had used scores on those same texts, and NemoChonk's too. So we scored both again on three texts that no plan or rounding of ours has read
-([study 34](studies.md#34-two-files-on-fresh-text), [41](studies.md#41-forward-tune-on-the-remade-glimmer-file) for the 3-bit Glimmer file we have now, and [42](studies.md#42-every-maker-on-fresh-text) for the other sizes, Unsloth's files and Xylolabs' regular ones, which are their own mix of llama.cpp's types without GSQ-RCO). For these two models, go by this table:
+([study 34](studies.md#34-two-files-on-fresh-text), [46](studies.md#46-new-plans-and-a-bigger-importance-matrix-for-glimmer) for our 14.10 GB Glimmer file, [48](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch) for the 10.67 and 11.50 GB ones, and [42](studies.md#42-every-maker-on-fresh-text) for the other sizes, Unsloth's files and Xylolabs' regular ones, which are their own mix of llama.cpp's types and not labelled GSQ-RCO). For these two models, go by this table:
 
 | Model | WickTrim against | KLD, Wikipedia 2026 | KLD, C code | KLD, other code | |
 |---|---|---|---|---|---|
-| Muse Glimmer 1.5 30B | ISTA DASLab, the same room on the card | **0.097** against 0.107 | **0.072** against 0.111 | **0.091** against 0.128 | better |
-| Muse Glimmer 1.5 30B | Xylolabs, the same file size | 0.097 against **0.085** | **0.072** against 0.093 | **0.091** against 0.101 | worse on Wikipedia, better on code |
-| Muse Glimmer 1.5 30B | Unsloth, the same file size, 0.2 GB more on the card | 0.097 against **0.085** | **0.072** against 0.077 | 0.091 against **0.082** | worse on Wikipedia and other code, better on C |
+| Muse Glimmer 1.5 30B, 10.67 GB | ISTA DASLab, 0.1 GB less on the card | **0.108** against 0.169 | **0.084** against 0.163 | **0.091** against 0.189 | better |
+| Muse Glimmer 1.5 30B, 10.67 GB | Xylolabs, the same file size, 0.2 GB less on the card | **0.108** against 0.118 | **0.084** against 0.117 | **0.091** against 0.130 | better |
+| Muse Glimmer 1.5 30B, 10.67 GB | Unsloth, 0.1 GB bigger | **0.108** against 0.121 | **0.084** against 0.109 | **0.091** against 0.115 | better |
+| Muse Glimmer 1.5 30B, 11.50 GB | ISTA DASLab, 0.2 GB less on the card | **0.079** against 0.107 | **0.062** against 0.111 | **0.066** against 0.128 | better |
+| Muse Glimmer 1.5 30B, 11.50 GB | Xylolabs, the same file size, 0.2 GB less on the card | **0.079** against 0.085 | **0.062** against 0.093 | **0.066** against 0.101 | better, most on code |
+| Muse Glimmer 1.5 30B, 11.50 GB | Unsloth, the same file size | 0.079 against 0.085 | **0.062** against 0.077 | **0.066** against 0.082 | better on code, level on Wikipedia |
+| Muse Glimmer 1.5 30B, 14.10 GB | Xylolabs, the same file size | 0.034 against **0.031** | **0.026** against 0.035 | **0.032** against 0.038 | worse on Wikipedia, better on code |
+| Muse Glimmer 1.5 30B, 14.10 GB | Unsloth, the same file size | **0.034** against 0.036 | **0.026** against 0.036 | **0.032** against 0.039 | better |
 | Muse Glimmer 1.5 30B, 15.26 GB | Xylolabs' regular IQ4_XS, the same file size | 0.024 against **0.020** | **0.031** against 0.034 | 0.034 against 0.035 | worse on Wikipedia, better on C code, level on other code |
 | Muse Glimmer 1.5 30B, 15.26 GB | Unsloth, 0.4 GB bigger | 0.024 against 0.024 | 0.031 against **0.024** | 0.034 against **0.025** | level on Wikipedia, worse on code |
 | Muse Glimmer 1.5 30B, 16.94 GB | Xylolabs' regular Q4_K_M, the same file size, 0.2 GB less on the card | **0.011** against 0.013 | **0.015** against 0.021 | **0.017** against 0.021 | better |
 | Muse Glimmer 1.5 30B, 19.81 GB | Xylolabs' regular Q5_K_M, 0.6 GB smaller | **0.005** against 0.006 | **0.006** against 0.010 | **0.006** against 0.010 | better, and bigger |
 | Muse Glimmer 1.5 30B, 19.81 GB | Unsloth, 0.6 GB smaller | **0.005** against 0.007 | **0.006** against 0.008 | **0.006** against 0.008 | better, and bigger |
-| Muse Glimmer 1.5 30B, first file | Xylolabs, the same file size | 0.101 against **0.085** | 0.102 against **0.093** | 0.117 against **0.101** | worse |
+| Muse Glimmer 1.5 30B, first 11.50 GB file, since replaced | Xylolabs, the same file size | 0.101 against **0.085** | 0.102 against **0.093** | 0.117 against **0.101** | worse |
 | NemoChonk Nano 95B-A7B | Xylolabs, 1.6 GB smaller | **0.114** against 0.133 | **0.200** against 0.838 | **0.160** against 0.526 | better |
 | NemoChonk Nano 95B-A7B, 27.32 GB | Xylolabs, 0.9 GB bigger | **0.128** against 0.133 | **0.215** against 0.838 | **0.171** against 0.526 | better; picked on these texts |
 | NemoChonk Nano 95B-A7B, 39.99 GB | Xylolabs, 1.4 GB bigger | **0.032** against 0.037 | **0.076** against 0.079 | **0.057** against 0.060 | better, narrowly on code |
@@ -95,12 +101,12 @@ Glimmer's plans had used scores on those same texts, and NemoChonk's too. So we 
 | NemoChonk Nano 95B-A7B, 45.92 GB | Xylolabs, 3.9 GB bigger | 0.019 against **0.008** | 0.048 against **0.015** | 0.035 against **0.012** | worse |
 | NemoChonk Nano 95B-A7B, 45.92 GB | Unsloth, 4.0 GB bigger | 0.019 against **0.009** | 0.048 against **0.015** | 0.035 against **0.010** | worse |
 
-Two bigger Glimmer files, 12.42 and 14.10 GB, show the same split against Xylolabs' and are not released ([study 40](studies.md#40-glimmer-planned-again-at-three-sizes)).
-Between 12 and 14 GB, Xylolabs' files are the closest Glimmer files we've scored. Our 33.99 GB NemoChonk file scores 0.071, 0.144 and 0.108. Xylolabs' files of 32.4 and 37.0 GB score 0.087 and 0.056 on Wikipedia, but 3 to 5 times as much as ours on code.
+We chose our three smallest Glimmer files by these scores, and the last scaling step of the 10.67 and 11.50 GB ones too, so small leads may be partly luck.
+Near 12.4 GB, Xylolabs' GSQ-RCO file is the closest Glimmer file we've scored. Ours of that size has the same split as the 14.10 GB one, better on code and worse on Wikipedia, and is not released ([study 40](studies.md#40-glimmer-planned-again-at-three-sizes)). Our 33.99 GB NemoChonk file scores 0.071, 0.144 and 0.108. Xylolabs' files of 32.4 and 37.0 GB score 0.087 and 0.056 on Wikipedia, but 3 to 5 times as much as ours on code.
 [Study 42](studies.md#42-every-maker-on-fresh-text) has all 41 files.
 
 So we are comparable to the best public files: ahead of some and behind others. All the files we scored are in studies
-[29](studies.md#29-glimmer-beside-public-gsq-rco-files), [30](studies.md#30-qwen-4-beside-public-gsq-rco-files), 33, 34, [35](studies.md#35-four-more-sizes-of-qwen-4), 37, [38](studies.md#38-three-bigger-sizes-of-nemochonk), [40](studies.md#40-glimmer-planned-again-at-three-sizes), 41, 42 and [45](studies.md#45-every-maker-on-qwen-4). The Qwen 4 rows gave every file the same 8-bit word table, so ours
+[29](studies.md#29-glimmer-beside-public-gsq-rco-files), [30](studies.md#30-qwen-4-beside-public-gsq-rco-files), 33, 34, [35](studies.md#35-four-more-sizes-of-qwen-4), 37, [38](studies.md#38-three-bigger-sizes-of-nemochonk), [40](studies.md#40-glimmer-planned-again-at-three-sizes), 41, 42, [45](studies.md#45-every-maker-on-qwen-4), 46 and 48. The Qwen 4 rows gave every file the same 8-bit word table, so ours
 scores a little lower here than elsewhere on this page. ISTA DASLab also report how their files do on job benchmarks, which we have not run.
 
 **Qwen 4, in detail.** [ISTA DASLab's 3-bit file](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) of Qwen 4 35B-A3B, made with GSQ rounding and RCO's choice of types,
@@ -163,10 +169,13 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [What Glimmer's parts really cost](studies.md#39-what-glimmers-parts-really-cost) | Why did Xylolabs' Glimmer file beat ours? | the prices | wrong between attention and feed-forward. A new plan is 14% closer before rounding |
 | [Glimmer planned again](studies.md#40-glimmer-planned-again-at-three-sizes) | Does the new plan win? | **better** and **worse** | 21% to 25% closer than Xylolabs' files on C code, 11% to 33% further on Wikipedia |
 | [Forward tune on Glimmer](studies.md#41-forward-tune-on-the-remade-glimmer-file) | Can the finished file be tuned after all? | **better** | 11% closer on Wikipedia, 2% and 4% on code, at the same bytes and speed |
-| [Every maker on fresh text](studies.md#42-every-maker-on-fresh-text) | Where do we stand beside everyone? | **better** and **worse** | Glimmer wins at 16.9 and 19.8 GB and loses Wikipedia at 11.5 and 15.3 GB. NemoChonk wins up to 40 GB. Rivals' 50 GB files are far closer than our biggest |
+| [Every maker on fresh text](studies.md#42-every-maker-on-fresh-text) | Where do we stand beside everyone? | **better** and **worse** | Glimmer won at 16.9 and 19.8 GB and lost Wikipedia at 11.5 GB (since fixed) and 15.3 GB. NemoChonk wins up to 40 GB. Rivals' 50 GB files are far closer than our biggest |
 | [Where Glimmer's Wikipedia loss comes from](studies.md#43-where-glimmers-wikipedia-loss-comes-from) | Is it the plan or the rounding? | the rounding | ours added 19% on Wikipedia, and Xylolabs' took off 11% |
 | [Glimmer rounded again](studies.md#44-glimmer-rounded-again-with-more-varied-text) | Does more varied text fix it? | **no gain** | level on Wikipedia after a quarter of the layers, so we stopped |
 | [Every maker on Qwen 4](studies.md#45-every-maker-on-qwen-4) | And on Qwen 4, with Unsloth's files? | **better** and **worse** | closest for its size on wikitext at all eight sizes. On code, smaller Unsloth files beat our five smallest |
+| [New plans and a bigger matrix for Glimmer](studies.md#46-new-plans-and-a-bigger-importance-matrix-for-glimmer) | Can a better plan do without our rounding? | **better**, **level** | the closest files on average at 10.7 and 11.5 GB, with ordinary rounding. At 14.1 GB no better than the file we had |
+| [Rows stretched back to full length](studies.md#47-rows-stretched-back-to-full-length) | Our rounding leaves 2- and 3-bit rows short. Does putting the length back help? | **mixed** | 12% less drift on one old Glimmer file, 1% on three NemoChonk files, 4% to 37% **more** on eight Qwen 4 and Cascade files |
+| [Glimmer with our rounding and half the stretch](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch) | Does our rounding help the new plans after all? | **better** | 11% and 12% less drift on average, all of it on code. Without the stretch, **worse** on Wikipedia |
 | [Qwen 4 beside public GSQ-RCO files](studies.md#30-qwen-4-beside-public-gsq-rco-files) | And with two makers on Qwen 4? | **better**, **level** and **worse** | closer at the same size, level with ISTA DASLab's at the same room on the card, behind Xylolabs' next size on code |
 | [Four more sizes of Qwen 4](studies.md#35-four-more-sizes-of-qwen-4) | Does it hold between 2 and 4 bits? | **better** | 49% to 62% closer than llama.cpp's files, two of them slower. Xylolabs' slightly bigger files are closer on code |
 | [This program, head and embeddings planned](studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
@@ -179,7 +188,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 
 | Model | Files | Size |
 |---|---|---|
-| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | eight sizes with learned rounding; the Uncensored files are on the same page | 24.08, 25.09, 26.09, 27.24, 29.40, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
-| [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | four sizes with learned rounding, the smallest one also forward tuned | 11.50, 15.26, 16.94 and 19.81 GB |
+| [Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF) | eight sizes with learned rounding; the earlier Uncensored files are in [the page's history](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF/tree/9569a501130546c9f4f009e5a29ca1a041265f5b) | 24.08, 25.09, 26.09, 27.24, 29.40, 31.07, 33.74 and 36.97 GB, with the word table, which can stay in main memory |
+| [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) | six sizes with learned rounding; the two smallest are also scaled half-way back to length, and have no R in their names | 10.67, 11.50, 14.10, 15.26, 16.94 and 19.81 GB |
 | [Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF) | seven sizes with learned rounding; the earlier 17.98 GB file that tied is on the same page | 14.31, 15.19, 16.00, 17.00, 17.98, 18.90 and 22.57 GB |
 | [NemoChonk Nano 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF) | five sizes with learned rounding | 27.32, 29.83, 33.99, 39.99 and 45.92 GB |

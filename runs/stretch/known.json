@@ -1,0 +1,385 @@
+{
+"nemochonk": {
+"OURS-29.8": {
+"gb": 29.82742832,
+"who": "ours",
+"wiki-new": 0.114293,
+"code-c": 0.199672,
+"code-more": 0.159632
+},
+"XYLO-IQ2_XXS": {
+"gb": 28.206656,
+"who": "Xylolabs",
+"wiki-new": 0.133125,
+"code-c": 0.838259,
+"code-more": 0.526117
+},
+"UNSLOTH-IQ2_XXS": {
+"gb": 26.760020512,
+"who": "Unsloth",
+"wiki-new": 0.262891,
+"code-c": 0.3355,
+"code-more": 0.245552
+},
+"XYLO-IQ3_XXS": {
+"gb": 41.37851488,
+"who": "Xylolabs",
+"wiki-new": 0.037184,
+"code-c": 0.079331,
+"code-more": 0.060437
+},
+"UNSLOTH-IQ3_XXS": {
+"gb": 41.400149536,
+"who": "Unsloth",
+"wiki-new": 0.050899,
+"code-c": 0.088737,
+"code-more": 0.061463
+},
+"OURS-34": {
+"gb": 33.992372192,
+"who": "ours",
+"wiki-new": 0.070938,
+"code-c": 0.143822,
+"code-more": 0.10835
+},
+"OURS-40": {
+"gb": 39.994421216,
+"who": "ours",
+"wiki-new": 0.032168,
+"code-c": 0.075953,
+"code-more": 0.057274
+},
+"OURS-46": {
+"gb": 45.920972992,
+"who": "ours",
+"wiki-new": 0.018727,
+"code-c": 0.047813,
+"code-more": 0.034742
+},
+"OURS-27.3": {
+"gb": 27.320278976,
+"who": "ours",
+"wiki-new": 0.127962,
+"code-c": 0.214509,
+"code-more": 0.171082
+},
+"XYLO-IQ2_XS": {
+"gb": 32.437297664,
+"who": "Xylolabs",
+"wiki-new": 0.087252,
+"code-c": 0.724743,
+"code-more": 0.406221
+},
+"XYLO-IQ3_S": {
+"gb": 44.179220416,
+"who": "Xylolabs",
+"wiki-new": 0.023299,
+"code-c": 0.054193,
+"code-more": 0.041917
+},
+"STOCK-IQ2_XXS": {
+"gb": 28.211233216,
+"who": "llama.cpp",
+"wiki-new": 0.615311,
+"code-c": 0.710697,
+"code-more": 0.604102
+},
+"STOCK-IQ3_XXS": {
+"gb": 40.598237632,
+"who": "llama.cpp",
+"wiki-new": 0.095573,
+"code-c": 0.19633,
+"code-more": 0.145436
+},
+"XYLO-IQ2_M": {
+"gb": 37.031019008,
+"who": "Xylolabs",
+"wiki-new": 0.055737,
+"code-c": 0.517451,
+"code-more": 0.293835
+},
+"UNSLOTH-Q2_K_XL": {
+"gb": 38.325811744,
+"who": "Unsloth",
+"wiki-new": 0.059122,
+"code-c": 0.104224,
+"code-more": 0.07292
+},
+"XYLO-Q3_K_XL": {
+"gb": 49.795131328,
+"who": "Xylolabs",
+"wiki-new": 0.00819,
+"code-c": 0.014966,
+"code-more": 0.011827
+},
+"UNSLOTH-Q3_K_XL": {
+"gb": 49.906151968,
+"who": "Unsloth",
+"wiki-new": 0.00924,
+"code-c": 0.014845,
+"code-more": 0.010402
+}
+},
+"qwen4": {
+"OURS-3": {
+"gb": 14.572224608,
+"who": "ours",
+"wiki": 0.107301,
+"code": 0.13131
+},
+"ISTA-IQ3_XXS": {
+"gb": 15.54,
+"who": "ISTA",
+"wiki": 0.116507,
+"code": 0.128409
+},
+"ISTA-Q2_K_XL": {
+"gb": 14.46,
+"who": "ISTA",
+"wiki": 0.154268,
+"code": 0.165178
+},
+"OURS-4": {
+"gb": 19.55,
+"who": "ours",
+"wiki": 0.045799,
+"code": 0.052645
+},
+"ISTA-Q4_K_S": {
+"gb": 20.92,
+"who": "ISTA",
+"wiki": 0.044369,
+"code": 0.050743
+},
+"ISTA-Q3_K_XXS": {
+"gb": 14.46,
+"who": "ISTA",
+"wiki": 0.196289,
+"code": 0.213476
+},
+"XYLO-IQ3_XXS": {
+"gb": 15.54,
+"who": "Xylolabs",
+"wiki": 0.105369,
+"code": 0.116599
+},
+"ISTA-Q3_K_XL": {
+"gb": 18.77,
+"who": "ISTA",
+"wiki": 0.069672,
+"code": 0.082786
+},
+"XYLO-Q2_K_XL": {
+"gb": 14.46,
+"who": "Xylolabs",
+"wiki": 0.139533,
+"code": 0.147394
+},
+"OURS-4K": {
+"gb": 22.22,
+"who": "ours",
+"wiki": 0.03387,
+"code": 0.037644
+},
+"OURS-29": {
+"gb": 17.879,
+"who": "ours",
+"wiki": 0.057064,
+"code": 0.067688
+},
+"OURS-27": {
+"gb": 15.72,
+"who": "ours",
+"wiki": 0.084908,
+"code": 0.105461
+},
+"OURS-25": {
+"gb": 13.57,
+"who": "ours",
+"wiki": 0.139374,
+"code": 0.168937
+},
+"OURS-24": {
+"gb": 12.56,
+"who": "ours",
+"wiki": 0.181179,
+"code": 0.201462
+},
+"ISTA-IQ2_S": {
+"gb": 13.386,
+"who": "ISTA",
+"wiki": 0.205568,
+"code": 0.210178
+},
+"XYLO-IQ2_S": {
+"gb": 13.386,
+"who": "Xylolabs",
+"wiki": 0.178458,
+"code": 0.183937
+},
+"ISTA-IQ3_S": {
+"gb": 16.614,
+"who": "ISTA",
+"wiki": 0.093539,
+"code": 0.106586
+},
+"XYLO-IQ3_S": {
+"gb": 16.613,
+"who": "Xylolabs",
+"wiki": 0.084809,
+"code": 0.093918
+},
+"STOCK-IQ3_XXS": {
+"gb": 17.764250144,
+"who": "llama.cpp",
+"wiki": 0.070929,
+"code": 0.068041
+},
+"UNSLOTH-IQ2_M": {
+"gb": 15.092736096,
+"who": "Unsloth",
+"wiki": 0.104101,
+"code": 0.099954
+},
+"UNSLOTH-IQ2_S": {
+"gb": 14.020075616,
+"who": "Unsloth",
+"wiki": 0.126351,
+"code": 0.118692
+},
+"UNSLOTH-IQ3_XXS": {
+"gb": 17.214963808,
+"who": "Unsloth",
+"wiki": 0.070922,
+"code": 0.064655
+},
+"OURS-5K": {
+"gb": 25.446137952,
+"who": "ours",
+"wiki": 0.029054,
+"code": 0.030018
+},
+"STOCK-IQ4_XS": {
+"gb": 21.023486496,
+"who": "llama.cpp",
+"wiki": 0.044827,
+"code": 0.04951
+},
+"UNSLOTH-IQ4_XS": {
+"gb": 20.516282464,
+"who": "Unsloth",
+"wiki": 0.04834,
+"code": 0.048499
+},
+"UNSLOTH-IQ3_S": {
+"gb": 18.288935008,
+"who": "Unsloth",
+"wiki": 0.059693,
+"code": 0.060518
+},
+"STOCK-IQ3_S": {
+"gb": 18.838221344,
+"who": "llama.cpp",
+"wiki": 0.058878,
+"code": 0.066189
+},
+"STOCK-Q4_K_M": {
+"gb": 24.242836,
+"who": "llama.cpp",
+"wiki": 0.032194,
+"code": 0.034797
+},
+"UNSLOTH-Q4_K_M": {
+"gb": 23.6643288,
+"who": "Unsloth",
+"wiki": 0.034249,
+"code": 0.034508
+},
+"STOCK-IQ2_M": {
+"gb": 15.648313888,
+"who": "llama.cpp",
+"wiki": 0.105446,
+"code": 0.114501
+},
+"STOCK-Q2_K": {
+"gb": 16.715018784,
+"who": "llama.cpp",
+"wiki": 0.08942,
+"code": 0.104028
+},
+"UNSLOTH-IQ2_XS": {
+"gb": 12.954108,
+"who": "Unsloth",
+"wiki": 0.156842,
+"code": 0.138354
+},
+"UNSLOTH-IQ2_XXS": {
+"gb": 11.876524128,
+"who": "Unsloth",
+"wiki": 0.18876,
+"code": 0.159428
+},
+"STOCK-Q3_K_M": {
+"gb": 19.920515616,
+"who": "llama.cpp",
+"wiki": 0.04977,
+"code": 0.052717
+},
+"STOCK-Q5_K_M": {
+"gb": 27.595461152,
+"who": "llama.cpp",
+"wiki": 0.024567,
+"code": 0.025987
+}
+},
+"cascade": {
+"OURS-14": {
+"gb": 14.31,
+"who": "ours",
+"wiki": 0.125,
+"code": 0.054
+},
+"OURS-15": {
+"gb": 15.19,
+"who": "ours",
+"wiki": 0.113,
+"code": 0.048
+},
+"OURS-16": {
+"gb": 16.0,
+"who": "ours",
+"wiki": 0.098,
+"code": 0.042
+},
+"OURS-17": {
+"gb": 17.0,
+"who": "ours",
+"wiki": 0.078,
+"code": 0.032
+},
+"netprojects-Q2_0_M": {
+"gb": 13.8,
+"who": "netprojects",
+"wiki": 0.254,
+"code": 0.089
+},
+"netprojects-Q2_0_L": {
+"gb": 16.0,
+"who": "netprojects",
+"wiki": 0.158,
+"code": 0.055
+},
+"XYLO-Q3_M": {
+"gb": 17.0,
+"who": "Xylolabs",
+"wiki": 0.105,
+"code": 0.045
+},
+"FiskQ-MXFP4": {
+"gb": 17.1,
+"who": "FiskQ",
+"wiki": 0.099,
+"code": 0.054
+}
+}
+}

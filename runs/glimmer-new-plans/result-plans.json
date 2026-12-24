@@ -1,0 +1,101 @@
+{
+ "N-11": {
+  "gb": 11.499582752,
+  "forecast": {
+   "wiki-new": 0.09178,
+   "code-c": 0.086906,
+   "code-more": 0.09719
+  },
+  "measured": {
+   "wiki-new": 0.09178,
+   "code-c": 0.086906,
+   "code-more": 0.09719
+  },
+  "beats_rivals": null,
+  "speed": null,
+  "ask": null
+ },
+ "O-11": {
+  "gb": 10.972427552,
+  "forecast": {
+   "wiki-new": 0.09178,
+   "code-c": 0.086906,
+   "code-more": 0.09719
+  },
+  "measured": {
+   "wiki-new": 0.102756,
+   "code-c": 0.092897,
+   "code-more": 0.104915
+  },
+  "beats_rivals": null,
+  "speed": null,
+  "ask": null
+ },
+ "E-11": {
+  "gb": 11.499263264,
+  "forecast": {
+   "wiki-new": 0.07357376239008395,
+   "code-c": 0.06876971574178758,
+   "code-more": 0.07690756303298202
+  },
+  "measured": {
+   "wiki-new": 0.086136,
+   "code-c": 0.075912,
+   "code-more": 0.085922
+  },
+  "beats_rivals": false,
+  "speed": null,
+  "ask": null
+ },
+ "U-11": {
+  "gb": 11.506465056,
+  "forecast": {
+   "wiki-new": 0.10003366935487727,
+   "code-c": 0.10402821729600387,
+   "code-more": 0.11633837064182698
+  },
+  "measured": {
+   "wiki-new": 0.099829,
+   "code-c": 0.092926,
+   "code-more": 0.102583
+  },
+  "beats_rivals": null,
+  "speed": null,
+  "ask": null
+ },
+ "E-10": {
+  "gb": 10.671682848,
+  "forecast": {
+   "wiki-new": 0.10409060100617809,
+   "code-c": 0.09967216592851252,
+   "code-more": 0.1114668470139246
+  },
+  "measured": {
+   "wiki-new": 0.116371,
+   "code-c": 0.103984,
+   "code-more": 0.115458
+  },
+  "beats_rivals": true,
+  "speed": 1.029933969028187,
+  "ask": [
+   10,
+   0
+  ]
+ },
+ "E-14": {
+  "gb": 14.099576096,
+  "forecast": {
+   "wiki-new": 0.02554449221232295,
+   "code-c": 0.02381269933096902,
+   "code-more": 0.026630569212446543
+  },
+  "measured": {
+   "wiki-new": 0.032473,
+   "code-c": 0.02938,
+   "code-more": 0.032235
+  },
+  "beats_rivals": false,
+  "speed": null,
+  "ask": null
+ }
+}

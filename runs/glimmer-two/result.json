@@ -1,0 +1,55 @@
+{
+ "S-11": {
+  "better_than_public": true,
+  "scores": {
+   "wiki-new": 0.079096,
+   "code-c": 0.062269,
+   "code-more": 0.065875
+  }
+ },
+ "S-10": {
+  "better_than_public": true,
+  "scores": {
+   "wiki-new": 0.108316,
+   "code-c": 0.08446,
+   "code-more": 0.091027
+  }
+ },
+ "all": {
+  "Q0": {
+   "wiki-new": 0.080868,
+   "code-c": 0.066456,
+   "code-more": 0.077307
+  },
+  "Q5": {
+   "wiki-new": 0.079289,
+   "code-c": 0.066773,
+   "code-more": 0.076361
+  },
+  "Q1": {
+   "wiki-new": 0.079161,
+   "code-c": 0.067007,
+   "code-more": 0.076287
+  },
+  "R-11": {
+   "wiki-new": 0.091018,
+   "code-c": 0.064579,
+   "code-more": 0.070253
+  },
+  "S-11": {
+   "wiki-new": 0.079096,
+   "code-c": 0.062269,
+   "code-more": 0.065875
+  },
+  "R-10": {
+   "wiki-new": 0.126724,
+   "code-c": 0.087026,
+   "code-more": 0.095236
+  },
+  "S-10": {
+   "wiki-new": 0.108316,
+   "code-c": 0.08446,
+   "code-more": 0.091027
+  }
+ }
+}

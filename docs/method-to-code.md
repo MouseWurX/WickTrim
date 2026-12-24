@@ -68,6 +68,8 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 A move is taken only if it lowers $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The rounding looks at the input side only; $`H_{out}`$ was used
 for the calculated prices of our earlier files. The goal is the one GSQ has; the search is ours ([CREDITS.md](../CREDITS.md)).
 
+Two published files had one more step, which is not in the program: Glimmer's 10.67 and 11.50 GB files were scaled half-way back to length by [`stretch.py`](../runs/glimmer-two/stretch.py) with `--part 0.5`.
+
 ## Test: against llama.cpp's own files
 
 | In the method | File | Function |
@@ -83,7 +85,7 @@ made our published files are in [`runs/`](../runs), and [reproduce.md](reproduce
 
 ## Tune: the channels of a finished file
 
-Not part of the program. One published file has it, Glimmer's WICK-3-RT.
+Not part of the program. One file we published had it, Glimmer's WICK-3-RT, which has since been replaced.
 
 | In the method | Script | Function |
 |---|---|---|
