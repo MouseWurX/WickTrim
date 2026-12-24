@@ -1,0 +1,66 @@
+{
+ "scores": {
+  "R-11": {
+   "wiki-new": 0.108989
+  },
+  "N-11": {
+   "wiki-new": 0.09178,
+   "code-c": 0.086906,
+   "code-more": 0.09719
+  },
+  "X-11": {
+   "wiki-new": 0.095565,
+   "code-c": 0.096778,
+   "code-more": 0.104922
+  },
+  "ORDINARY": {
+   "wiki-new": 0.006329,
+   "code-c": 0.007723,
+   "code-more": 0.007247
+  },
+  "OLD-TEXT": {
+   "wiki-new": 0.005979,
+   "code-c": 0.006193,
+   "code-more": 0.006422
+  },
+  "GENERAL": {
+   "wiki-new": 0.005416,
+   "code-c": 0.006242,
+   "code-more": 0.005847
+  },
+  "N-12": {
+   "wiki-new": 0.065567,
+   "code-c": 0.060114,
+   "code-more": 0.067929
+  },
+  "X-12": {
+   "wiki-new": 0.063195,
+   "code-c": 0.065866,
+   "code-more": 0.069672
+  },
+  "CODER": {
+   "wiki-new": 0.005411,
+   "code-c": 0.005932,
+   "code-more": 0.005676
+  }
+ },
+ "forecast": {
+  "OLD-TEXT": {
+   "wiki-new": 0.08670447464054352,
+   "code-c": 0.06968909206266993,
+   "code-more": 0.08612587001517868
+  },
+  "GENERAL": {
+   "wiki-new": 0.07854012956233213,
+   "code-c": 0.0702404832319047,
+   "code-more": 0.07841450669242446
+  },
+  "CODER": {
+   "wiki-new": 0.07846762205719703,
+   "code-c": 0.06675209012041952,
+   "code-more": 0.07612121429557057
+  }
+ },
+ "plan_behind": false,
+ "text_fixes": true
+}

@@ -1,0 +1,52 @@
+{
+ "XYLO-IQ2_XS": {
+  "wiki-new": 0.084979,
+  "code-c": 0.092756,
+  "code-more": 0.100628
+ },
+ "ISTA-IQ3_S": {
+  "wiki-new": 0.106696,
+  "code-c": 0.110644,
+  "code-more": 0.127676
+ },
+ "XYLO-IQ3_XXS": {
+  "wiki-new": 0.056212,
+  "code-c": 0.065568,
+  "code-more": 0.066985
+ },
+ "ISTA-IQ3_XXS": {
+  "wiki-new": 0.168709,
+  "code-c": 0.163255,
+  "code-more": 0.188652
+ },
+ "XYLO-Q3_K_XL": {
+  "wiki-new": 0.030832,
+  "code-c": 0.035077,
+  "code-more": 0.038426
+ },
+ "OURS-NOW": {
+  "wiki-new": 0.100594,
+  "code-c": 0.101528,
+  "code-more": 0.117137
+ },
+ "OURS-11.5": {
+  "wiki-new": 0.108989,
+  "code-c": 0.073458,
+  "code-more": 0.094346
+ },
+ "TUNED-11.5": {
+  "wiki-new": 0.097491,
+  "code-c": 0.071981,
+  "code-more": 0.090977
+ },
+ "OURS-12.4": {
+  "wiki-new": 0.074736,
+  "code-c": 0.051461,
+  "code-more": 0.066166
+ },
+ "OURS-14.1": {
+  "wiki-new": 0.034364,
+  "code-c": 0.026253,
+  "code-more": 0.032053
+ }
+}

@@ -1,5 +1,8 @@
 # News
 
+- **24 December 2026.** Every maker's Glimmer and NemoChonk files on the same fresh text: ours, Xylolabs', ISTA DASLab's, Unsloth's and llama.cpp's standard types ([study 42](studies.md#42-every-maker-on-fresh-text)). Our Glimmer files are the closest at 16.9 and
+  19.8 GB, but at 15.3 GB an ordinary llama.cpp file beats ours on Wikipedia, and at 11.5 GB Unsloth's and Xylolabs' both do. Our NemoChonk files are ahead up to 40 GB. Rivals' 50 GB files are far closer than our biggest. We also found that Glimmer's loss on Wikipedia comes from our
+  rounding and not our plan, and a first try at fixing it brought no gain ([43](studies.md#43-where-glimmers-wikipedia-loss-comes-from), [44](studies.md#44-glimmer-rounded-again-with-more-varied-text)).
 - **23 December 2026.** A new 11.50 GB file of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF), in place of our first. On fresh text it is 22% to 29% closer on code than the old one and about level on
   Wikipedia. Beside Xylolabs' GSQ-RCO file of the same size it is 22% closer on C code and 10% on other code, and 15% further on Wikipedia. Its last step, [forward tune](../src/wicktrim/scripts/forward_tune.py), is new here
   ([study 40](studies.md#40-glimmer-planned-again-at-three-sizes), [study 41](studies.md#41-forward-tune-on-the-remade-glimmer-file)).

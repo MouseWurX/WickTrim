@@ -47,10 +47,13 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 35 | [Four more sizes of Qwen 4](#35-four-more-sizes-of-qwen-4) | Qwen 4 35B-A3B | 23 Dec | **better** than llama.cpp's at all four, two of them slower; ahead of ISTA DASLab's on wikitext, **worse** on code than Xylolabs' slightly bigger files |
 | 36 | [The program with the stop check](#36-the-program-with-the-stop-check) | Qwen3 0.6B | 23 Dec | closer on text and code, but **slower** than the file from llama.cpp's planner |
 | 37 | [NemoChonk with smaller types outside the experts](#37-nemochonk-with-smaller-types-outside-the-experts) | NemoChonk Nano 95B-A7B | 23 Dec | **better** than Xylolabs' 2-bit file, and 0.9 GB smaller; released |
-| 38 | [Three bigger sizes of NemoChonk](#38-three-bigger-sizes-of-nemochonk) | NemoChonk Nano 95B-A7B | 23 Dec | **better** at 40 GB than two makers' 41.4 GB files; no rival scored near 34 or 46 GB; released |
+| 38 | [Three bigger sizes of NemoChonk](#38-three-bigger-sizes-of-nemochonk) | NemoChonk Nano 95B-A7B | 23 Dec | **better** at 40 GB than two makers' 41.4 GB files; released |
 | 39 | [What Glimmer's parts really cost](#39-what-glimmers-parts-really-cost) | Muse Glimmer 1.5 30B | 23 Dec | the prices were wrong inside the layers too; a new plan is **better** by 14% |
 | 40 | [Glimmer planned again at three sizes](#40-glimmer-planned-again-at-three-sizes) | Muse Glimmer 1.5 30B | 23 Dec | **better** than Xylolabs' files on code, **worse** on Wikipedia; two of three on hold |
 | 41 | [Forward tune on the remade Glimmer file](#41-forward-tune-on-the-remade-glimmer-file) | Muse Glimmer 1.5 30B | 23 Dec | **better**, most on Wikipedia; released |
+| 42 | [Every maker on fresh text](#42-every-maker-on-fresh-text) | Muse Glimmer 1.5 30B, NemoChonk Nano 95B-A7B | 23 Dec | Glimmer **better** at 16.9 and 19.8 GB, **worse** on Wikipedia at 11.5 and 15.3 GB. NemoChonk **better** up to 40 GB, close to a tie at 46 GB, and **worse** than rivals' 50 GB files |
+| 43 | [Where Glimmer's Wikipedia loss comes from](#43-where-glimmers-wikipedia-loss-comes-from) | Muse Glimmer 1.5 30B | 23 Dec | from our rounding, not our plan |
+| 44 | [Glimmer rounded again with more varied text](#44-glimmer-rounded-again-with-more-varied-text) | Muse Glimmer 1.5 30B | 23 Dec | **no gain** on Wikipedia after a quarter of the layers; stopped |
 
 ## 1. Better rounding on trellis codes
 
@@ -357,7 +360,7 @@ Muse Glimmer 1.5 30B with the corrected prices of study 13, on one A100. Each fi
 
 - **37%, 52% and 37% closer** on wikitext, and 28%, 47% and 32% on code.
 - **The IQ4_XS size failed our speed rule.** It writes at 89% of llama.cpp's speed and the rule asks for at least 97%, so it was not published.
-- Public GSQ-RCO files of this model are in [study 29](#29-glimmer-beside-public-gsq-rco-files).
+- Public GSQ-RCO files of this model are in [study 29](#29-glimmer-beside-public-gsq-rco-files). On fresh text the two bigger files are still ahead, by less ([study 42](#42-every-maker-on-fresh-text)).
 
 ## 22. Which part makes the difference
 
@@ -478,6 +481,7 @@ tensors at IQ4_XS. Then came the rounding. One A100, 15.26 GB each.
 - **31% closer on wikitext and 15% on code**, and fast enough for our rule of 97%, so it is published.
 - **Most of the gain is the rounding.** The plan alone is 5% closer.
 - **The speed costs a little closeness**: the slow file of study 21 scored 0.0138, on another card and in another run.
+- **On fresh text this lead does not hold on Wikipedia.** There Xylolabs' ordinary IQ4_XS file is closer than ours ([study 42](#42-every-maker-on-fresh-text)). This text had helped to set our prices.
 
 ## 28. Cascade 3 with IQ4_NL experts
 
@@ -639,7 +643,7 @@ Glimmer's plan had used scores on the wikitext test, and NemoChonk's on both tes
 - **On Glimmer, Xylolabs' file is better at our size.** Ours drifts 18%, 9% and 16% more. Study 29 said 6% and 12%.
 - **Against ISTA DASLab's Glimmer file with the same room on the card (IQ3_S), ours is still ahead**: 6%, 8% and 8% less drift, all past the error.
 - **The old wikitext test flattered our Glimmer file.** A plan checked on its own test would do that, though the new text may also differ in other ways. We take the fresh scores as the result.
-- Our other files have no score on these texts. How they do there is unproven in our lab, as we have yet to test.
+- Our other files of these two models, and every other maker's, got their scores on these texts later, in [study 42](#42-every-maker-on-fresh-text).
 - Script, sources of the texts and raw scores: [`runs/fresh-text`](../runs/fresh-text).
 
 ## 35. Four more sizes of Qwen 4
@@ -752,7 +756,7 @@ The same fresh texts; the 29.83 GB file scored the same as in study 34, so both 
 - **At 3 bits, 1.4 GB smaller than Xylolabs' file and 13%, 4% and 5% closer.** The two leads on code are only just past both margins of error together. Against Unsloth's file it is 37%, 14% and 7%.
 - **The 40 GB file has no plan.** Every expert is at IQ3_XXS. A planned mix of 41.37 GB came out about level with it on our usual texts (0.0313 and 0.0391, against 0.0287 and 0.0395), so we kept the smaller file.
   llama.cpp's rounding with the same types scored 0.0895 and 0.0830 there, so the rounding took off 68% and 52%.
-- **We scored no other maker's file near 34 or 46 GB**, so those two have nothing to be better than.
+- **We scored no other maker's file near 34 or 46 GB here.** [Study 42](#42-every-maker-on-fresh-text) does: rivals' 50 GB files are far closer than our biggest.
 - **Each got 10 of 10 short questions right.** The 34 GB file got stuck repeating itself in 1 of 4 long replies, the other two in none.
 - **Speeds** are the middle of three rounds in turns on one A100, against each other. We timed no plain file and no rival there.
 - The prices were off by up to 78 times between layers, against a limit of 8, and were corrected with eight layers before any plan, as in study 33. Those layers were scored on our two usual texts, so go by the fresh scores.
@@ -815,7 +819,7 @@ Then on the fresh texts of [study 34](#34-two-files-on-fresh-text), which neithe
 | 14.10 GB | **WickTrim** | 0.0344 ± 0.0007 | **0.0263 ± 0.0008** | **0.0321 ± 0.0007** |
 
 - **Better than Xylolabs' files on C code, by 21% to 25%, and worse on Wikipedia, by 28%, 33% and 11%.** On other code ours drift 6%, 1% and 17% less; the 1% is within the error.
-- **The rounding helped code and not Wikipedia.** At 11.50 GB it took 24% off the drift on code and added 3% on wikitext. We suspect the new rounding text. That is unproven in our lab, as we have yet to test.
+- **The rounding helped code and not Wikipedia.** At 11.50 GB it took 24% off the drift on code and added 3% on wikitext. We suspected the new rounding text. [Study 43](#43-where-glimmers-wikipedia-loss-comes-from) shows that it is the rounding and not the plan, and [study 44](#44-glimmer-rounded-again-with-more-varied-text) that another text alone does not fix it.
 - All three got 10 of 10 short questions right, and none of their 4 long replies looped.
 - New plans for the Q4_K_M and Q5_K_M sizes, with ordinary rounding, came out 3% closer to 11% further than the ones we published, so those files stay.
 - **The 12.42 and 14.10 GB files are not released** until we know why Wikipedia lags. The 11.50 GB one went on to study 41.
@@ -836,6 +840,7 @@ it drifted less on all three fresh texts.
 - **Beside Xylolabs' file of the same size**: 15% more drift on Wikipedia, 22% less on C code and 10% less on other code. For plain English theirs is the better file, for code ours.
 - **Beside our first file**, which it replaces: 29% and 22% less drift on code, and about level on Wikipedia (3% less, within the error).
 - **Beside ISTA DASLab's IQ3_S**, which takes the same room on the card: 9%, 35% and 29% less.
+- Unsloth's file of this size came later, in [study 42](#42-every-maker-on-fresh-text): it is closer than ours on Wikipedia and on other code.
 - It writes at the same speed as before the tune (99.9%). It got 10 of 10 short questions right and none of its 4 long replies looped, the same as before.
 - It is the first tune that was worth releasing. On two Qwen 4 files it had found nothing.
 
@@ -860,6 +865,129 @@ We also scored both files on 14 programming languages, one public project each, 
 
 Ours drifts less in 13 of 14, clearly in 9, and 13% less over all of them together (0.0584 ± 0.0009 against 0.0671 ± 0.0008). The samples are small and there are 14 comparisons, so one clear row alone means little.
 We measured closeness here, not whether the code works. Script and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimcode.sh`, `fresh.json`).
+
+## 42. Every maker on fresh text
+
+Until now our graphs of Glimmer and NemoChonk had gaps: few of Unsloth's files and llama.cpp's types, and three of our own Glimmer files scored only on text that had helped with their plans. So we scored 28 files on the three fresh texts of
+[study 34](#34-two-files-on-fresh-text). One file of each model had a score there already and came back with the same numbers, so these tables join up with studies 34, 37, 38, 40 and 41. Together they
+hold every public file of the two models that we have scored on these texts.
+
+"llama.cpp" here means its standard types in Xylolabs' ordinary public files, made with their importance matrix and no learned rounding. The llama.cpp files in studies 21 and 27 are ones we made, so both the file and the text differ from there.
+
+**Muse Glimmer 1.5 30B**, in order of the graphics memory each file fills. That is the download without the token table, which can stay in ordinary memory. ISTA DASLab keep theirs at full precision, so their downloads are bigger.
+
+| Download | On the card | File | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|---|---|
+| 10.99 GB | 8.3 GB | ISTA DASLab, IQ2_XS | 0.3008 ± 0.0040 | 0.2458 ± 0.0043 | 0.2797 ± 0.0042 |
+| 11.81 GB | 9.1 GB | ISTA DASLab, IQ2_S | 0.2336 ± 0.0035 | 0.2121 ± 0.0040 | 0.2282 ± 0.0037 |
+| 10.67 GB | 9.9 GB | Xylolabs, IQ2_XXS | 0.1181 ± 0.0017 | 0.1169 ± 0.0023 | 0.1304 ± 0.0022 |
+| 12.63 GB | 9.9 GB | ISTA DASLab, IQ3_XXS | 0.1687 ± 0.0027 | 0.1633 ± 0.0032 | 0.1887 ± 0.0032 |
+| 10.74 GB | 10.2 GB | Unsloth, UD-IQ2_XXS | 0.1211 ± 0.0018 | 0.1086 ± 0.0022 | 0.1154 ± 0.0021 |
+| 11.14 GB | 10.4 GB | llama.cpp, IQ3_XXS | 0.1052 ± 0.0015 | 0.1584 ± 0.0029 | 0.1643 ± 0.0026 |
+| 11.48 GB | 10.7 GB | Xylolabs, IQ2_XS | 0.0850 ± 0.0013 | 0.0928 ± 0.0019 | 0.1006 ± 0.0018 |
+| 11.50 GB | 10.7 GB | **WickTrim, WICK-3-RT-IQ3_XXS** | **0.0975 ± 0.0017** | **0.0720 ± 0.0017** | **0.0910 ± 0.0018** |
+| 13.44 GB | 10.8 GB | ISTA DASLab, IQ3_S | 0.1067 ± 0.0018 | 0.1106 ± 0.0024 | 0.1277 ± 0.0024 |
+| 11.51 GB | 10.9 GB | Unsloth, UD-IQ2_XS | 0.0851 ± 0.0013 | 0.0769 ± 0.0017 | 0.0820 ± 0.0015 |
+| 12.25 GB | 11.5 GB | Unsloth, UD-IQ2_M | 0.0781 ± 0.0012 | 0.0751 ± 0.0017 | 0.0815 ± 0.0015 |
+| 12.42 GB | 11.7 GB | Xylolabs, IQ3_XXS | 0.0562 ± 0.0009 | 0.0656 ± 0.0015 | 0.0670 ± 0.0013 |
+| 12.51 GB | 11.8 GB | llama.cpp, IQ3_S | 0.0604 ± 0.0009 | 0.0905 ± 0.0019 | 0.0980 ± 0.0018 |
+| 13.68 GB | 13.0 GB | llama.cpp, Q3_K_M | 0.0375 ± 0.0006 | 0.0599 ± 0.0014 | 0.0653 ± 0.0013 |
+| 14.10 GB | 13.3 GB | Xylolabs, Q3_K_XL | 0.0308 ± 0.0006 | 0.0351 ± 0.0010 | 0.0384 ± 0.0008 |
+| 14.12 GB | 13.4 GB | Unsloth, UD-Q3_K_XL | 0.0365 ± 0.0006 | 0.0361 ± 0.0010 | 0.0393 ± 0.0009 |
+| 15.22 GB | 14.5 GB | llama.cpp, IQ4_XS | 0.0203 ± 0.0004 | 0.0341 ± 0.0009 | 0.0353 ± 0.0008 |
+| 15.26 GB | 14.5 GB | **WickTrim, WICK-4-R-IQ4_XS** | **0.0238 ± 0.0005** | **0.0308 ± 0.0010** | **0.0339 ± 0.0008** |
+| 15.68 GB | 15.0 GB | Unsloth, UD-IQ4_XS | 0.0235 ± 0.0005 | 0.0235 ± 0.0008 | 0.0246 ± 0.0006 |
+| 16.93 GB | 16.0 GB | llama.cpp, Q4_K_M | 0.0125 ± 0.0002 | 0.0208 ± 0.0006 | 0.0214 ± 0.0005 |
+| 16.94 GB | 16.2 GB | **WickTrim, WICK-4-R-Q4_K_M** | **0.0114 ± 0.0002** | **0.0148 ± 0.0006** | **0.0169 ± 0.0004** |
+| 19.19 GB | 18.1 GB | Unsloth, UD-Q5_K_M | 0.0069 ± 0.0001 | 0.0084 ± 0.0005 | 0.0081 ± 0.0002 |
+| 19.19 GB | 18.3 GB | llama.cpp, Q5_K_M | 0.0061 ± 0.0001 | 0.0101 ± 0.0003 | 0.0101 ± 0.0002 |
+| 19.81 GB | 18.9 GB | **WickTrim, WICK-5-R-Q5_K_M** | **0.0045 ± 0.0001** | **0.0058 ± 0.0003** | **0.0060 ± 0.0001** |
+
+- **11.5 GB: behind, except on C code.** Unsloth's UD-IQ2_XS and Xylolabs' IQ2_XS are both closer on Wikipedia, where ours drifts 15% more than either. On other code ours drifts 11% more than Unsloth's and 10% less than Xylolabs'. On C code it
+  drifts 6% and 22% less. Unsloth's file takes 0.2 GB more on the card.
+- **15.3 GB: behind a standard type on Wikipedia.** Xylolabs' plain IQ4_XS drifts 0.0203 there and ours 0.0238, 18% more. Ours is 10% closer on C code and level on other code. In study 27 ours was 31% closer than our own llama.cpp file, on the text that helped
+  to set our prices, so this is the fairer score. Unsloth's UD-IQ4_XS takes 0.5 GB more on the card and is level on Wikipedia, and ours drifts 31% and 38% more than it on code.
+- **16.9 GB: better.** 9%, 29% and 21% less drift than the plain Q4_K_M, for 0.2 GB more on the card.
+- **19.8 GB: the closest file, and the biggest.** 26% to 42% less drift than the plain Q5_K_M and 26% to 35% less than Unsloth's. Both are 0.6 GB smaller.
+- **Between 12 and 14 GB** we have released nothing, and Xylolabs' two files are the closest.
+
+**NemoChonk Nano 95B-A7B Preview**
+
+| Download | File | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|---|
+| 26.76 GB | Unsloth, UD-IQ2_XXS | 0.2629 ± 0.0032 | 0.3355 ± 0.0049 | 0.2456 ± 0.0038 |
+| 27.32 GB | **WickTrim, WICK-27GB-R-IQ2_XXS** | **0.1280 ± 0.0016** | **0.2145 ± 0.0035** | **0.1711 ± 0.0029** |
+| 28.21 GB | Xylolabs, IQ2_XXS | 0.1331 ± 0.0019 | 0.8383 ± 0.0081 | 0.5261 ± 0.0061 |
+| 28.21 GB | llama.cpp, IQ2_XXS | 0.6153 ± 0.0055 | 0.7107 ± 0.0080 | 0.6041 ± 0.0069 |
+| 29.83 GB | **WickTrim, WICK-2-R-IQ2_XXS** | **0.1143 ± 0.0015** | **0.1997 ± 0.0033** | **0.1596 ± 0.0028** |
+| 32.44 GB | Xylolabs, IQ2_XS | 0.0873 ± 0.0014 | 0.7247 ± 0.0074 | 0.4062 ± 0.0051 |
+| 33.99 GB | **WickTrim, WICK-34GB-R-IQ2_M** | **0.0709 ± 0.0010** | **0.1438 ± 0.0026** | **0.1084 ± 0.0020** |
+| 37.03 GB | Xylolabs, IQ2_M | 0.0557 ± 0.0009 | 0.5175 ± 0.0060 | 0.2938 ± 0.0041 |
+| 38.33 GB | Unsloth, UD-Q2_K_XL | 0.0591 ± 0.0010 | 0.1042 ± 0.0020 | 0.0729 ± 0.0015 |
+| 39.99 GB | **WickTrim, WICK-40GB-R-IQ3_XXS** | **0.0322 ± 0.0005** | **0.0760 ± 0.0016** | **0.0573 ± 0.0013** |
+| 40.60 GB | llama.cpp, IQ3_XXS | 0.0956 ± 0.0013 | 0.1963 ± 0.0032 | 0.1454 ± 0.0026 |
+| 41.38 GB | Xylolabs, IQ3_XXS | 0.0372 ± 0.0006 | 0.0793 ± 0.0016 | 0.0604 ± 0.0012 |
+| 41.40 GB | Unsloth, UD-IQ3_XXS | 0.0509 ± 0.0009 | 0.0887 ± 0.0017 | 0.0615 ± 0.0014 |
+| 44.18 GB | Xylolabs, IQ3_S | 0.0233 ± 0.0004 | 0.0542 ± 0.0011 | 0.0419 ± 0.0009 |
+| 45.92 GB | **WickTrim, WICK-46GB-R-IQ3_M** | **0.0187 ± 0.0003** | **0.0478 ± 0.0011** | **0.0347 ± 0.0008** |
+| 49.80 GB | Xylolabs, Q3_K_XL | 0.0082 ± 0.0001 | 0.0150 ± 0.0004 | 0.0118 ± 0.0003 |
+| 49.91 GB | Unsloth, UD-Q3_K_XL | 0.0092 ± 0.0002 | 0.0148 ± 0.0003 | 0.0104 ± 0.0003 |
+
+- **27.3 GB**: 79%, 70% and 72% less drift than llama.cpp's IQ2_XXS, which is 0.9 GB bigger. The rivals of that size are in [study 37](#37-nemochonk-with-smaller-types-outside-the-experts).
+- **32 to 38 GB.** Xylolabs' IQ2_XS and IQ2_M do well on Wikipedia and badly on code, at 3 to 5 times the drift of our 34 GB file. Unsloth's 38.33 GB file has no such weak spot. Our 39.99 GB file drifts 46%, 27% and 21% less than it, for 1.7 GB more.
+- **40 GB**: 66%, 61% and 61% less drift than llama.cpp's IQ3_XXS, which is 0.6 GB bigger.
+- **44 to 46 GB: close to a tie.** Our 45.92 GB file drifts 20%, 12% and 17% less than Xylolabs' IQ3_S, and is 1.7 GB bigger. The line between our own sizes puts us about level at theirs. That is an estimate, not a test.
+- **50 GB: far behind.** Both rivals' Q3_K_XL files drift about half as much as our biggest file on Wikipedia and about a third as much on code. Ours is 4 GB smaller, and we have nothing nearer.
+- Script and scores: [`runs/every-maker`](../runs/every-maker).
+
+## 43. Where Glimmer's Wikipedia loss comes from
+
+[Study 40](#40-glimmer-planned-again-at-three-sizes)'s file was behind Xylolabs' on fresh Wikipedia text and ahead on code. A finished file is a plan, which gives each weight its type, and a rounding. So we wrote both plans, ours and Xylolabs' types, with
+llama.cpp's ordinary rounding, and scored them beside the two finished files. "Finished" here is before the forward tune of study 41.
+
+| | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|
+| **11.5 GB** | | | |
+| our plan, ordinary rounding | **0.0918** | **0.0869** | **0.0972** |
+| Xylolabs' types, ordinary rounding | 0.0956 | 0.0968 | 0.1049 |
+| our plan, our rounding | 0.1090 | **0.0735** | **0.0943** |
+| Xylolabs' finished file | **0.0850** | 0.0928 | 0.1006 |
+| **12.4 GB** | | | |
+| our plan, ordinary rounding | 0.0656 | **0.0601** | 0.0679 |
+| Xylolabs' types, ordinary rounding | 0.0632 | 0.0659 | 0.0697 |
+| our plan, our rounding | 0.0747 | **0.0515** | 0.0662 |
+| Xylolabs' finished file | **0.0562** | 0.0656 | 0.0670 |
+
+- **The plan is not the problem at 11.5 GB.** With the same ordinary rounding it drifts 4%, 10% and 7% less than Xylolabs' types. At 12.4 GB it is 9% ahead on C code and level on the other two.
+- **The rounding is.** Ours added 19% on Wikipedia at 11.5 GB and took 15% and 3% off on code. Xylolabs' took off 11%, 4% and 4%.
+
+Then we rounded three layers (8, 26 and 43) with other texts, and scored them with the rest of the model at full size:
+
+| Three layers alone | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|
+| ordinary rounding | 0.00633 | 0.00772 | 0.00725 |
+| ours, study 40's text | 0.00598 | 0.00619 | 0.00642 |
+| ours, a general text: 60% prose, 40% code in 14 languages | **0.00542** | 0.00624 | 0.00585 |
+| ours, a coder text: 35% prose, 65% code in the same languages | **0.00541** | **0.00593** | **0.00568** |
+
+- **More varied text looked better**, by 9% on Wikipedia against the old text.
+- **But three layers can't promise a whole file.** With the old text too they came out 6% closer than ordinary rounding on Wikipedia, and the whole file 19% further. Hence study 44.
+- Script, plans and scores: [`runs/glimmer-why`](../runs/glimmer-why) (`glimwhy.sh`, `result.json`).
+
+## 44. Glimmer rounded again with more varied text
+
+The same 11.5 GB plan with the coder text of study 43, this time in the whole file, with a check after a quarter of the layers. We had decided beforehand to stop if it was no closer on Wikipedia than the old rounding of the same layers.
+
+| After a quarter of the layers | KLD, Wikipedia | KLD, C code | KLD, other code |
+|---|---|---|---|
+| ordinary rounding | 0.0918 ± 0.0014 | 0.0869 ± 0.0019 | 0.0972 ± 0.0018 |
+| those layers with study 40's text | 0.0911 ± 0.0014 | | |
+| those layers with the coder text | 0.0914 ± 0.0014 | 0.0810 ± 0.0018 | 0.0919 ± 0.0017 |
+
+- **No gain on Wikipedia**: level with the old rounding and with ordinary rounding. So we stopped, and nothing was published. On code it was 7% and 5% closer than ordinary rounding.
+- **The old rounding shows no loss on these layers either.** Its 19% must come from the other three quarters, or from all of them together. We don't know which yet.
+- The file on the model page is still the one of [study 41](#41-forward-tune-on-the-remade-glimmer-file).
+- Script and scores: [`runs/glimmer-why`](../runs/glimmer-why) (`glimagain.sh`, `again.json`).
 
 ## Tried, with no result
 

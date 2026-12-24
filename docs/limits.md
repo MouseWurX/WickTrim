@@ -1,16 +1,16 @@
 # Limits
 
-- **We are not ahead of every rival.** On Glimmer, Xylolabs' GSQ-RCO file of our 3-bit size is closer on plain English: on Wikipedia text that no plan of ours has read, ours drifts 15% more. On code ours is closer
-  ([study 41](studies.md#41-forward-tune-on-the-remade-glimmer-file)). On Qwen 4, ISTA DASLab's file is about level with ours, and Xylolabs' next size up is closer on code. Our plan with our learned rounding at
+- **We are not ahead of every rival.** On fresh text ([study 42](studies.md#42-every-maker-on-fresh-text)), Xylolabs' and Unsloth's Glimmer files of our 3-bit size are closer on plain English, where ours drifts 15% more than either, and Unsloth's is closer on code other than C too.
+  At 15.3 GB even an ordinary llama.cpp file, Xylolabs' IQ4_XS, is closer than ours on Wikipedia: ours drifts 18% more. For NemoChonk we have nothing near 50 GB, where Xylolabs' and Unsloth's files have a third to a half of our biggest file's drift. On Qwen 4, ISTA DASLab's file is about level with ours, and Xylolabs' next size up is closer on code. Our plan with our learned rounding at
   their size is unproven in our lab, as we have yet to test.
 - **Nobody outside has repeated a result yet**, as far as we know. We have repeated one full-size file ourselves. [docs/reproduce.md](reproduce.md) has what you need to be the first.
 - **Part of the text behind the prices is private**, so our prices can't be measured again by others, only used. The jobs in it are not the ones we judge
   models on, but some are of the same kind. The Qwen 4 prices were measured on the Uncensored version of the model.
 - **The Glimmer plans leaned on the Wikipedia test text.** The layer check behind them used the same text that we score with, so their Wikipedia scores may look
   better for it. On fresh text our first 3-bit file fell further behind Xylolabs' (18% on Wikipedia, against 6% before). The new one used both of our usual texts in its plan, so go by its fresh scores. We kept its last step, the forward tune, because all three
-  fresh scores got better. The larger Glimmer files have no fresh score yet. NemoChonk's layer check used both of our usual texts,
+  fresh scores got better. On fresh text the 15.26 GB file lost its lead on Wikipedia, and the two bigger ones kept a smaller one. NemoChonk's layer check used both of our usual texts,
   so use its fresh scores. Its 27.3 GB file was picked out of three on the fresh texts themselves, so its 4% lead over Xylolabs' on Wikipedia may be partly luck. The three mixed Cascade files used only our finished files' total scores on it ([details](reproduce.md#what-you-cant-repeat-and-why)).
-- **The rounding text is half code**, our own public source, and for the new Glimmer file two thirds. A model that sees other text may gain less. That Glimmer file gained on code and not on Wikipedia ([study 40](studies.md#40-glimmer-planned-again-at-three-sizes)).
+- **The rounding text is half code**, our own public source, and for the new Glimmer file two thirds. A model that sees other text may gain less. On that Glimmer file the rounding helped code and made Wikipedia worse, by 19% on fresh text ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). More varied text did not fix it in a first try ([study 44](studies.md#44-glimmer-rounded-again-with-more-varied-text)), and we don't know the cause yet.
 - **Forward tune is not part of the program.** It is a script of its own. It helped one full-size file out of three, and a tuned file has to be tuned again if its weights are rounded again.
 - **The newest part of the plan is hardly tested.** The program now also plans the output head and the word embeddings, and keeps small matrices between layers
   (`hc_*` on Qwen 4) at 8 bits where there is room, all inside the same file size. It has done so on small models only, and is unproven in our lab, as we have
@@ -19,11 +19,11 @@
   table, like Qwen 4's, is still copied from the llama.cpp file, and the report names every weight that is squeezed without a plan.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
 - **The packaged program has run on small models only**, on a processor: a 0.6B model three times, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
-- **All three full-size models have files that came out ahead**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
+- **All four full-size models have files that came out ahead of llama.cpp's**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
 - **Your own prompts** have been tested up to the measuring step, not through a finished file.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
 - **The stop check is new.** Replayed on the numbers we had measured for Glimmer, it stops the plan that lost to Xylolabs' file and passes the later one that beat that file's types. It has
-  stopped and passed plans on a 0.6B model, and one plan it passed there was rounded and came out ahead. Whether three layers are enough to catch a rounding that hurts code on a full-size model is unproven in our lab, as we have yet to test. A pass is no
+  stopped and passed plans on a 0.6B model, and one plan it passed there was rounded and came out ahead. Its rounding check, on three layers, is weak: on Glimmer three layers came out 6% closer on Wikipedia with a rounding that made the whole file 19% worse there ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). A pass is no
   promise: the finished file can still lose.
 - **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none.
 - **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet. Our

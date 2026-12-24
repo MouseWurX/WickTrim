@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 528" width="760" height="528" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<title>NemoChonk 95B: error on other code, lower is better. WickTrim: 27 GB 0.171, 30 GB 0.160, 34 GB 0.108, 40 GB 0.057, 46 GB 0.035; Xylolabs: 28 GB 0.526, 32 GB 0.406, 38 GB 0.294, 41 GB 0.060, 44 GB 0.042, 50 GB 0.012; Unsloth: 27 GB 0.246, 38 GB 0.073, 41 GB 0.061, 50 GB 0.010; llama.cpp: 28 GB 0.604, 40 GB 0.145; ISTA DASLab: no files for this model.</title>
+<rect width="760" height="528" rx="8" fill="#fff4f0"/>
+<text x="24.0" y="36.0" font-size="19" fill="#1a1817" text-anchor="start" font-weight="700">NemoChonk 95B: error on other code</text>
+<text x="24.0" y="60.0" font-size="14" fill="#5b524e" text-anchor="start">By download size, on fresh text. Lower is better.</text>
+<line x1="132" x2="736" y1="330.0" y2="330.0" stroke="#8a7f7a"/>
+<text x="122.0" y="335.0" font-size="13" fill="#5b524e" text-anchor="end">0</text>
+<line x1="132" x2="736" y1="251.2" y2="251.2" stroke="#e8cfc8"/>
+<text x="122.0" y="256.2" font-size="13" fill="#5b524e" text-anchor="end">0.2</text>
+<line x1="132" x2="736" y1="172.4" y2="172.4" stroke="#e8cfc8"/>
+<text x="122.0" y="177.4" font-size="13" fill="#5b524e" text-anchor="end">0.4</text>
+<line x1="132" x2="736" y1="93.6" y2="93.6" stroke="#e8cfc8"/>
+<text x="122.0" y="98.6" font-size="13" fill="#5b524e" text-anchor="end">0.6</text>
+<polyline points="192.3,92.0 485.6,272.7" fill="none" stroke="#990f3d" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="158.0,233.3 431.9,301.3 504.6,305.8 706.0,325.9" fill="none" stroke="#a0409a" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="192.3,122.7 292.5,170.0 401.1,214.2 504.1,306.2 570.4,313.5 703.4,325.3" fill="none" stroke="#b06a00" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="171.3,262.6 230.7,267.1 329.1,287.3 471.2,307.4 611.5,316.3" fill="none" stroke="#00889c" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M192.3 84.0L200.3 92.0L192.3 100.0L184.3 92.0Z" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<path d="M485.6 264.7L493.6 272.7L485.6 280.7L477.6 272.7Z" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<path d="M158.0 241.3L165.0 227.3L151.0 227.3Z" fill="#a0409a" stroke="#fff4f0" stroke-width="2"/>
+<path d="M431.9 309.3L438.9 295.3L424.9 295.3Z" fill="#a0409a" stroke="#fff4f0" stroke-width="2"/>
+<path d="M504.6 313.8L511.6 299.8L497.6 299.8Z" fill="#a0409a" stroke="#fff4f0" stroke-width="2"/>
+<path d="M706.0 333.9L713.0 319.9L699.0 319.9Z" fill="#a0409a" stroke="#fff4f0" stroke-width="2"/>
+<path d="M192.3 114.7L199.3 128.7L185.3 128.7Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<path d="M292.5 162.0L299.5 176.0L285.5 176.0Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<path d="M401.1 206.2L408.1 220.2L394.1 220.2Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<path d="M504.1 298.2L511.1 312.2L497.1 312.2Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<path d="M570.4 305.5L577.4 319.5L563.4 319.5Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<path d="M703.4 317.3L710.4 331.3L696.4 331.3Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="171.3" cy="262.6" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="230.7" cy="267.1" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="329.1" cy="287.3" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="471.2" cy="307.4" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<circle cx="611.5" cy="316.3" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<text x="158.9" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">27</text>
+<text x="194.5" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">28</text>
+<text x="231.1" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">30</text>
+<text x="292.5" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">32</text>
+<text x="329.4" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">34</text>
+<text x="417.0" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">38</text>
+<text x="473.8" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">40</text>
+<text x="509.3" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">41</text>
+<text x="568.5" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">44</text>
+<text x="611.5" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">46</text>
+<text x="704.6" y="356.0" font-size="15" fill="#1a1817" text-anchor="middle" font-weight="700">50</text>
+<text x="24.0" y="356.0" font-size="13" fill="#5b524e" text-anchor="start">Size, GB</text>
+<circle cx="30.0" cy="377.0" r="6" fill="#00889c" stroke="#fff4f0" stroke-width="2"/>
+<text x="42.0" y="382.0" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">WickTrim</text>
+<text x="158.9" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.171</text>
+<text x="231.1" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.160</text>
+<text x="329.4" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.108</text>
+<text x="473.8" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.057</text>
+<text x="611.5" y="382.0" font-size="14" fill="#1a1817" text-anchor="middle" font-weight="700">.035</text>
+<path d="M30.0 393.0L37.0 407.0L23.0 407.0Z" fill="#b06a00" stroke="#fff4f0" stroke-width="2"/>
+<text x="42.0" y="406.0" font-size="14" fill="#1a1817" text-anchor="start">Xylolabs</text>
+<text x="194.5" y="406.0" font-size="14" fill="#1a1817" text-anchor="middle">.526</text>
+<text x="292.5" y="406.0" font-size="14" fill="#1a1817" text-anchor="middle">.406</text>
+<text x="417.0" y="406.0" font-size="14" fill="#1a1817" text-anchor="middle">.294</text>
+<text x="509.3" y="406.0" font-size="14" fill="#1a1817" text-anchor="middle">.060</text>
+<text x="568.5" y="406.0" font-size="14" fill="#1a1817" text-anchor="middle">.042</text>
+<text x="704.6" y="406.0" font-size="14" fill="#1a1817" text-anchor="middle">.012</text>
+<path d="M30.0 433.0L37.0 419.0L23.0 419.0Z" fill="#a0409a" stroke="#fff4f0" stroke-width="2"/>
+<text x="42.0" y="430.0" font-size="14" fill="#1a1817" text-anchor="start">Unsloth</text>
+<text x="158.9" y="430.0" font-size="14" fill="#1a1817" text-anchor="middle">.246</text>
+<text x="417.0" y="430.0" font-size="14" fill="#1a1817" text-anchor="middle">.073</text>
+<text x="509.3" y="430.0" font-size="14" fill="#1a1817" text-anchor="middle">.061</text>
+<text x="704.6" y="430.0" font-size="14" fill="#1a1817" text-anchor="middle">.010</text>
+<path d="M30.0 441.0L38.0 449.0L30.0 457.0L22.0 449.0Z" fill="#990f3d" stroke="#fff4f0" stroke-width="2"/>
+<text x="42.0" y="454.0" font-size="14" fill="#1a1817" text-anchor="start">llama.cpp</text>
+<text x="194.5" y="454.0" font-size="14" fill="#1a1817" text-anchor="middle">.604</text>
+<text x="473.8" y="454.0" font-size="14" fill="#1a1817" text-anchor="middle">.145</text>
+<text x="42.0" y="478.0" font-size="14" fill="#1a1817" text-anchor="start">ISTA DASLab</text>
+<text x="140.0" y="478.0" font-size="14" fill="#5b524e" text-anchor="start">no files for this model</text>
+<text x="24.0" y="516.0" font-size="13" fill="#5b524e" text-anchor="start">llama.cpp: its standard types, in files made by Xylolabs. Sizes are rounded.</text>
+</svg>
