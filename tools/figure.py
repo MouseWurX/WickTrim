@@ -1,84 +1,122 @@
 #!/usr/bin/env python3
-"""Draw the README's graphs from docs/results.json: one for each model, ours and llama.cpp's files as two lines (for NemoChonk, ours and two other makers').
+"""Draw the README's graphs from docs/results.json: two for each model, with every maker whose files we scored, and one each of
+Unsloth's own numbers for Qwen 4 and Glimmer.
 
     python tools/figure.py
 
 They are the same drawings as on our model pages."""
 import json
 import os
+from decimal import ROUND_HALF_UP, Decimal
 from xml.sax.saxutils import escape
 
 DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
-PAGE, INK, SOFT, GRID, OURS, OURS_INK, STOCK = "#fff4f0", "#1a1817", "#5b524e", "#e8cfc8", "#00889c", "#006d7d", "#990f3d"
-WIDTH, HEIGHT, LEFT, RIGHT, FLOOR, TOP = 760, 462, 84, 690, 372, 116
+PAGE, INK, SOFT, GRID, AXIS = "#fff4f0", "#1a1817", "#5b524e", "#e8cfc8", "#8a7f7a"
+OURS = "WickTrim"
+LOOKS = {OURS: ("#00889c", "circle"), "ISTA DASLab": ("#2f5fc4", "square"), "Xylolabs": ("#b06a00", "up"), "llama.cpp": ("#990f3d", "diamond"),
+         "Unsloth": ("#a0409a", "down"), "netprojects": ("#6f655f", "down"), "FiskQ": ("#5f6b12", "square"), "mradermacher": ("#2f5fc4", "diamond")}
+SHAPES = {"square": [(-6, -6), (6, -6), (6, 6), (-6, 6)], "up": [(0, -8), (7, 6), (-7, 6)], "down": [(0, 8), (7, -6), (-7, -6)], "diamond": [(0, -8), (8, 0), (0, 8), (-8, 0)]}
+LEFT, RIGHT, FLOOR, TOP = 132, 728, 330, 92
+TENTH = Decimal("0.1")
 
 
-def text(x, y, s, size=15, ink=INK, anchor="middle", bold=False):
+def text(x, y, s, size=14, ink=INK, anchor="middle", bold=False):
     weight = ' font-weight="700"' if bold else ""
     return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{ink}" text-anchor="{anchor}"{weight}>{escape(s)}</text>'
 
 
-def alt(model):
-    return f"{model['name']}: error compared with the full model, lower is better. " + "; ".join(
-        f"{r['gb']:g} GB file: WickTrim {r['wicktrim']:.3f}, " + (f"llama.cpp {r['stock']:.3f}" if r["stock"] else "no llama.cpp file") for r in model["files"]) + "."
+def error(v):
+    return f"{v + 1e-9:.3f}"
 
 
-def draw(model):
-    rows, step = model["files"], model["step"]
-    pairs, many = [r for r in rows if r["stock"]], len(rows) > 5  # llama.cpp has no file at some sizes
-    most, low, high = max(r["stock"] for r in pairs), rows[0]["gb"], rows[-1]["gb"]
-    X = lambda r: LEFT + 36 + (r["gb"] - low) / (high - low) * (RIGHT - LEFT - 36)
+def start(height, title, heading, sub):
+    return [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {height}" width="760" height="{height}" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">',
+            f"<title>{escape(title)}</title>", f'<rect width="760" height="{height}" rx="8" fill="{PAGE}"/>',
+            text(24, 36, heading, 19, anchor="start", bold=True), text(24, 60, sub, ink=SOFT, anchor="start")]
+
+
+def mark(x, y, maker, hollow=False):
+    ink, shape = LOOKS[maker]
+    look = f'fill="{PAGE if hollow else ink}" stroke="{ink if hollow else PAGE}" stroke-width="2"/>'
+    if shape == "circle":
+        return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" {look}'
+    return '<path d="M' + "L".join(f"{x + dx:.1f} {y + dy:.1f}" for dx, dy in SHAPES[shape]) + f'Z" {look}'
+
+
+def alt(model, which):
+    def said(maker):
+        if "why" in maker:
+            return maker["why"]
+        return ", ".join(f"{model['sizes'][f[0]][0]} GB {error(f[2 + which])}" for f in maker["files"])
+    return f"{model['name']}: error on {model['texts'][which]}, lower is better. " + "; ".join(f"{m['name']}: {said(m)}" for m in model["files"]) + "."
+
+
+def draw_makers(model, which):
+    """one joined line a maker, with its numbers in a row underneath"""
+    makers, columns, step = model["files"], model["sizes"], model["grid"][which]
+    scored = [m for m in makers if "files" in m]
+    files = [f for m in scored for f in m["files"]]
+    most = max(f[2 + which] for f in files)
+    places = [f[1] for f in files] + [at for _, at in columns]
+    low, high = min(places), max(places)
+    X = lambda gb: LEFT + 26 + (gb - low) / (high - low) * (RIGHT - LEFT - 48)
     Y = lambda v: FLOOR - v / most * (FLOOR - TOP)
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">',
-           f"<title>{escape(alt(model))}</title>", f'<rect width="{WIDTH}" height="{HEIGHT}" rx="8" fill="{PAGE}"/>',
-           text(24, 36, f"{model['name']}: error compared with the full model", 19, anchor="start", bold=True), text(24, 60, "Lower is better", ink=SOFT, anchor="start"),
-           f'<circle cx="32" cy="84" r="6" fill="{OURS}"/>', text(47, 89, "WickTrim", anchor="start"), f'<circle cx="142" cy="84" r="6" fill="{STOCK}"/>', text(157, 89, model.get("stock_name", "llama.cpp"), anchor="start")]
+    height = FLOOR + 52 + len(makers) * 24 + (26 if model["note"] else 6)
+    out = start(height, alt(model, which), f"{model['name']}: error on {model['texts'][which]}", model["sub"])
     for i in range(int(most / step + 0.001) + 1):
         y = Y(i * step)
-        out += [f'<line x1="{LEFT}" x2="736" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID if i else "#8a7f7a"}"/>', text(LEFT - 10, y + 5, f"{i * step:g}", 13, SOFT, "end")]
-    there = [f"{X(r):.1f} {Y(r['stock']):.1f}" for r in pairs]
-    back = [f"{X(r):.1f} {Y(r['wicktrim']):.1f}" for r in reversed(rows)]
-    out.append(f'<path d="M{" L".join(there + back)} Z" fill="{OURS}" fill-opacity="0.12"/>')
-    for key, ink, on in (("stock", STOCK, pairs), ("wicktrim", OURS, rows)):
-        out.append(f'<polyline points="{" ".join(f"{X(r):.1f},{Y(r[key]):.1f}" for r in on)}" fill="none" stroke="{ink}" stroke-width="3" stroke-linejoin="round"/>')
-        out += [f'<circle cx="{X(r):.1f}" cy="{Y(r[key]):.1f}" r="6" fill="{ink}" stroke="{PAGE}" stroke-width="2"/>' for r in on]
-    for r in rows:
-        x = X(r) + r.get("nudge", 0)  # keeps the numbers of two files of nearly the same size apart
-        out += [text(x, FLOOR + 25, f"{r['gb']:g}" + ("" if many else " GB"), bold=True), text(x, FLOOR + 50, f"{r['wicktrim']:.3f}", ink=OURS_INK, bold=True), text(x, FLOOR + 73, f"{r['stock']:.3f}" if r["stock"] else "none", ink=STOCK)]
-    out += [text(14, FLOOR + 25, "Size, GB" if many else "Download", 13, SOFT, "start"), text(14, FLOOR + 50, "WickTrim", 13, OURS_INK, "start"), text(14, FLOOR + 73, "llama.cpp", 13, STOCK, "start")]
+        out += [f'<line x1="{LEFT}" x2="736" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID if i else AXIS}"/>', text(LEFT - 10, y + 5, f"{i * step:g}", 13, SOFT, "end")]
+    for m in reversed(scored):  # ours last, on top
+        points = " ".join(f"{X(f[1]):.1f},{Y(f[2 + which]):.1f}" for f in m["files"])
+        out.append(f'<polyline points="{points}" fill="none" stroke="{LOOKS[m["name"]][0]}" stroke-width="{3.5 if m["name"] == OURS else 2.5}" stroke-linejoin="round"/>')
+    for m in reversed(scored):
+        out += [mark(X(f[1]), Y(f[2 + which]), m["name"], len(f) > 4) for f in m["files"]]
+    out += [text(X(at), FLOOR + 26, name, 15, bold=True) for name, at in columns] + [text(24, FLOOR + 26, "Size, GB", 13, SOFT, "start")]
+    for i, m in enumerate(makers):
+        y, ours = FLOOR + 52 + i * 24, m["name"] == OURS
+        if "why" in m:
+            out += [text(42, y, m["name"], anchor="start"), text(LEFT + 8, y, m["why"], ink=SOFT, anchor="start")]
+            continue
+        out += [mark(30, y - 5, m["name"]), text(42, y, m["name"], anchor="start", bold=ours)]
+        out += [text(X(columns[f[0]][1]), y, error(f[2 + which]).removeprefix("0") + ("*" if len(f) > 4 else ""), bold=ours) for f in m["files"]]
+    if model["note"]:
+        out.append(text(24, height - 12, model["note"], 13, SOFT, "start"))
     return "\n".join(out) + "\n</svg>\n"
 
 
-def draw_makers(model):
-    """several makers' files, each maker's sizes joined up; the numbers stand beside the points, [x, y] from them"""
-    X, Y = lambda gb: 90 + (gb - 26) / (47 - 26) * 630, lambda v: 380 - v / 0.28 * 250
-    ink = {OURS: OURS_INK, "#b06a00": "#8a5300"}
-    said = "; ".join(f"{m['name']}: " + ", ".join(f"{gb:g} GB {v:.3f}" for gb, v, *_ in m["files"]) for m in model["makers"])
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">',
-           f"<title>{escape(model['name'])}: error on Wikipedia text compared with the full model, lower is better. {said}.</title>", f'<rect width="760" height="440" rx="8" fill="{PAGE}"/>',
-           text(24, 36, f"{model['name']}: error on Wikipedia text, by file size", 19, anchor="start", bold=True), text(24, 60, "Compared with the full model. Lower is better.", ink=SOFT, anchor="start")]
-    x = 32
-    for m in reversed(model["makers"]):
-        out += [f'<circle cx="{x}" cy="84" r="6" fill="{m["ink"]}"/>', text(x + 15, 89, m["name"], anchor="start")]
-        x += len(m["name"]) * 8 + 50
-    for v in (0, 0.1, 0.2):
-        out += [f'<line x1="84" x2="736" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{GRID if v else "#8a7f7a"}"/>', text(74, Y(v) + 5, f"{v:g}", 13, SOFT, "end")]
-    out += [text(X(gb), 402, f"{gb} GB", 14, SOFT) for gb in (28, 32, 36, 40, 44)] + [text(410, 426, "Download size", 13, SOFT)]
-    for m in model["makers"]:
-        out.append(f'<polyline points="{" ".join(f"{X(gb):.1f},{Y(v):.1f}" for gb, v, *_ in m["files"])}" fill="none" stroke="{m["ink"]}" stroke-width="3" stroke-linejoin="round"/>')
-    for m in model["makers"]:
-        for gb, v, dx, dy in m["files"]:
-            out += [f'<circle cx="{X(gb):.1f}" cy="{Y(v):.1f}" r="6" fill="{m["ink"]}" stroke="{PAGE}" stroke-width="2"/>', text(X(gb) + dx, Y(v) + dy, f"{v:.3f}", 14, ink.get(m["ink"], m["ink"]), bold=m["ink"] == OURS)]
+def unsloth_alt(model):
+    return f"{model['name']}: Unsloth's own error numbers, on their test. " + "; ".join(f"{name}, {gb:g} GB: {v:g}" for name, gb, v in model["files"]) + "."
+
+
+def draw_unsloth(model):
+    """Unsloth's published numbers as bars. Their test isn't ours, so they get a graph of their own"""
+    rows = model["files"]
+    most = max(v for _, _, v in rows)
+    out = start(92 + len(rows) * 22, unsloth_alt(model), f"{model['name']}: Unsloth's own numbers, on their own test", model["sub"])
+    for i, (name, gb, v) in enumerate(rows):
+        y, width = 76 + i * 22, v / most * 460
+        out += [text(118, y + 13, name, 13, anchor="end"), text(182, y + 13, f"{Decimal(gb).quantize(TENTH, ROUND_HALF_UP)} GB", 13, SOFT, "end"),
+                f'<rect x="194" y="{y}" width="{width:.1f}" height="16" rx="2" fill="{LOOKS["Unsloth"][0]}"/>', text(194 + width + 7, y + 13, error(v), 13, anchor="start", bold=True)]
     return "\n".join(out) + "\n</svg>\n"
+
+
+def graphs(results):
+    """every graph as (file name, its words for people who can't see it, the drawing)"""
+    for model in results["makers"]:
+        for which, name in enumerate(("wiki", "code")):
+            yield f"{model['file']}-{name}.svg", alt(model, which), draw_makers(model, which)
+    for model in results["unsloth"]:
+        yield f"{model['file']}-unsloth.svg", unsloth_alt(model), draw_unsloth(model)
+
+
+def load():
+    with open(os.path.join(DOCS, "results.json"), encoding="utf-8") as f:
+        return json.load(f)
 
 
 if __name__ == "__main__":
-    with open(os.path.join(DOCS, "results.json"), encoding="utf-8") as f:
-        results = json.load(f)
     os.makedirs(os.path.join(DOCS, "graphs"), exist_ok=True)
-    for model in results["models"]:
-        with open(os.path.join(DOCS, "graphs", model["file"] + ".svg"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(draw(model))
-        print(alt(model))
-    with open(os.path.join(DOCS, "graphs", "nemochonk.svg"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(draw_makers(results["nemochonk"]))
+    for name, words, svg in graphs(load()):
+        with open(os.path.join(DOCS, "graphs", name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(svg)
+        print(words)
