@@ -155,7 +155,7 @@ def main():
                 str(a.threads),
             ],
             capture_output=True,
-            text=True,
+            text=True, errors="replace",
         )
         if r.returncode:
             sys.exit(f"parts_drift: llama-quantize to {t}: " + (r.stdout + r.stderr)[-400:])
