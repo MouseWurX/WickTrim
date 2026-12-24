@@ -97,3 +97,22 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     killed()
     said = go("again.gguf", "--sweeps", "1")
     assert "going on" not in said and "blk.0." in said
+
+
+def test_the_1_75_bit_type_reads_and_writes_as_gguf_does():
+    sys.path.insert(0, SCRIPTS)
+    import iq_round
+
+    r = np.random.default_rng(0)
+    raw = r.integers(0, 256, (48, 56), dtype=np.uint8)
+    raw[:, 55] = (raw[:, 55] & 15) | 0x20   # the scale's top 4 bits: a small positive number, never an infinity
+    d, ls, idx, neg = iq_round.unpack("IQ1_M", raw)
+    values = iq_round.grid_of("IQ1_M")[idx].reshape(48, 256) * np.repeat(d[:, None] * (1 + 2 * ls), 16, 1)
+    assert not neg.any() and np.array_equal(values.astype(np.float32), gguf.quants.IQ1_M.dequantize_blocks(raw).astype(np.float32))
+    assert np.array_equal(iq_round.pack("IQ1_M", d, ls, idx, neg), raw)
+    x = torch.from_numpy(r.normal(size=(600, 256)) @ (np.eye(256) + 0.05 * r.normal(size=(256, 256)))).float()
+    H, W = (x.T @ x)[None], torch.from_numpy(r.normal(size=(1, 48, 256)) * float(np.median(d * 8))).float()
+    new, before, after = iq_round.improve("IQ1_M", raw, W, H)
+    assert after < 0.7 * before
+    err = lambda b: float((((torch.from_numpy(gguf.quants.IQ1_M.dequantize_blocks(b)).float() - W[0]) @ H[0]) * (torch.from_numpy(gguf.quants.IQ1_M.dequantize_blocks(b)).float() - W[0])).sum())
+    assert err(new) < 0.7 * err(raw)
