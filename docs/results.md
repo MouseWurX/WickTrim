@@ -1,6 +1,6 @@
 # All the results
 
-The graphs on [the first page](../README.md) show our best file at each size. This page has the rest: the files that lost or broke, the rivals, and what each study found.
+The graphs on [the first page](../README.md) show our best file at each size beside the other makers' files. This page has the rest: the files that lost or broke, and what each study found.
 The "error" of the first page is the KLD here.
 
 Mean KL divergence (KLD) from the full BF16 model on wikitext-2's test part. Lower is closer. Every llama.cpp file was made from the

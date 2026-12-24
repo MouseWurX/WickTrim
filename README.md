@@ -22,22 +22,63 @@ is a plain GGUF file that runs in any app built on llama.cpp that supports the m
 
 **Error** is how far the small model strays from the full one when it picks its next word. Lower is better, and 0 would be a perfect copy.
 
-![Qwen 4 35B, error compared with the full model, lower is better. 24.1 GB file: WickTrim 0.183, llama.cpp 0.374. 25.1 GB: 0.140 and 0.365. 26.1 GB: 0.110 and 0.235. 27.2 GB: 0.086 and 0.169. 29.4 GB: 0.058 and 0.148. 31.1 GB: 0.048 and 0.087. 33.7 GB: 0.036 and 0.075. 37 GB: 0.031 and 0.041.](docs/graphs/qwen4.svg)
+The graphs show every maker whose files we've scored, including the sizes where theirs beat ours.
 
-![Glimmer 1.5 30B, error compared with the full model, lower is better. 15.3 GB file: WickTrim 0.015, llama.cpp 0.022. 16.9 GB: 0.008 and 0.017. 19.8 GB: 0.003 and 0.005.](docs/graphs/glimmer.svg)
+### Qwen 4 35B
 
-![Cascade 3 30B, error compared with the full model, lower is better. 14.3 GB file: WickTrim 0.125, llama.cpp 0.572. 15.2 GB: WickTrim 0.113. 16 GB: 0.098. 17 GB: 0.078. 18 GB: 0.053 and 0.075. 18.9 GB: 0.037 and 0.040. 22.6 GB: 0.032 and 0.032.](docs/graphs/cascade.svg)
+![Qwen 4 35B: error on Wikipedia text, lower is better. WickTrim: 12 GB 0.181, 13 GB 0.139, 14 GB 0.107, 15 GB 0.085, 17 GB 0.057, 19 GB 0.046, 21 GB 0.034, 25 GB 0.031; ISTA DASLab: 12 GB 0.206, 13 GB 0.154, 14 GB 0.117, 15 GB 0.094, 17 GB 0.070, 19 GB 0.044; Xylolabs: 12 GB 0.178, 13 GB 0.140, 14 GB 0.105, 15 GB 0.085; llama.cpp: 12 GB 0.374, 13 GB 0.365, 14 GB 0.235, 15 GB 0.169, 17 GB 0.148, 19 GB 0.087, 21 GB 0.075, 25 GB 0.041; Unsloth: not scored on our test yet.](docs/graphs/qwen4-wiki.svg)
 
-![NemoChonk 95B, error on Wikipedia text by download size, lower is better. WickTrim: 27.3 GB 0.128, 29.8 GB 0.114, 34 GB 0.071, 40 GB 0.032, 45.9 GB 0.019. Xylolabs: 28.2 GB 0.133, 41.4 GB 0.037. Unsloth: 26.8 GB 0.263, 41.4 GB 0.051.](docs/graphs/nemochonk.svg)
+![Qwen 4 35B: error on code, lower is better. WickTrim: 12 GB 0.201, 13 GB 0.169, 14 GB 0.131, 15 GB 0.105, 17 GB 0.068, 19 GB 0.053, 21 GB 0.038, 25 GB 0.036; ISTA DASLab: 12 GB 0.210, 13 GB 0.165, 14 GB 0.128, 15 GB 0.107, 17 GB 0.083, 19 GB 0.051; Xylolabs: 12 GB 0.184, 13 GB 0.147, 14 GB 0.117, 15 GB 0.094; llama.cpp: 12 GB 0.325, 13 GB 0.333, 14 GB 0.235, 15 GB 0.166, 17 GB 0.151, 19 GB 0.088, 21 GB 0.078, 25 GB 0.046; Unsloth: not scored on our test yet.](docs/graphs/qwen4-code.svg)
 
-- **On Qwen 4**, a few small parts take more space in our files than llama.cpp gives them. We gave llama.cpp's files the same fix, so the graph shows what the rest is worth. The two are within 1.5% in size.
-  On Glimmer and Cascade they are the same size.
-- **On Glimmer**, our 11.5 GB file is newer than this test. Its scores are in [the table below](#is-it-as-good-as-gsq-rco).
-- **On Cascade at 14.3 GB**, llama.cpp has no standard file. We made two plain mixes of its types and compared with the better one.
-- **On Cascade from 15.2 to 17 GB**, llama.cpp has no standard file either. These three are for cards that can't fit the 18 GB file. If it fits, take it: on
+- **Beside llama.cpp's files**, a few small parts take more space in ours. We gave llama.cpp's files the same fix, so the graph shows what the rest is worth.
+  The two are within 1.5% in size.
+- **Beside Xylolabs' files**, ours are level on Wikipedia text and have 10% to 15% more error on code. Theirs fill about 0.6 GB more, which probably accounts for most of that.
+- **The numbers differ a little from our model page's table.** Here our files, ISTA DASLab's and Xylolabs' all use the same 8-bit word table. llama.cpp's files, and our biggest one, use their own
+  smaller one, which adds about 0.003 at most.
+
+### Glimmer 1.5 30B
+
+![Glimmer 1.5 30B: error on Wikipedia text, lower is better. WickTrim: 10.7 GB 0.071, 14.5 GB 0.015, 16.2 GB 0.008, 18.9 GB 0.003; ISTA DASLab: 8.3 GB 0.205, 9.1 GB 0.158, 9.9 GB 0.116, 10.7 GB 0.074; Xylolabs: 9.9 GB 0.089, 10.7 GB 0.064, 11.8 GB 0.044, 13.2 GB 0.022; llama.cpp: 10.7 GB 0.105, 11.8 GB 0.066, 13.2 GB 0.063, 14.5 GB 0.022, 16.2 GB 0.017, 18.9 GB 0.005; Unsloth: not scored on our test yet.](docs/graphs/glimmer-wiki.svg)
+
+![Glimmer 1.5 30B: error on code, lower is better. WickTrim: 10.7 GB 0.036, 14.5 GB 0.016, 16.2 GB 0.008, 18.9 GB 0.003; ISTA DASLab: 8.3 GB 0.142, 9.1 GB 0.119, 9.9 GB 0.093, 10.7 GB 0.060; Xylolabs: 9.9 GB 0.065, 10.7 GB 0.051, 11.8 GB 0.035, 13.2 GB 0.021; llama.cpp: 10.7 GB 0.082, 11.8 GB 0.051, 13.2 GB 0.052, 14.5 GB 0.019, 16.2 GB 0.015, 18.9 GB 0.005; Unsloth: not scored on our test yet.](docs/graphs/glimmer-code.svg)
+
+- **The point marked \*** is our 11.5 GB file before its last step. Its plan used this text, so the point looks better than it should. The finished file has fairer scores in
+  [the table below](#is-it-as-good-as-gsq-rco).
+- **Between 12 and 14 GB**, Xylolabs' files are the ones to beat. We don't have a file there yet.
+
+### Cascade 3 30B
+
+![Cascade 3 30B: error on Wikipedia text, lower is better. WickTrim: 14 GB 0.125, 15 GB 0.113, 16 GB 0.098, 17 GB 0.078, 18 GB 0.053, 19 GB 0.037, 23 GB 0.032; llama.cpp: 14 GB 0.572, 18 GB 0.075, 19 GB 0.040, 23 GB 0.032; Xylolabs: 17 GB 0.105, 18 GB 0.081, 19 GB 0.040; netprojects: 14 GB 0.254, 16 GB 0.158; FiskQ: 17 GB 0.099; mradermacher: 18 GB 0.118; ISTA DASLab: no files for this model; Unsloth: no files for this model.](docs/graphs/cascade-wiki.svg)
+
+![Cascade 3 30B: error on code, lower is better. WickTrim: 14 GB 0.054, 15 GB 0.048, 16 GB 0.042, 17 GB 0.032, 18 GB 0.024, 19 GB 0.015, 23 GB 0.012; llama.cpp: 14 GB 0.246, 18 GB 0.028, 19 GB 0.016, 23 GB 0.013; Xylolabs: 17 GB 0.045, 18 GB 0.035, 19 GB 0.017; netprojects: 14 GB 0.089, 16 GB 0.055; FiskQ: 17 GB 0.054; mradermacher: 18 GB 0.054; ISTA DASLab: no files for this model; Unsloth: no files for this model.](docs/graphs/cascade-code.svg)
+
+- **ISTA DASLab and Unsloth** have no files of this model that we could find. Xylolabs' are ordinary ones here, not GSQ-RCO.
+- **At 14.3 GB**, llama.cpp has no standard file. We made two plain mixes of its types and compared with the better one.
+- **From 15.2 to 17 GB**, llama.cpp has no standard file either. These three are for cards that can't fit the 18 GB file. If it fits, take it: on
   Wikipedia text even llama.cpp's own 18 GB file is about level with our 17 GB one.
-- **On Cascade at 22.6 GB**, the two are about the same on Wikipedia text, which these graphs show. On code, ours has 9% less error.
-- **On NemoChonk**, plain 2-bit files are unusually weak, so the graph shows two other makers' files. We scored two sizes from each. The text is newer and harder than in the other graphs.
+- **At 22.6 GB**, ours and llama.cpp's are about the same on Wikipedia text. On code, ours has 9% less error.
+
+### NemoChonk 95B
+
+![NemoChonk 95B: error on Wikipedia text, lower is better. WickTrim: 27 GB 0.128, 30 GB 0.114, 34 GB 0.071, 40 GB 0.032, 46 GB 0.019; Xylolabs: 28 GB 0.133, 41 GB 0.037; Unsloth: 27 GB 0.263, 41 GB 0.051; llama.cpp: not scored on this text yet; ISTA DASLab: no files for this model.](docs/graphs/nemochonk-wiki.svg)
+
+![NemoChonk 95B: error on C code, lower is better. WickTrim: 27 GB 0.215, 30 GB 0.200, 34 GB 0.144, 40 GB 0.076, 46 GB 0.048; Xylolabs: 28 GB 0.838, 41 GB 0.079; Unsloth: 27 GB 0.336, 41 GB 0.089; llama.cpp: not scored on this text yet; ISTA DASLab: no files for this model.](docs/graphs/nemochonk-code.svg)
+
+- **The text is newer and harder** than in the other graphs, so don't compare across models.
+- **Not every size is here.** Xylolabs and Unsloth have sizes we haven't scored, and we haven't scored llama.cpp's standard types on this text yet. ISTA DASLab have no file of this model that we could find.
+
+<details>
+<summary><b>Unsloth's own numbers for Qwen 4 and Glimmer</b></summary>
+
+We haven't scored Unsloth's files of these two models yet. They publish their own error numbers, for [Qwen 4](https://unsloth.ai/docs/models/qwen4) and
+[Glimmer](https://unsloth.ai/docs/models/muse-glimmer). They used different text, an average over 11 and 10 kinds that includes other languages and very long documents. So a number
+here can't be held against one of ours to say who is closer.
+
+![Qwen 4 35B: Unsloth's own error numbers, on their test. UD-IQ1_S, 9.8 GB: 0.3008; UD-IQ1_M, 10.8 GB: 0.2458; UD-IQ2_XXS, 11.9 GB: 0.1935; UD-IQ2_XS, 13 GB: 0.1616; UD-IQ2_S, 14 GB: 0.1312; UD-IQ2_M, 15.1 GB: 0.1084; UD-Q2_K_XL, 16.2 GB: 0.0928; UD-IQ3_XXS, 17.2 GB: 0.076; UD-IQ3_S, 18.3 GB: 0.0664; UD-Q3_K_XL, 19.4 GB: 0.0569; UD-IQ4_XS, 20.5 GB: 0.0532; UD-IQ4_NL, 21.6 GB: 0.0474; UD-Q4_K_S, 22.7 GB: 0.0429; UD-Q4_K_M, 23.7 GB: 0.0387; UD-Q4_K_XL, 24.7 GB: 0.0375; UD-Q5_K_S, 25.9 GB: 0.0319; UD-Q5_K_M, 27 GB: 0.0292; UD-Q5_K_XL, 27.8 GB: 0.0278; UD-Q6_K, 29.2 GB: 0.0259; UD-Q6_K_XL, 30.5 GB: 0.0247; UD-Q8_K_XL, 40.5 GB: 0.0171.](docs/graphs/qwen4-unsloth.svg)
+
+![Glimmer 1.5 30B: Unsloth's own error numbers, on their test. UD-IQ2_XXS, 10.74 GB: 0.1085; UD-IQ2_XS, 11.51 GB: 0.0835; UD-IQ2_M, 12.25 GB: 0.0749; UD-Q2_K_XL, 12.44 GB: 0.0711; UD-IQ3_XXS, 13.12 GB: 0.0566; UD-IQ3_M, 13.35 GB: 0.0545; UD-Q3_K_XL, 14.12 GB: 0.0454; UD-IQ4_XS, 15.68 GB: 0.0312; UD-Q5_K_M, 19.19 GB: 0.0142; UD-Q5_K_L, 19.77 GB: 0.0129; UD-Q5_K_XL, 21.78 GB: 0.0105; UD-Q6_K_XL, 26.25 GB: 0.0066; Q8_0, 29.61 GB: 0.0054.](docs/graphs/glimmer-unsloth.svg)
+
+</details>
 
 These are our best files. [All the results](docs/results.md) has every number, with the files that lost, broke or came out too slow.
 
