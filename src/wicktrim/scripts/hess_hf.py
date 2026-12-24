@@ -545,9 +545,17 @@ def hope_add(st, idx, gates, norms, E):
 
 
 def load_native(path, kw, attn):
-    """NemoChonk (Mistral 5 Nano) from Mistral's own folder, through a model class of ours, nemochonk.py. That class is not in this
-    repository yet, so such a folder stops the run with a message. None for any other model.
+    """Models that Transformers has no class for, through classes of ours: NVIDIA's Dory2 (dory2.py) and NemoChonk (Mistral 5 Nano)
+    from Mistral's own folder (nemochonk.py). None for any other model.
     """
+    import dory2
+
+    if dory2.is_native(path):
+        if len(kw.get("max_memory", [0])) > 1:
+            raise SystemExit("hess_hf: Dory2 is read on one card (it is 8 GB): use --devices 1")
+        m = dory2.load(path, "cuda" if torch.cuda.is_available() else "cpu", next((v for k, v in kw.items() if "dtype" in k), None))
+        print(f"hess_hf: Dory2, {m.loops} loops a word", flush=True)
+        return m
     try:
         p = json.load(open(os.path.join(path, "params.json")))
     except (OSError, ValueError):
@@ -921,9 +929,14 @@ def main():
     m.eval()
     [p.requires_grad_(False) for p in m.parameters()]
     no_expert_weight_grads()
-    tok = AutoTokenizer.from_pretrained(
-        a.model, trust_remote_code=(os.environ.get("WICKTRIM_TRUST_TOKENIZER") or os.environ.get("BOB_TRC_TOK")) == "1"
-    )  # only a tokenizer that ships its own code needs this, and only when you allow it
+    import dory2
+
+    if dory2.is_native(a.model):
+        tok = dory2.tokenizer(a.model)
+    else:
+        tok = AutoTokenizer.from_pretrained(
+            a.model, trust_remote_code=(os.environ.get("WICKTRIM_TRUST_TOKENIZER") or os.environ.get("BOB_TRC_TOK")) == "1"
+        )  # only a tokenizer that ships its own code needs this, and only when you allow it
     expert_modules_cache.update(expert_modules(m))
     if a.match_gguf:
         names, exps = match_names(m, a.match_gguf)
