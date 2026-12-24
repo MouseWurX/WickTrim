@@ -26,8 +26,10 @@ def table(res, i):
 
 def write(folder, i):
     rd, t = i["rounding"], i["text"]
-    L = [f"# {i['file']}", "", f"Made from `{i['model']}` with [WickTrim](https://github.com/MouseWurX/WickTrim), at the size of llama.cpp's own {i['size']} file.",
+    L = [f"# {i['file']}", "", f"Made from `{i['model']}` with [WickTrim](https://github.com/MouseWurX/WickTrim), at the size of {i['beat'] or "llama.cpp's own " + i['size'] + ' file'}.",
          "", f"**{WORDS[i['verdict']]}**", ""] + [f"- {w[0].upper()}{w[1:]}" for w in i["why"]]
+    if not i["beat"]:
+        L += ["", "Only llama.cpp's own files were tested against. Whether it is closer than other makers' files is not known: name one with `--beat`."]
     L += ["", "## Test: wikitext-2", "", *table(i["results"]["test"], i)]
     if i["results"].get("code"):
         L += ["", "## Test: source code that nothing was planned on", "", *table(i["results"]["code"], i)]
@@ -39,6 +41,7 @@ def write(folder, i):
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
     L += ["- Before the plan, every part of the model was squeezed alone at every size and tested:", "", *(f"  - {x}" for x in i["count"]), "",
           f"- Before the rounding, the plan was held against these finished files on text that nothing was planned on, code included, and was closer: {i['gate']['against']}."]
+    L.append("- The full model's own perplexity on the texts behind the prices: " + ", ".join(f"{n} {p:.1f}" for n, p in i["perplexity"].items()) + ". Over 25 means that it reads plain text badly, and that these scores say little.")
     if rd["used"]:
         L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after on Wikipedia text, {rd['code']['plan']['kld']:.4f} before, {rd['code']['rounded']['kld']:.4f} after on code.")
     else:

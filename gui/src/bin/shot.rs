@@ -43,8 +43,9 @@ fn main() {
     let names: Vec<&str> = py.split("STEPS = (").nth(1).unwrap().split("\")").next().unwrap().split('"').filter(|x| !x.trim().trim_matches(',').trim().is_empty()).collect();
     s.view = View::Working;
     s.heard(&json!({ "steps": names }));
-    for (n, t) in names.iter().zip([6.0, 10.0, 3.0, 1.0, 197.0]) { s.heard(&json!({ "step": n, "state": "done", "seconds": t })); }
-    s.heard(&json!({ "step": names[5], "state": "running" }));
+    for (n, t) in names.iter().zip([6.0, 10.0, 3.0, 1.0, 197.0, 305.0, 2.0]) { s.heard(&json!({ "step": n, "state": "done", "seconds": t })); }
+    s.heard(&json!({ "step": names[7], "state": "running" }));
+    s.heard(&json!({ "step": names[7], "note": "1,480 of 3,700 tests, about 3 h 5 min left" }));
     shot(&mut r, &ctx, &mut s, out.join("working.png"));
     s.heard(&json!({ "lost": "Stopped before the slow part: this plan would not beat Other-4B-IQ3_XXS.\n  - Wikipedia: 0.1200 against 0.1100, 9.1% more drift (needs 2% less)\n  - code: 0.0900 against 0.1000, 10.0% less drift\nWhat you can do: use Other-4B-IQ3_XXS, or ask for another size." }));
     shot(&mut r, &ctx, &mut s, out.join("stopped-early.png"));

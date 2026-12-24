@@ -32,9 +32,10 @@ NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
 # the types iq_round.py works on
 ROUNDS = ("IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K")
 STOP = 3
-LEAD = 0.02  # how much less drift than each rival's file, on every text. None of these four is a setting
+LEAD = 0.02  # how much less drift than each rival's file, on every text. None of these is a setting
 GAIN = 0.02  # how much the rounding must take off on three layers, on every text
 SAME = 0.01  # the same size
+SHARED = 0.01  # passages a judge text may have in common with a text that was planned on: a licence header, no more
 WORDS = 65536  # word pieces scored a text, at least
 
 
@@ -255,8 +256,8 @@ def cmd_run(a):
 
     shared = {f"{j} and {p}": overlap(judge[j], f) for j in judge for p, f in seen.items()}
     g.keep(overlap=shared)
-    if bad := {k: v for k, v in shared.items() if v > 0.05}:
-        g.stop("text", [f"{k} share {v:.0%} of their passages" for k, v in bad.items()], "judge on text that nothing was planned, priced or rounded on")
+    if bad := {k: v for k, v in shared.items() if v > SHARED}:
+        g.stop("text", [f"{k} share {v:.1%} of their passages" for k, v in bad.items()], "judge on text that nothing was planned, priced or rounded on")
 
     say("gate 2 of 3, plan: ours, with ordinary rounding, against the rivals' real files, on text nothing was planned on")
     tool, ours = Tools(g, a), g.p("files", "PLAN.gguf")

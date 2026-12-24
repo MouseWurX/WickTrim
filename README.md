@@ -137,8 +137,9 @@ where it was when you start it again.
 ### What if the file would lose?
 
 Then WickTrim tells you before the slow part. Once it has a plan, it tests it on Wikipedia text and source code that it hasn't planned on, against
-llama.cpp's own best file of the same size, the finished file itself. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat a file
-you already have, name it with `--beat FILE.gguf`. There is no option to round it all the same.
+llama.cpp's own best file of the same size, the finished file itself. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat another maker's
+file, name it with `--beat FILE.gguf` in place of `--size`: yours then gets the same size and has to win against the finished file. Without it, only llama.cpp's own files are
+tested against, and the report says so. There is no option to round it all the same.
 
 ### Is there an app?
 
@@ -174,6 +175,7 @@ through a finished file.
 |---|---|
 | `wicktrim check` | says what this computer is missing, and how big a model fits |
 | `wicktrim make MODEL --size SIZE --out FOLDER` | makes the file and its report. `MODEL` is a Hugging Face name or a folder with the original weights |
+| `wicktrim make MODEL --beat FILE.gguf --out FOLDER` | the same, at the size of another maker's file, which yours has to beat |
 | `wicktrim compare FULL.gguf A.gguf B.gguf` | measures how close any GGUF files are to the full model |
 
 `--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). With a file size, WickTrim matches the biggest llama.cpp

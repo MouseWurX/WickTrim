@@ -144,7 +144,7 @@ def test_failed_script_shows_its_log(tmp_path):
 @pytest.mark.parametrize("word", list(report.WORDS))
 def test_report(tmp_path, word):
     res = result(.1, .2)
-    i = dict(model="a/b", size="IQ3_XXS", file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
+    i = dict(model="a/b", size="IQ3_XXS", beat=None, perplexity={"wiki": 12.0, "code": 3.0}, file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
              count=["Tested at every size: 3 of 3 parts (36 of 36 tests)"], gate={"against": "stock IQ3_XXS"}, rounding={"used": False}, text={"answers": 0}, llama_cpp="abc", sha256="0")
     report.write(str(tmp_path), i)
     t = (tmp_path / "report.md").read_text(encoding="utf-8")
@@ -234,6 +234,27 @@ def test_the_tests_are_held_against_whole_layouts_as_hard_as_the_file_asked_for(
     assert set(M) == {"flat", "low", "front", "back"} and all(set(x) == set(names) for x in M.values())
     assert set(M["flat"].values()) == {"IQ3_XXS"} and set(M["low"].values()) == {"IQ2_XXS"}   # no plan at this size is squeezed harder than `low`
     assert M["front"]["blk.0.ffn_up.weight"] == M["back"]["blk.11.ffn_up.weight"] == "IQ2_XXS" and M["front"]["blk.11.ffn_up.weight"] == M["back"]["blk.0.ffn_up.weight"] != "IQ2_XXS"
+
+
+def test_a_model_with_experts_gets_a_layout_that_shows_what_flipped_picks_cost(tmp_path):
+    f = tmp_path / "p.tsv"
+    f.write_text("".join(f"blk.{i}.ffn_up_exps.weight\t{t}\t{b}\t{1 / b}\n" for i in range(4) for t, b in (("IQ2_XXS", 26), ("Q8_0", 106))))
+    assert set(make.mixed(make.price_table(str(f)), 200)["start"].values()) == {"Q8_0"}
+
+
+def test_a_file_to_beat_must_be_of_this_model():
+    ours = {f"blk.{i}.a.weight": ("BF16", 1, [64, 64]) for i in range(20)}
+    assert make.not_of(ours, dict(list(ours.items())[1:])) is None   # another maker may leave a little out
+    assert "no blk" in make.not_of(ours, dict(list(ours.items())[5:])) and "shape" in make.not_of(ours, {**ours, "blk.3.a.weight": ("Q4_K", 1, [64, 32])})
+    with pytest.raises(SystemExit, match="one piece"):
+        make.to_beat("a-00001-of-00002.gguf")
+
+
+def test_how_far_the_tests_are(tmp_path):
+    f = tmp_path / "sweep.log"
+    assert make.sweep_progress(str(f)) == (0, 0, 0)
+    f.write_text("part_sweep: 80/110 one|a|Q4_K: wiki 0.1 (15.7 s, 14.9 of them reading text), about 8 min left\npart_sweep: 81/110 one|b|Q4_K: wiki 0.1 (1 s, 1 of them reading text), about 95 min left\n")
+    assert make.sweep_progress(str(f)) == (81, 110, 95) and make.hours(95) == "1 h 35 min"
 
 
 def test_the_program_has_no_way_past_the_checks(capsys):

@@ -20,6 +20,8 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
  - What can't be squeezed is named with its reason and stays at full size: rows of numbers without a second dimension, matrices llama-quantize
    never touches, and matrices the engine does not load to read text (they can't be measured, so they are not squeezed).
  - `count` works the list out again from the model's own file, not from the sweep's. The other commands start with it.
+ - Models with experts: a part is tested with the experts that the full model picked. Free picks flip at any change, which is one start-up
+   error a file, not one a part. Whole plans pick for themselves, and `check` holds the sum of the parts against those.
  - `check` holds the summed prices against real mixed plans. Off by more than 1.5 times, after one common factor, or two plans in the wrong
    order, and the exit code is 3: no plan from these prices.
 """
@@ -36,6 +38,8 @@ BLOCK = {
 }  # fmt: skip
 SMALL_ROWS = "Q2_0 MXFP4 IQ4_NL Q4_0 Q5_0 Q8_0"  # for rows that no 256-wide type fits
 NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses these without importance data
+START = "start"  # the mix with every part at its biggest size. A model with experts needs it
+TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
@@ -168,10 +172,26 @@ def read_scores(path):
     return out
 
 
-def cost(score, noise):
-    """one number an arm: the texts' mean, each over what reading the unchanged model in other batches gives. Noise never counts as nothing"""
-    v = [max(k - noise.get(t, (0, 0))[0], 0.05 * noise.get(t, (0, 0))[0], 0.0) for t, (k, _) in score.items()]
-    return sum(v) / len(v)
+def above(score, noise):
+    """{text: KLD over what reading the unchanged model in other batches gives}. Noise never counts as nothing"""
+    return {t: max(k - noise.get(t, (0, 0))[0], 0.05 * noise.get(t, (0, 0))[0], 0.0) for t, (k, _) in score.items()}
+
+
+def weights(tests, S):
+    """{text: weight}, mean 1 over the sweep's error: every text counts the same in a price. A plan has to win on each of them, and on some models
+    one text's errors are ten times the other's and would decide alone (Hy4.1: wiki against code)"""
+    sums = defaultdict(float)
+    for k in tests:
+        for t, v in above(S[k], S.get("(again)", {})).items():
+            sums[t] += v
+    mean = sum(sums.values()) / len(sums)
+    return {t: mean / v if v > 0 else 1.0 for t, v in sums.items()}
+
+
+def cost(score, noise, W):
+    """one number an arm: the texts' mean, each text by its weight"""
+    v = above(score, noise)
+    return sum(x * W[t] for t, x in v.items()) / len(v)
 
 
 def read_err(paths):
@@ -227,9 +247,9 @@ def cmd_count(a):
 
 def prices(tests, S):
     """{tensor: {TYPE: price}}: each test's own score and nothing else"""
-    noise, P = S.get("(again)", {}), defaultdict(dict)
+    noise, P, W = S.get("(again)", {}), defaultdict(dict), weights(tests, S)
     for k, (n, t) in tests.items():
-        P[n][t] = cost(S[k], noise)
+        P[n][t] = cost(S[k], noise, W)
     return P
 
 
@@ -286,30 +306,42 @@ def foretold(P, L):
 
 
 def judge(pred, real, off, apart=1.25):
-    """-> (rows, [why not]). One common factor is allowed: a plan needs the order and the relative sizes, not the scale"""
+    """-> (rows, [why not]). One common factor is allowed: a plan needs the order and the relative sizes, not the scale. But not a small one: an
+    error that any change starts, once a file, and that sits in every part's score makes the sum far too big and all parts look alike"""
     f = math.exp(sum(math.log(real[n] / pred[n]) for n in pred) / len(pred))
     rows = [(n, pred[n] * f, real[n], real[n] / (pred[n] * f)) for n in sorted(pred, key=real.get)]
     why = [f"{n} was foretold {p:.4f} and measured {r:.4f}" for n, p, r, x in rows if not 1 / off <= x <= off]
+    if f < TWICE:
+        why.append(f"whole plans measure only {f:.2f} times the sum of their parts: the same error was counted again in every part")
     for i, x in enumerate(rows):
         why += [f"{x[0]} measured closer than {y[0]}, the prices say the other way round" for y in rows[i + 1 :] if y[2] > apart * x[2] and y[1] < x[1]]
     return rows, why, f
 
 
 def cmd_check(a):
-    P = own_prices(a)[1]
+    P, W = own_prices(a)[1], a.weights
     S = read_scores(os.path.join(a.dir, "mixes-scores.tsv"))
     noise = S.get("(again)", {})
     L = mixes(a.mix)
-    if len(L) < 3:
+    if len(set(L) - {START}) < 3:
         sys.exit("part_sweep: check wants three plans or more")
-    real = {n: cost(S[n], noise) for n in L if n in S}
+    if START not in L and any("_exps." in n for n in P):
+        sys.exit(f"part_sweep: a model with experts also needs the mix `{START}`, every part at its biggest size")
+    real = {n: cost(S[n], noise, W) for n in L if n in S}
     if set(real) != set(L):
         sys.exit(f"part_sweep: no score for {sorted(set(L) - set(real))}")
-    rows, why, f = judge({n: foretold(P, x) for n, x in L.items()}, real, OFF)
+    pred, once = {n: foretold(P, x) for n, x in L.items()}, 0.0
+    if START in pred:  # what a file with free expert picks costs before any part is squeezed hard: once a file, so it is in no price
+        once = max(0.0, real.pop(START) - pred.pop(START))
+        say(f"part sweep: expert picks that flip cost {once:.5f}, once a file")
+        if low := [n for n in real if real[n] <= once]:
+            stop(f"{low[0]} measured {real[low[0]]:.5f}, no more than the picks alone")
+        real = {n: v - once for n, v in real.items()}
+    rows, why, f = judge(pred, real, OFF)
     say(f"part sweep: summed prices against real mixed plans (common factor {f:.2f})")
     for n, p, r, x in rows:
         say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
-    json.dump({"factor": f, "rows": rows, "why": why, "prices": sha(a.prices), "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
+    json.dump({"factor": f, "rows": rows, "why": why, "once": once, "prices": sha(a.prices), "far": max(pred.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
     if why:
         stop("The parts don't add up to what real plans score, so no plan from these prices:", *["\n  " + w for w in why])
     say("part sweep: the parts add up")
@@ -320,6 +352,7 @@ def own_prices(a):
     T, tests, full, S = complete(a)
     if not os.path.exists(a.prices) or open(a.prices, encoding="utf-8").readlines() != table_of(T, tests, full, S):
         stop(f"{a.prices} is not what the tests in {a.dir} measured")
+    a.weights = weights(tests, S)
     return T, prices(tests, S), full
 
 

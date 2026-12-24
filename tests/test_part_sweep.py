@@ -152,6 +152,37 @@ def test_the_summed_prices_are_held_against_real_plans(sweep, capsys):
     assert json.load(open(os.path.join(a.dir, "check.json")))["factor"] == pytest.approx(0.7, rel=0.01)
 
 
+def test_an_error_counted_again_in_every_part_stops_it(sweep, capsys):
+    _, a, *_ = sweep
+    ps.cmd_prices(a); real(a, factor=0.3)
+    assert "counted again" in stops(ps.cmd_check, a, capsys)
+
+
+def test_every_text_counts_the_same(sweep):
+    """wiki errors ten times those of code, and other matrices that matter: neither text may decide alone"""
+    S = {"a": {"wiki": (10.0, 0), "code": (0.1, 0)}, "b": {"wiki": (1.0, 0), "code": (1.0, 0)}}
+    P = ps.prices({"a": ("a", "Q4_K"), "b": ("b", "Q4_K")}, S)
+    assert P["a"]["Q4_K"] == pytest.approx(P["b"]["Q4_K"])
+
+
+def test_a_model_with_experts_pays_for_flipped_picks_once(sweep, monkeypatch, capsys):
+    T, a, *_ = sweep
+    ps.cmd_prices(a); real(a)
+    P = ps.own_prices(a)[1]
+    top = {n: max(o, key=ps.bits) for n, o in P.items()}
+    p = os.path.join(a.dir, "start.lines")
+    open(p, "w").write("".join(f"^{n}$={t}\n" for n, t in top.items()))
+    a.mix.append(f"start={p}")
+    f = os.path.join(a.dir, "mixes-scores.tsv")
+    rows = [l.split("\t") for l in open(f)]
+    with open(f, "w") as o:
+        o.writelines(f"{k}\t{x}\t{float(v) + 5}\t0\n" for k, _, v, _ in rows for x in ("wiki", "code"))
+        o.writelines(f"start\t{x}\t{ps.foretold(P, top) + 5}\t0\n" for x in ("wiki", "code"))
+    ps.cmd_check(a)
+    d = json.load(open(os.path.join(a.dir, "check.json")))
+    assert d["once"] == pytest.approx(5) and d["factor"] == pytest.approx(0.7, rel=0.01)
+
+
 def test_the_planner_plans_from_a_complete_sweep(sweep):
     T, a, *_ = sweep
     ps.cmd_prices(a); real(a); ps.cmd_check(a)

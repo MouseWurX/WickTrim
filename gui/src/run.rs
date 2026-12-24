@@ -12,7 +12,8 @@ pub struct Job { pub model: String, pub size: String, pub prompts: String, pub b
 
 impl Job {
     pub fn args(&self) -> Vec<String> {
-        let mut a: Vec<String> = ["make", self.model.trim(), "--size", self.size.trim(), "--out", self.out.trim(), "--progress"].map(String::from).into();
+        let mut a: Vec<String> = ["make", self.model.trim(), "--out", self.out.trim(), "--progress"].map(String::from).into();
+        if self.beat.trim().is_empty() { a.extend(["--size".into(), self.size.trim().into()]); } // the file to beat sets the size
         if !self.prompts.trim().is_empty() { a.extend(["--prompts".into(), self.prompts.trim().into()]); }
         if !self.beat.trim().is_empty() { a.extend(["--beat".into(), self.beat.trim().into()]); }
         a.extend(llama_args(&self.llama));
@@ -22,8 +23,9 @@ impl Job {
     pub fn problem(&self) -> Option<&'static str> {
         if self.model.trim().is_empty() { return Some("Choose a model"); }
         if self.model.trim().starts_with('-') { return Some("That is not a model name"); }
-        if self.size.trim().is_empty() || self.size.trim() == "GB" { return Some("Give the file size in GB"); }
-        if self.size.strip_suffix("GB").is_some_and(|n| !n.trim().parse::<f64>().is_ok_and(|n| n > 0.0 && n.is_finite())) { return Some("The file size must be a number of GB"); }
+        let sized = self.beat.trim().is_empty();
+        if sized && (self.size.trim().is_empty() || self.size.trim() == "GB") { return Some("Give the file size in GB"); }
+        if sized && self.size.strip_suffix("GB").is_some_and(|n| !n.trim().parse::<f64>().is_ok_and(|n| n > 0.0 && n.is_finite())) { return Some("The file size must be a number of GB"); }
         if self.out.trim().is_empty() { return Some("Choose a folder to save in"); }
         None
     }

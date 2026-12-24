@@ -14,7 +14,7 @@ use std::time::Instant;
 pub enum StepState { Waiting, Running, Done }
 
 #[derive(Clone, Debug)]
-pub struct Step { pub name: String, pub state: StepState, pub seconds: f64 }
+pub struct Step { pub name: String, pub state: StepState, pub seconds: f64, pub note: String }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum View { Start, Working, Result, Failed(String), Lost(String), Stopped }
@@ -116,9 +116,11 @@ impl Screen {
     /// One line from a run.
     pub fn heard(&mut self, v: &Value) {
         if let Some(l) = v["steps"].as_array() {
-            self.steps = l.iter().filter_map(Value::as_str).map(|n| Step { name: n.into(), state: StepState::Waiting, seconds: 0.0 }).collect();
+            self.steps = l.iter().filter_map(Value::as_str).map(|n| Step { name: n.into(), state: StepState::Waiting, seconds: 0.0, note: String::new() }).collect();
         }
-        if let Some(n) = v["step"].as_str() {
+        if let (Some(n), Some(note)) = (v["step"].as_str(), v["note"].as_str()) {
+            if let Some(s) = self.steps.iter_mut().find(|s| s.name == n) { s.note = note.into(); }
+        } else if let Some(n) = v["step"].as_str() {
             if let Some(s) = self.steps.iter_mut().find(|s| s.name == n) {
                 s.state = if v["state"] == "done" { StepState::Done } else { StepState::Running };
                 s.seconds = v["seconds"].as_f64().unwrap_or(0.0);
@@ -223,16 +225,17 @@ impl Screen {
         let mut want = None;
         ui.add_enabled_ui(self.view != View::Working, |ui| {
             if field(ui, "Model", "A Hugging Face name, or a folder with the original weights", &mut self.job.model, "Qwen/Qwen3-0.6B", Some("folder")) { want = Some(Pick::Model); }
-            label(ui, "Size", if self.by_gb { "The file stays under this size" } else { "Bits for each weight. Fewer bits, smaller file" });
-            ui.horizontal(|ui| {
+            let sized = self.job.beat.trim().is_empty();
+            label(ui, "Size", if !sized { "The same as the file to beat" } else if self.by_gb { "The file stays under this size" } else { "Bits for each weight. Fewer bits, smaller file" });
+            ui.add_enabled_ui(sized, |ui| ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = SPACE[0];
                 for (i, b) in BITS.iter().enumerate() { if choice(ui, b, !self.by_gb && self.bits == i) { self.bits = i; self.by_gb = false; } }
                 if choice(ui, "GB", self.by_gb) { self.by_gb = true; }
                 if self.by_gb { boxed(ui, |ui| { ui.add(TextEdit::singleline(&mut self.gb).hint_text("14").frame(Frame::NONE).desired_width(f32::INFINITY)); }); }
-            });
+            }));
             ui.add_space(SPACE[2]);
             if field(ui, "Your prompts (optional)", "One a line. The file is fitted to the model's answers", &mut self.job.prompts, "Public text is used without them", Some("document")) { want = Some(Pick::Prompts); }
-            if field(ui, "File to beat (optional)", "Another maker's file of this model, about the same size", &mut self.job.beat, "llama.cpp's own best at this size", Some("document")) { want = Some(Pick::Beat); }
+            if field(ui, "File to beat (optional)", "Another maker's finished file. Yours gets the same size", &mut self.job.beat, "Only llama.cpp's own files", Some("document")) { want = Some(Pick::Beat); }
             if field(ui, "Save in", "", &mut self.job.out, "A folder with plenty of room", Some("folder")) { want = Some(Pick::Out); }
         });
         ui.add_space(SPACE[3]);
@@ -288,7 +291,7 @@ impl Screen {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| { badge(ui, Status::Busy, &if self.steps.is_empty() { "Starting".into() } else { format!("{done} of {} steps", self.steps.len()) }); });
         });
         ui.add_space(SPACE[1]);
-        ui.label(RichText::new("The numbers are how long each step took. Finished steps are kept if you stop.").size(SMALL).color(t.muted));
+        ui.label(RichText::new("Every part of the model is tested alone at every size first, which takes hours. What is finished is kept if you stop.").size(SMALL).color(t.muted));
         ui.add_space(SPACE[2]);
         let now = self.began.map_or(0.0, |b| b.elapsed().as_secs_f64());
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -307,6 +310,9 @@ impl Screen {
                     ui.label(RichText::new(duration(sec)).size(SMALL).color(t.muted));
                 });
             });
+            if s.state == StepState::Running && !s.note.is_empty() {
+                ui.horizontal(|ui| { ui.add_space(ICON_SMALL + ui.spacing().item_spacing.x); ui.label(RichText::new(&s.note).size(SMALL).color(t.muted)); });
+            }
         }
     }
 
@@ -321,6 +327,7 @@ impl Screen {
         });
         ui.add_space(SPACE[1]);
         ui.label(line);
+        if r["beat"].is_null() { ui.label(RichText::new("Only llama.cpp's own files were tested against. Name another maker's file to see whether yours beats it.").size(SMALL).color(t.muted)); }
         ui.add_space(SPACE[3]);
         table(ui, &r, "test", "Closeness to the full model, on wikitext-2");
         if r["results"]["code"].is_object() { ui.add_space(SPACE[3]); table(ui, &r, "code", "The same, on source code"); }
@@ -338,9 +345,9 @@ impl Screen {
         });
     }
 
-    /// The plan would not win, so the slow part was not started.
+    /// A check said no, so nothing was rounded.
     fn lost(&mut self, ui: &mut Ui, text: &str) {
-        self.told(ui, Status::Warn, "Stopped early", "This file would not win", text);
+        self.told(ui, Status::Warn, "Stopped early", "A check stopped this run", text);
         if button(ui, Kind::Secondary, None, "Back").clicked() { self.view = View::Start; }
     }
 
@@ -493,11 +500,14 @@ mod tests {
     #[test]
     fn the_command_is_what_was_filled_in() {
         let mut s = filled();
-        assert_eq!(s.job().args(), ["make", "a/b", "--size", "3", "--out", "x", "--progress"]);
+        assert_eq!(s.job().args(), ["make", "a/b", "--out", "x", "--progress", "--size", "3"]);
         s.by_gb = true;
         for (typed, size) in [("14", "14GB"), ("13,5 gb", "13.5GB"), ("14GB", "14GB")] { s.gb = typed.into(); assert_eq!(s.job().size, size); assert!(s.job().problem().is_none()); }
         s.job.prompts = "p.txt".into(); s.job.llama = "l".into();
-        assert_eq!(&s.job().args()[6..], ["--progress", "--prompts", "p.txt", "--llama", "l"]);
+        assert_eq!(&s.job().args()[5..], ["--size", "14GB", "--prompts", "p.txt", "--llama", "l"]);
+        s.job.beat = "b.gguf".into(); s.gb = String::new();
+        assert_eq!(&s.job().args()[5..], ["--prompts", "p.txt", "--beat", "b.gguf", "--llama", "l"]);
+        assert!(s.job().problem().is_none());
     }
 
     #[test]
@@ -517,6 +527,8 @@ mod tests {
         s.heard(&json!({ "step": "one", "state": "done", "seconds": 61.5 }));
         s.heard(&json!({ "step": "two", "state": "running" }));
         assert_eq!(s.steps.iter().map(|x| x.state).collect::<Vec<_>>(), [StepState::Done, StepState::Running]);
+        s.heard(&json!({ "step": "two", "note": "81 of 190 tests, about 8 min left" }));
+        assert_eq!((s.steps[1].state, s.steps[1].note.as_str()), (StepState::Running, "81 of 190 tests, about 8 min left"));
         s.heard(&json!({ "failed": "no room" }));
         s.heard(&json!({ "ended": "noise" }));
         assert_eq!(s.view, View::Failed("no room".into()));
@@ -530,7 +542,7 @@ mod tests {
         s.heard(&json!({ "ended": "" }));
         assert_eq!(s.view, View::Lost("Stopped.\n- further".into()));
         s.job.beat = "b.gguf".into();
-        assert_eq!(&s.job().args()[7..], ["--beat", "b.gguf"]);
+        assert_eq!(&s.job().args()[5..], ["--beat", "b.gguf"]);
     }
 
     #[test]

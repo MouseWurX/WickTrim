@@ -111,11 +111,11 @@ def main(argv=None):
     c = s.add_parser("check", help="see whether this computer has what a run needs"); c.add_argument("--llama", **llama); c.set_defaults(fn=check)
     m = s.add_parser("make", help="make a file from a Hugging Face model")
     m.add_argument("model", help="a Hugging Face name (Qwen/Qwen3-0.6B) or a folder with the original weights")
-    m.add_argument("--size", required=True, help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS)")
+    m.add_argument("--size", help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS). Needed unless --beat is there")
     m.add_argument("--out", required=True, help="folder for the file and its report")
     m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the file is fitted to those answers")
     m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt and the same three for code, to use other text or work offline")
-    m.add_argument("--beat", metavar="FILE.gguf", help="another file of this model that yours has to beat, at the same size, besides llama.cpp's own: the run stops before the slow part if its plan does not")
+    m.add_argument("--beat", metavar="FILE.gguf", help="another maker's file of this model that yours has to beat, besides llama.cpp's own. Yours gets the same size. The run stops before the rounding if its plan does not beat it")
     m.add_argument("--llama", **llama); m.set_defaults(fn=make)
     k = s.add_parser("compare", help="measure how close GGUF files are to the full model")
     k.add_argument("full", help="the full model as a GGUF (BF16 or F16)"); k.add_argument("files", nargs="+")
@@ -124,6 +124,8 @@ def main(argv=None):
     for x in (c, m):
         x.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)   # one line of JSON for each thing that happens, for the desktop app
     a = p.parse_args(argv)
+    if a.fn is make and not (a.size or a.beat):
+        m.error("give the file's --size, or a file to --beat")
     from . import core
     core.stop_on_signals()
     return a.fn(a)

@@ -31,10 +31,17 @@ count: not the prompt, and not the chat template. The paper calls this the Maske
 its own test. Nothing is calculated, scaled, shared out or read off between two sizes. If one test is missing there are no prices, and no option skips that. What can't be
 squeezed or can't be measured is listed with its reason and stays at full size.
 
+A price is the mean over two texts, Wikipedia and code, and both count the same. On some models one text's errors are ten times the other's, and a plain mean would let it
+decide alone. The plan has to win on both.
+
+In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,
+though a finished file has it once. This is new and unproven in our lab, as we have yet to test, on a full-size model.
+
 It takes long: about 12 tests for every matrix. A model with 300 matrices needs some 3,600.
 
-**Check.** The summed prices are held against four whole layouts: everything at one size, everything at the smallest, and only the front or the back squeezed. If they are off by more than 1.5
-times, or put two layouts in the wrong order, no plan is made.
+**Check.** The summed prices are held against four whole layouts: every part squeezed about as hard as the file asked for, every part one step harder, and that harder step in only the front or only the back half.
+Here the model picks its experts itself, as a finished file does, and a fifth layout, all parts at 8 bits, shows what flipped picks cost once. If the sums are off by more than 1.5
+times after one common factor, or come to more than twice what the layouts measure, or put two layouts in the wrong order, no plan is made.
 
 > **Why so strict.** Until 24 December 2026 we calculated the prices, from $`H_{in}`$ and $`H_{out}`$, and checked them on a few layers:
 >
@@ -60,7 +67,7 @@ another maker's file of its size. Three checks, in this order:
 3. Our rounding, on three layers alone, must take off at least 2% on both texts. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script
-refuses them if they share passages with those that were.
+refuses them if more than 1% of their passages are also in one that was.
 
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.

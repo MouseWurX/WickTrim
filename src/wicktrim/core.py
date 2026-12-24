@@ -51,9 +51,15 @@ def start(cmd, **kw):
     return _child
 
 
-def wait(p):
+def wait(p, look=None):
+    """look: called every few seconds while the command runs"""
     try:
-        rc = p.wait()
+        while True:
+            try:
+                rc = p.wait(5 if look else None)
+                break
+            except subprocess.TimeoutExpired:
+                look()
         if _stopping:
             os._exit(130)
         return rc
@@ -92,12 +98,12 @@ def tell(**what):
     print(json.dumps(what), flush=True)
 
 
-def run(cmd, log, env=None, ok=(0,)):
+def run(cmd, log, env=None, ok=(0,), look=None):
     """run a command with its output in a log file; stop with the log's last lines when it fails. Returns the exit code"""
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, "w", encoding="utf-8", errors="replace") as f:
         f.write("$ " + " ".join(map(str, cmd)) + "\n"); f.flush()
-        rc = wait(start(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **(env or {})}))
+        rc = wait(start(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **(env or {})}), look)
     if rc not in ok:
         with open(log, encoding="utf-8", errors="replace") as f:
             tail = "".join(f.readlines()[-12:])
