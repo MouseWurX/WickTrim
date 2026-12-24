@@ -333,7 +333,7 @@ def test_the_published_plans_come_out_of_the_published_prices():
     import sys
     p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
     lines = [x for x in p.stdout.split("\n") if x]
-    assert p.returncode == 0 and len(lines) == 16 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
+    assert p.returncode == 0 and len(lines) == 19 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
 
 
 def test_the_in_between_qwen4_plans_come_out_as_used():

@@ -42,7 +42,7 @@ for real. If the estimates and the measurements disagree by more than 8 times, t
 **Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
 
-**Gate.** Rounding is the slow part, so the plan has to earn it first ([`plan_gate.py`](../src/wicktrim/scripts/plan_gate.py)). Our own 11.5 GB Glimmer file is why: it cost a full run and came out behind
+**Gate.** Rounding is the slow part, so the plan has to earn it first ([`plan_gate.py`](../src/wicktrim/scripts/plan_gate.py)). Our first 11.5 GB Glimmer file is why: it cost a full run and came out behind
 another maker's file of its size. Three checks, each on Wikipedia text and on source code:
 
 1. Groups of weights are squeezed one step further, one group at a time. Where the real KL divergence disagrees with the prices, the prices are corrected and the plan is made

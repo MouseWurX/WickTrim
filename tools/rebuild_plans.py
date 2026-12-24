@@ -62,8 +62,14 @@ NEMOCHONK = [(NEMO + "WICK-2-R-IQ2_XXS.gguf", 24360517632, "nemochonk-2bit/WICK-
 # its bigger sizes, mixed from finished pieces: published file, its name in runs/nemochonk-sizes. The 27.3 GB file has the 29.8 GB one's experts, and the 40 GB one has every expert at IQ3_XXS
 NEMO_SIZES = [(NEMO.replace("fc436c5e8c7f772587b8bbf7f7d0cf0928d3367c", "a6068640addad23cc457b432fe3ea64ccf567d88") + name, size) for name, size in (("WICK-34GB-R-IQ2_M.gguf", "34"), ("WICK-46GB-R-IQ3_M.gguf", "46"))]
 
-# Glimmer's remade 3-bit file: prices put right inside the layers too. The forward tune after it changes no types
-GLIMMER_TUNED = "https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/resolve/00b1b040453362c5fd2df5f565451151cd0c1c9f/Muse-Glimmer-1.5-30B-WICK-3-RT-IQ3_XXS.gguf"
+# Glimmer's later files: prices put right inside the layers too. Published file, its name in runs/glimmer-tuned/glimplan.py. The first was replaced, so its link is to the
+# commit that still had it. The forward tune it went through changes no types
+GLIMMER_PAGE = "https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/resolve/"
+GLIMMER_LATER = [(GLIMMER_PAGE + commit + "/Muse-Glimmer-1.5-30B-" + name, size) for commit, name, size in (
+    ("00b1b040453362c5fd2df5f565451151cd0c1c9f", "WICK-3-RT-IQ3_XXS.gguf", "11"),
+    ("f9329afa04b7d330cee030db8390f72089220b74", "WICK-10.7GB-IQ2_XXS.gguf", "E-10"),
+    ("f9329afa04b7d330cee030db8390f72089220b74", "WICK-11.5GB-IQ3_XXS.gguf", "E-11"),
+    ("f9329afa04b7d330cee030db8390f72089220b74", "WICK-14.1GB-R-Q3_K_M.gguf", "14"))]
 
 
 def run(script, *args):
@@ -141,12 +147,12 @@ def main():
             differ = sum(plan[n].upper() != there[n] for n in plan)
             wrong += differ
             print(f"{os.path.basename(url)}: {differ} of {len(plan)} planned weights differ (budget {b:,} bytes)")
-    plan, there = glimplan.plans()["11"], glimplan.used("11")
-    if a.online:
-        there = {n: t.upper() for n, t in tensor_types(GLIMMER_TUNED).items()}
-    differ = sum(t != there[n] for n, t in plan.items())
-    wrong += differ
-    print(f"{os.path.basename(GLIMMER_TUNED)}: {differ} of {len(plan)} planned weights differ (budget {glimplan.SIZES['11']:,} bytes)")
+    plans = glimplan.plans()
+    for url, size in GLIMMER_LATER:
+        there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else glimplan.used(size)
+        differ = sum(t != there[n] for n, t in plans[size].items())
+        wrong += differ
+        print(f"{os.path.basename(url)}: {differ} of {len(plans[size])} planned weights differ (budget {glimplan.SIZES[size]:,} bytes)")
     plans = nemoplan.plans()
     for url, size in NEMO_SIZES:
         there = {n: t.upper() for n, t in tensor_types(url).items()} if a.online else nemoplan.used(size)

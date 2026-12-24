@@ -1,0 +1,110 @@
+{
+ "V-11": {
+  "gb": 11.499263264,
+  "forecast": {
+   "wiki-new": 0.07346871277885185,
+   "code-c": 0.06282186496782385,
+   "code-more": 0.06868114675920961
+  },
+  "measured": {
+   "wiki-new": 0.085514,
+   "code-c": 0.072453,
+   "code-more": 0.08077
+  },
+  "beats_rivals": true,
+  "speed": 1.0437786557138258,
+  "ask": [
+   10,
+   0
+  ]
+ },
+ "B-11": {
+  "gb": 11.499263264,
+  "forecast": {
+   "wiki-new": 0.07346871277885185,
+   "code-c": 0.06282186496782385,
+   "code-more": 0.06868114675920961
+  },
+  "measured": {
+   "wiki-new": 0.081829,
+   "code-c": 0.070083,
+   "code-more": 0.080882
+  },
+  "beats_rivals": true,
+  "speed": 1.0430968047518827,
+  "ask": [
+   10,
+   0
+  ]
+ },
+ "V-10": {
+  "gb": 10.671682848,
+  "forecast": {
+   "wiki-new": 0.09925730907852429,
+   "code-c": 0.08605317745302714,
+   "code-more": 0.09229054075236638
+  },
+  "measured": {
+   "wiki-new": 0.118095,
+   "code-c": 0.101132,
+   "code-more": 0.110949
+  },
+  "beats_rivals": true,
+  "speed": 1.0335651451700374,
+  "ask": [
+   10,
+   0
+  ]
+ },
+ "B-10": {
+  "gb": 10.671682848,
+  "forecast": {
+   "wiki-new": 0.09925730907852429,
+   "code-c": 0.08605317745302714,
+   "code-more": 0.09229054075236638
+  },
+  "measured": {
+   "wiki-new": 0.112518,
+   "code-c": 0.097998,
+   "code-more": 0.111281
+  },
+  "beats_rivals": true,
+  "speed": 1.0332673159866903,
+  "ask": [
+   10,
+   0
+  ]
+ },
+ "V-14": {
+  "gb": 14.099576096,
+  "forecast": {
+   "wiki-new": 0.027697472718348378,
+   "code-c": 0.024313763209435468,
+   "code-more": 0.02576682067204118
+  },
+  "measured": {
+   "wiki-new": 0.033108,
+   "code-c": 0.029759,
+   "code-more": 0.031808
+  },
+  "beats_rivals": false,
+  "speed": null,
+  "ask": null
+ },
+ "B-14": {
+  "gb": 14.099576096,
+  "forecast": {
+   "wiki-new": 0.027697472718348378,
+   "code-c": 0.024313763209435468,
+   "code-more": 0.02576682067204118
+  },
+  "measured": {
+   "wiki-new": 0.032195,
+   "code-c": 0.029254,
+   "code-more": 0.031586
+  },
+  "beats_rivals": false,
+  "speed": null,
+  "ask": null
+ }
+}

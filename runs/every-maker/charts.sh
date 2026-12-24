@@ -4,7 +4,7 @@
 #   MODEL=nemochonk  9 files on the same three texts, against Mistral's release as shipped (MXFP4)
 #   MODEL=qwen4      18 files on wikitext-2 test and llama.cpp's own code, every file with the same 8-bit word table (study 45)
 # First it scores a file that has a score already. If that does not come back within 1%, the run stops, because old and new could not share a graph.
-# STOCK-*, called "llama.cpp" below, are Xylolabs' regular files: their own mix of llama.cpp's types, their importance matrix, no learned rounding. They are not llama.cpp's recipe.
+# STOCK-*, called "llama.cpp" below, are Xylolabs' regular files: their own mix of llama.cpp's types. They don't say how they round. They are not llama.cpp's recipe.
 # Scoring only: no speed, no questions, no long replies. Uploads nothing.
 # known.json has the scores from earlier runs; glimmer.json, nemochonk.json and qwen4.json have old and new together. freshfetch.py is in ../fresh-text, and so are the
 # texts' sources and checksums. The texts themselves are not in this repository.

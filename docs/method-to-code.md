@@ -91,7 +91,7 @@ made our published files are in [`runs/`](../runs), and [reproduce.md](reproduce
 
 ## Tune: the channels of a finished file
 
-Not part of the program. One published file has it, Glimmer's WICK-3-RT.
+Not part of the program. One file we published had it, Glimmer's WICK-3-RT, which has since been replaced.
 
 | In the method | Script | Function |
 |---|---|---|
