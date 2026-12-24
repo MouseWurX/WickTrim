@@ -15,7 +15,7 @@
 - **The part-by-part test is new.** Since 24 December 2026 every part is tested alone at every size before anything is planned. None of our published files were made that way: their prices were calculated and
   corrected on a few measured layers. The new way was tried on a 0.6B model only, on a processor, and is unproven in our lab, as we have yet to test, at full size or on a graphics card. It takes many hours, and parts can cost more together
   than alone. The program holds the sum against whole layouts, and stops if it is off by more than 1.5 times.
-- **Models with experts are the least sure.** Holding the full model's expert picks while one part is tested is new here. A trial on a 220B model showed that it orders whole files well on code, but prices early layers
+- **Models with experts are the least sure.** Holding the full model's expert picks while one part is tested is new here. It added up on six layers of a 1B model ([method](method.md)), at one size. No whole model with experts has gone through the program. A trial on a 220B model showed that it orders whole files well on code, but prices early layers
   about a third too low against late ones, and that its sums don't hold on Wikipedia text there yet.
 - **Every text is read raw, outside the model's chat format.** Most models take that well. Some chat models don't: Hy4.1 flash reads raw Wikipedia text with a perplexity of 32 (Xylolabs measured 31 raw and 6 inside a chat
   turn), and there the sums of its parts didn't hold. The program shows the full model's perplexity and warns above 25. It can't put the texts inside a chat turn yet.

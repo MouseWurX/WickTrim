@@ -35,7 +35,9 @@ A price is the mean over two texts, Wikipedia and code, and both count the same.
 decide alone. The plan has to win on both.
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,
-though a finished file has it once. This is new and unproven in our lab, as we have yet to test, on a full-size model.
+though a finished file has it once. We compared both ways on Granite 3.1 1B (32 experts, 42 matrices of six layers at Q4_K, on a processor, 600 words of each text). With the picks held, the single tests
+added up to 0.96 to 1.40 times whole layouts read the same way, and to 0.69 to 0.91 times the layouts as they really run. With the model free to pick, they added up to 1.30 to 2.37 times. On a full-size model this
+is unproven in our lab, as we have yet to test.
 
 It takes long: about 12 tests for every matrix. A model with 300 matrices needs some 3,600.
 
