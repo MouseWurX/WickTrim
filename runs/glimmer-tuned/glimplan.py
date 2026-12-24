@@ -6,7 +6,9 @@
 The prices are put right twice before the planner sees them. First each layer, on the scale of six layers that were squeezed alone
 (plain_correct.py, as for our first Glimmer files). Then the parts inside the layers: twelve groups of matrices were squeezed one at a
 time (glimsplit.sh; the scores are runs/scores/glimmer-split-*.tsv), and the prices of each group are scaled to what it really cost.
-Wikipedia and code count the same. 11 is the plan of the released file; 12 and 14 are the two sizes on hold."""
+Wikipedia and code count the same. 11, 12 and 14 are the plans of study 40: 14 is the released 14.1 GB file's, 11 that of the forward tuned
+file that has since been replaced, and 12 was not released. The E- plans are those of study 46, for the released 10.7 and 11.5 GB files and a
+14.1 GB one that was no better than the file we had. They use the same prices, and a smaller token table and output layer leave them more bytes."""
 import glob
 import os
 import subprocess
@@ -22,6 +24,8 @@ from bits_pick import clean_ladder, pick  # noqa: E402
 
 # the most bytes the 416 planned matrices may take. The first is our first 3-bit file's, plus what the output layer frees at Q5_K; in the others 1,699,780,896 bytes go to the rest of the file
 SIZES = {"11": 9799831808, "12": 12420000000 - 1699780896, "14": 14100000000 - 1699780896}
+# study 46: the size of the file, less the rest of it (the token table at Q3_K, the output layer at IQ3_S or, in the biggest, Q4_K), less 300,000 bytes for the header
+SIZES.update({"E-10": 10672003360 - 1172625696 - 300000, "E-11": 11499582752 - 1172625696 - 300000, "E-14": 14099948832 - 1351858464 - 300000})
 
 
 def scaled(table):
@@ -51,10 +55,10 @@ def plans():
 
 
 def used(size):
-    return {n: t.upper() for n, t in split.read_lines(os.path.join(HERE, "plans", f"{size}.lines")).items()}
+    return {n: t.upper() for n, t in split.read_lines(os.path.join(RUNS, "glimmer-new-plans", "plans", f"{size}.lines") if size.startswith("E") else os.path.join(HERE, "plans", f"{size}.lines")).items()}
 
 
 if __name__ == "__main__":
     for size, plan in plans().items():
         there = used(size)
-        print(f"{size} GB: {sum(plan[n] != there[n] for n in plan)} of {len(plan)} matrices differ")
+        print(f"{size}: {sum(plan[n] != there[n] for n in plan)} of {len(plan)} matrices differ")

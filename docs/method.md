@@ -42,7 +42,7 @@ for real. If the estimates and the measurements disagree by more than 8 times, t
 **Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
 
-**Gate.** Rounding is the slow part, so the plan has to earn it first ([`plan_gate.py`](../src/wicktrim/scripts/plan_gate.py)). Our own 11.5 GB Glimmer file is why: it cost a full run and came out behind
+**Gate.** Rounding is the slow part, so the plan has to earn it first ([`plan_gate.py`](../src/wicktrim/scripts/plan_gate.py)). Our first 11.5 GB Glimmer file is why: it cost a full run and came out behind
 another maker's file of its size. Three checks, each on Wikipedia text and on source code:
 
 1. Groups of weights are squeezed one step further, one group at a time. Where the real KL divergence disagrees with the prices, the prices are corrected and the plan is made
@@ -54,6 +54,9 @@ If the second check fails, the run stops and says why. The judging texts are one
 
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
+
+At 2 and 3 bits this rounding leaves each row a little too short. [`stretch.py`](../runs/glimmer-two/stretch.py) can put some or all of that length back by changing only the scales. It helped our 10.67 and 11.50 GB Glimmer files and
+harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so it is not part of the program. Always score a file both ways.
 
 **Test.** The finished file meets llama.cpp's files of the same size, on Wikipedia text and on source code that no plan, price or rounding has read. The gate has read them, but only to say go or stop.
 

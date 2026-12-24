@@ -15,7 +15,7 @@ PAGE, INK, SOFT, GRID, AXIS = "#fff4f0", "#1a1817", "#5b524e", "#e8cfc8", "#8a7f
 OURS = "WickTrim"
 LOOKS = {OURS: ("#00889c", "circle"), "ISTA DASLab": ("#2f5fc4", "square"), "Xylolabs": ("#b06a00", "up"), "Xylolabs GSQ": ("#b06a00", "up"), "Xylolabs other": ("#b06a00", "diamond"), "llama.cpp": ("#990f3d", "diamond"),
          "Unsloth": ("#a0409a", "down"), "netprojects": ("#6f655f", "down"), "FiskQ": ("#5f6b12", "square"), "mradermacher": ("#2f5fc4", "diamond")}
-PLAIN = {"Xylolabs other"}  # drawn hollow and dashed: the same maker as another line, without its special method
+PLAIN = {"Xylolabs other"}  # drawn hollow and dashed: another line of the same maker, for its regular files
 SHAPES = {"square": [(-6, -6), (6, -6), (6, 6), (-6, 6)], "up": [(0, -8), (7, 6), (-7, 6)], "down": [(0, 8), (7, -6), (-7, -6)], "diamond": [(0, -8), (8, 0), (0, 8), (-8, 0)]}
 RIGHT, FLOOR, TOP = 728, 330, 92
 TENTH = Decimal("0.1")
