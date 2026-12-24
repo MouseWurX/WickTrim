@@ -81,7 +81,7 @@ def test_a_plan_that_leaves_a_matrix_out_is_stopped(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     f = tmp_path / "plan.lines"
     full = [n for n, (w, r, d, t) in T.items() if d >= 2 and n.endswith("weight")]
-    a = type("a", (), {"ref": "x", "lines": str(f)})
+    a = type("a", (), {"ref": "x", "lines": str(f), "prices": "", "dir": None})
     line = lambda n: "^" + n.replace(".", "\\.") + "$=q4_K\n"
     f.write_text("".join(map(line, full)))
     ps.cmd_cover(a)
@@ -90,3 +90,21 @@ def test_a_plan_that_leaves_a_matrix_out_is_stopped(tmp_path, monkeypatch):
         with pytest.raises(SystemExit) as e:
             ps.cmd_cover(a)
         assert e.value.code == ps.STOP
+
+
+def test_a_plan_squeezed_harder_than_the_check_went_is_stopped(tmp_path, monkeypatch):
+    T = model()
+    monkeypatch.setattr(ps, "tensors", lambda p: T)
+    full = [n for n, (w, r, d, t) in T.items() if d >= 2 and n.endswith("weight")]
+    monkeypatch.setattr(ps, "read_err", lambda ps_: {n: {"IQ2_XXS": 0.1, "IQ4_XS": 0.01} for n in full})
+    (tmp_path / "check.json").write_text(ps.json.dumps({"far": 0.01 * len(full)}))
+    f = tmp_path / "plan.lines"
+    a = type("a", (), {"ref": "x", "lines": str(f), "prices": "p", "dir": str(tmp_path)})
+    for t, fine in (("IQ4_XS", True), ("IQ2_XXS", False)):
+        f.write_text("".join("^" + n.replace(".", "\\.") + f"$={t}\n" for n in full))
+        if fine:
+            ps.cmd_cover(a)
+        else:
+            with pytest.raises(SystemExit) as e:
+                ps.cmd_cover(a)
+            assert e.value.code == ps.STOP

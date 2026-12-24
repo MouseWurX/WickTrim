@@ -404,7 +404,7 @@ def cmd_check(a):
     say(f"part sweep: summed prices against real mixed plans (common factor {f:.2f})")
     for n, p, r, x in rows:
         say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
-    json.dump({"factor": f, "rows": rows, "why": why, "prices": sha(a.prices)}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
+    json.dump({"factor": f, "rows": rows, "why": why, "prices": sha(a.prices), "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
     if why:
         stop("The parts don't add up to what real plans score, so no plan from these prices:", *["\n  " + w for w in why])
     say("part sweep: the parts add up")
@@ -436,6 +436,11 @@ def cmd_cover(a):
     if x := [n for n, (w, r, d, ty) in T.items() if d >= 2 and ty in ("F32", "F16", "BF16") and n.endswith("weight") and not KEPT.search(n) and n not in L]:
         stop(f"{a.lines} leaves out {len(x)} matrices, which llama-quantize would then squeeze to whatever it likes: {', '.join(x[:6])}")
     say(f"part sweep: {os.path.basename(a.lines)} names every matrix, {len(L)} of them")
+    if a.prices:  # damage adds up while there is little of it. Past that it multiplies (Qwen3 0.6B: sums held up to a KLD of 0.6, and were 1.7 times off at 1.8)
+        far, v = json.load(open(os.path.join(a.dir, "check.json"), encoding="utf-8"))["far"], foretold(read_err([a.prices]), L)
+        if v > 1.25 * far:
+            stop(f"{a.lines} is foretold {v:.4f}, and sums were only held against real plans up to {far:.4f}: check a plan squeezed this hard first")
+        say(f"part sweep: foretold {v:.4f}, inside what was checked (up to {far:.4f})")
 
 
 def cmd_build(a):
@@ -467,6 +472,7 @@ def main():
     P["require"].add_argument("--prices", required=True)
     P["check"].add_argument("--off", type=float, default=1.5)
     P["cover"].add_argument("--lines", required=True)
+    P["cover"].add_argument("--prices", default="", help="with --dir: also stop when the plan is squeezed harder than any plan the check measured")
     a = ap.parse_args()
     globals()["cmd_" + a.cmd](a)
 

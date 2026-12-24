@@ -44,6 +44,9 @@ than another maker's. [`part_sweep.py`](../src/wicktrim/scripts/part_sweep.py) m
 real model in llama.cpp, and reads the KL divergence: every kind of matrix in the front, middle and back at every width, and every layer at three (`--each`: every matrix of every layer).
 Whatever can't be measured or squeezed is listed with the reason, and a tensor with neither stops the run. A calculated price may only share a measured
 cost between matrices. Then the summed prices are held against real mixed plans, and no plan is made if they don't foretell them.
+Tried on Qwen3 0.6B on a processor (264 tests, two texts): 13 mixed plans in the range one would ship (KL divergence 0.02 to 0.7) came out within 23% of what was foretold, none in the wrong order.
+Squeezed far harder (half the model at 2 bits, 1.2 to 1.8) they were up to 1.7 times off, because damage then multiplies. So hold the prices against plans like the ones you mean to
+make; `cover` stops a plan squeezed harder than those. At the size of llama.cpp's own IQ3_XXS, on unseen text, the plan scored 0.24 (wiki) and 0.21 (code) against 0.73 and 0.77, one small model only.
 
 **Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
