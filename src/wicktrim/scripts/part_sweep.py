@@ -191,7 +191,8 @@ def cmd_arms(a):
     T = tensors(a.ref)
     arms, notes, cuts = lay_out(T, {"all": TYPES, "spaced": SPACED}.get(a.types, a.types).split(), important(a.imatrix), [int(x) for x in a.cut.split(",") if x], a.each, a.once)
     os.makedirs(os.path.join(a.dir, "cache"), exist_ok=True)
-    # by type, so that one type's tables and cached files are warm
+    # in a mixed order, always the same: the first tests then stand for all of them, and the "min left" can be believed early
+    arms.sort(key=lambda a: hashlib.sha256(a[0].encode()).digest())
     with open(os.path.join(a.dir, "arms.tsv"), "w", encoding="utf-8") as f:
         f.writelines(f"{n}\t{t}\t@{ty}\n" for n, items in arms for t, ty in items)
     json.dump({"notes": notes, "cuts": cuts, "arms": {n: items for n, items in arms}}, open(os.path.join(a.dir, "sweep.json"), "w"))
