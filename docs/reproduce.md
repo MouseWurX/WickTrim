@@ -47,7 +47,7 @@ WICK-3-RT is our new 3-bit Glimmer file, and WICK-3-R the first one, which it re
 [study 39](studies.md#39-what-glimmers-parts-really-cost), where twelve groups of matrices were squeezed one at a time.
 
 Two NemoChonk files are not in the list because they have no plan of their own. The 27.32 GB file has the experts of the 29.83 GB one, with everything else at one of three mixes we tried
-([`nemosmall.py`](../runs/nemochonk-sizes/nemosmall.py)). The 39.99 GB file has every expert at IQ3_XXS. The 33.99 and 45.92 GB plans are made by [`plan.py`](../runs/nemochonk-sizes/plan.py), which also
+([`nemosmall.py`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/nemochonk-sizes/nemosmall.py)). The 39.99 GB file has every expert at IQ3_XXS. The 33.99 and 45.92 GB plans are made by [`plan.py`](../runs/nemochonk-sizes/plan.py), which also
 reads the 29.83 GB file's types and the scores of three layers with only half of their experts squeezed.
 
 The four in-between Qwen 4 files (24.08, 25.09, 27.24 and 29.40 GB) have a script of their own, because their planner favoured matrices that were already

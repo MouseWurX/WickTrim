@@ -740,7 +740,7 @@ Then we made three mixes with the same experts and scored them on the fresh text
 - **The embeddings can go to 3 bits for almost nothing. The output can't**: at IQ3_XXS it costs 15 times as much.
 - It got 10 of 10 short questions right, but 1 of its 4 long replies got stuck repeating itself. The 29.83 GB file had none.
 - Time ran out before the last six of 28 part tests, the routers among them. These parts have llama.cpp's ordinary rounding. Ours on them is unproven in our lab, as we have yet to test.
-- Scripts and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes) (`nemorest.sh`, `parts.json`, `nemosmall.sh`, `result.json`).
+- Scripts and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes) (`nemorest.sh`, `parts.json`, `result.json`).
 
 ## 38. Three bigger sizes of NemoChonk
 

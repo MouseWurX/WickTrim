@@ -150,7 +150,7 @@ def make(a, say=print, tell=None):
 
     told = step("text to read", [prompts, "with code"], [read, spans, held], make_text)
 
-    # the statistics
+    # the statistics: what goes into each weight, for the rounding. Prices come from the tests below, not from these
     frame_t = tensors(frame)
     every = [n for n, (t, _, sh) in frame_t.items() if t == "Q8_0" and re.match(r"blk\.\d+\..+\.weight$", n)]
     hess, im = W("stats"), W("imatrix.gguf")
@@ -158,7 +158,7 @@ def make(a, say=print, tell=None):
     def stats():
         shutil.rmtree(hess, ignore_errors=True)
         core.python("hess_hf.py", ["--model", hf, "--text", read, "--spans", spans, "--out", hess, "--chunks", chunks, "--ctx", ctx, "--devices", max(1, len(mem)),
-                                   "--match-gguf", ref, "--only", pattern(every)], W("logs", "stats.log"), ll.env())
+                                   "--match-gguf", ref, "--only", pattern(every), "--no-out"], W("logs", "stats.log"), ll.env())
     step("measure what matters", [], [hess], stats)
     step("importance matrix", ["output layer"], [im], lambda: core.run([ll["llama-imatrix"], "-m", frame, "-f", read, "-c", ctx, "--chunks", chunks, "--parse-special", "--process-output", "-o", im], W("logs", "imatrix.log"), ll.env("llama-imatrix")))
     have = {os.path.basename(p)[:-3] for p in glob.glob(os.path.join(glob.escape(hess), "*.pt"))}
