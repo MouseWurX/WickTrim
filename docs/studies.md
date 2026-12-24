@@ -54,6 +54,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 42 | [Every maker on fresh text](#42-every-maker-on-fresh-text) | Muse Glimmer 1.5 30B, NemoChonk Nano 95B-A7B | 23 Dec | Glimmer **better** at 16.9 and 19.8 GB, **worse** on Wikipedia at 11.5 and 15.3 GB. NemoChonk **better** up to 40 GB, close to a tie at 46 GB, and **worse** than rivals' 50 GB files |
 | 43 | [Where Glimmer's Wikipedia loss comes from](#43-where-glimmers-wikipedia-loss-comes-from) | Muse Glimmer 1.5 30B | 23 Dec | from our rounding, not our plan |
 | 44 | [Glimmer rounded again with more varied text](#44-glimmer-rounded-again-with-more-varied-text) | Muse Glimmer 1.5 30B | 23 Dec | **no gain** on Wikipedia after a quarter of the layers; stopped |
+| 45 | [Every maker on Qwen 4](#45-every-maker-on-qwen-4) | Qwen 4 35B-A3B | 24 Dec | **better** on wikitext than any file with the same room on the card or less; **worse** on code than smaller Unsloth files at our five smallest sizes |
 
 ## 1. Better rounding on trellis codes
 
@@ -360,7 +361,7 @@ Muse Glimmer 1.5 30B with the corrected prices of study 13, on one A100. Each fi
 
 - **37%, 52% and 37% closer** on wikitext, and 28%, 47% and 32% on code.
 - **The IQ4_XS size failed our speed rule.** It writes at 89% of llama.cpp's speed and the rule asks for at least 97%, so it was not published.
-- Public GSQ-RCO files of this model are in [study 29](#29-glimmer-beside-public-gsq-rco-files). On fresh text the two bigger files are still ahead, by less ([study 42](#42-every-maker-on-fresh-text)).
+- Public GSQ-RCO files of this model are in [study 29](#29-glimmer-beside-public-gsq-rco-files). On fresh text the two bigger files are also ahead of Xylolabs' regular files ([study 42](#42-every-maker-on-fresh-text)).
 
 ## 22. Which part makes the difference
 
@@ -481,7 +482,7 @@ tensors at IQ4_XS. Then came the rounding. One A100, 15.26 GB each.
 - **31% closer on wikitext and 15% on code**, and fast enough for our rule of 97%, so it is published.
 - **Most of the gain is the rounding.** The plan alone is 5% closer.
 - **The speed costs a little closeness**: the slow file of study 21 scored 0.0138, on another card and in another run.
-- **On fresh text this lead does not hold on Wikipedia.** There Xylolabs' ordinary IQ4_XS file is closer than ours ([study 42](#42-every-maker-on-fresh-text)). This text had helped to set our prices.
+- **On fresh text this lead does not hold on Wikipedia.** There Xylolabs' regular IQ4_XS file is closer than ours ([study 42](#42-every-maker-on-fresh-text)). This text had helped to set our prices.
 
 ## 28. Cascade 3 with IQ4_NL experts
 
@@ -557,6 +558,7 @@ Bold scores are the lowest at 3 bits.
 - **Xylolabs' next size up beats ours on code.** It takes 0.7 GB more on the card and 1.0 GB more in the model part. Wikitext is level, but ours drifts 13% more on code. If it
   fits your card, it is the closer 3-bit file.
 - **At 4 bits, about level too**: ISTA DASLab's Q4_K_S is 3% lower on wikitext and level on code. Our IQ4_XS size is 1.4 GB smaller in the model part and 0.5 GB on the card.
+- Unsloth's files came later, in [study 45](#45-every-maker-on-qwen-4): on code the smaller ones beat ours.
 - Ours wrote as fast as ISTA DASLab's IQ3_XXS and Q4_K_S (100% and 101%). Xylolabs' files were not timed.
 
 ## 31. Cascade 3 at in-between sizes
@@ -868,11 +870,12 @@ We measured closeness here, not whether the code works. Script and scores: [`run
 
 ## 42. Every maker on fresh text
 
-Until now our graphs of Glimmer and NemoChonk had gaps: few of Unsloth's files and llama.cpp's types, and three of our own Glimmer files scored only on text that had helped with their plans. So we scored 28 files on the three fresh texts of
+Until now our graphs of Glimmer and NemoChonk had gaps: few of Unsloth's files, no ordinary ones, and three of our own Glimmer files scored only on text that had helped with their plans. So we scored 28 files on the three fresh texts of
 [study 34](#34-two-files-on-fresh-text). One file of each model had a score there already and came back with the same numbers, so these tables join up with studies 34, 37, 38, 40 and 41. Together they
 hold every public file of the two models that we have scored on these texts.
 
-"llama.cpp" here means its standard types in Xylolabs' ordinary public files, made with their importance matrix and no learned rounding. The llama.cpp files in studies 21 and 27 are ones we made, so both the file and the text differ from there.
+"Xylolabs regular" are the files Xylolabs publish beside their GSQ-RCO ones. They use llama.cpp's types and an importance matrix, with no learned rounding, but Xylolabs chose the mix of types themselves, so they are not llama.cpp's own recipe.
+The llama.cpp files in studies 21 and 27 do follow its recipe. We have not scored those on this text yet.
 
 **Muse Glimmer 1.5 30B**, in order of the graphics memory each file fills. That is the download without the token table, which can stay in ordinary memory. ISTA DASLab keep theirs at full precision, so their downloads are bigger.
 
@@ -880,36 +883,36 @@ hold every public file of the two models that we have scored on these texts.
 |---|---|---|---|---|---|
 | 10.99 GB | 8.3 GB | ISTA DASLab, IQ2_XS | 0.3008 ± 0.0040 | 0.2458 ± 0.0043 | 0.2797 ± 0.0042 |
 | 11.81 GB | 9.1 GB | ISTA DASLab, IQ2_S | 0.2336 ± 0.0035 | 0.2121 ± 0.0040 | 0.2282 ± 0.0037 |
-| 10.67 GB | 9.9 GB | Xylolabs, IQ2_XXS | 0.1181 ± 0.0017 | 0.1169 ± 0.0023 | 0.1304 ± 0.0022 |
+| 10.67 GB | 9.9 GB | Xylolabs GSQ-RCO, IQ2_XXS | 0.1181 ± 0.0017 | 0.1169 ± 0.0023 | 0.1304 ± 0.0022 |
 | 12.63 GB | 9.9 GB | ISTA DASLab, IQ3_XXS | 0.1687 ± 0.0027 | 0.1633 ± 0.0032 | 0.1887 ± 0.0032 |
 | 10.74 GB | 10.2 GB | Unsloth, UD-IQ2_XXS | 0.1211 ± 0.0018 | 0.1086 ± 0.0022 | 0.1154 ± 0.0021 |
-| 11.14 GB | 10.4 GB | llama.cpp, IQ3_XXS | 0.1052 ± 0.0015 | 0.1584 ± 0.0029 | 0.1643 ± 0.0026 |
-| 11.48 GB | 10.7 GB | Xylolabs, IQ2_XS | 0.0850 ± 0.0013 | 0.0928 ± 0.0019 | 0.1006 ± 0.0018 |
+| 11.14 GB | 10.4 GB | Xylolabs regular, IQ3_XXS | 0.1052 ± 0.0015 | 0.1584 ± 0.0029 | 0.1643 ± 0.0026 |
+| 11.48 GB | 10.7 GB | Xylolabs GSQ-RCO, IQ2_XS | 0.0850 ± 0.0013 | 0.0928 ± 0.0019 | 0.1006 ± 0.0018 |
 | 11.50 GB | 10.7 GB | **WickTrim, WICK-3-RT-IQ3_XXS** | **0.0975 ± 0.0017** | **0.0720 ± 0.0017** | **0.0910 ± 0.0018** |
 | 13.44 GB | 10.8 GB | ISTA DASLab, IQ3_S | 0.1067 ± 0.0018 | 0.1106 ± 0.0024 | 0.1277 ± 0.0024 |
 | 11.51 GB | 10.9 GB | Unsloth, UD-IQ2_XS | 0.0851 ± 0.0013 | 0.0769 ± 0.0017 | 0.0820 ± 0.0015 |
 | 12.25 GB | 11.5 GB | Unsloth, UD-IQ2_M | 0.0781 ± 0.0012 | 0.0751 ± 0.0017 | 0.0815 ± 0.0015 |
-| 12.42 GB | 11.7 GB | Xylolabs, IQ3_XXS | 0.0562 ± 0.0009 | 0.0656 ± 0.0015 | 0.0670 ± 0.0013 |
-| 12.51 GB | 11.8 GB | llama.cpp, IQ3_S | 0.0604 ± 0.0009 | 0.0905 ± 0.0019 | 0.0980 ± 0.0018 |
-| 13.68 GB | 13.0 GB | llama.cpp, Q3_K_M | 0.0375 ± 0.0006 | 0.0599 ± 0.0014 | 0.0653 ± 0.0013 |
-| 14.10 GB | 13.3 GB | Xylolabs, Q3_K_XL | 0.0308 ± 0.0006 | 0.0351 ± 0.0010 | 0.0384 ± 0.0008 |
+| 12.42 GB | 11.7 GB | Xylolabs GSQ-RCO, IQ3_XXS | 0.0562 ± 0.0009 | 0.0656 ± 0.0015 | 0.0670 ± 0.0013 |
+| 12.51 GB | 11.8 GB | Xylolabs regular, IQ3_S | 0.0604 ± 0.0009 | 0.0905 ± 0.0019 | 0.0980 ± 0.0018 |
+| 13.68 GB | 13.0 GB | Xylolabs regular, Q3_K_M | 0.0375 ± 0.0006 | 0.0599 ± 0.0014 | 0.0653 ± 0.0013 |
+| 14.10 GB | 13.3 GB | Xylolabs GSQ-RCO, Q3_K_XL | 0.0308 ± 0.0006 | 0.0351 ± 0.0010 | 0.0384 ± 0.0008 |
 | 14.12 GB | 13.4 GB | Unsloth, UD-Q3_K_XL | 0.0365 ± 0.0006 | 0.0361 ± 0.0010 | 0.0393 ± 0.0009 |
-| 15.22 GB | 14.5 GB | llama.cpp, IQ4_XS | 0.0203 ± 0.0004 | 0.0341 ± 0.0009 | 0.0353 ± 0.0008 |
+| 15.22 GB | 14.5 GB | Xylolabs regular, IQ4_XS | 0.0203 ± 0.0004 | 0.0341 ± 0.0009 | 0.0353 ± 0.0008 |
 | 15.26 GB | 14.5 GB | **WickTrim, WICK-4-R-IQ4_XS** | **0.0238 ± 0.0005** | **0.0308 ± 0.0010** | **0.0339 ± 0.0008** |
 | 15.68 GB | 15.0 GB | Unsloth, UD-IQ4_XS | 0.0235 ± 0.0005 | 0.0235 ± 0.0008 | 0.0246 ± 0.0006 |
-| 16.93 GB | 16.0 GB | llama.cpp, Q4_K_M | 0.0125 ± 0.0002 | 0.0208 ± 0.0006 | 0.0214 ± 0.0005 |
+| 16.93 GB | 16.0 GB | Xylolabs regular, Q4_K_M | 0.0125 ± 0.0002 | 0.0208 ± 0.0006 | 0.0214 ± 0.0005 |
 | 16.94 GB | 16.2 GB | **WickTrim, WICK-4-R-Q4_K_M** | **0.0114 ± 0.0002** | **0.0148 ± 0.0006** | **0.0169 ± 0.0004** |
 | 19.19 GB | 18.1 GB | Unsloth, UD-Q5_K_M | 0.0069 ± 0.0001 | 0.0084 ± 0.0005 | 0.0081 ± 0.0002 |
-| 19.19 GB | 18.3 GB | llama.cpp, Q5_K_M | 0.0061 ± 0.0001 | 0.0101 ± 0.0003 | 0.0101 ± 0.0002 |
+| 19.19 GB | 18.3 GB | Xylolabs regular, Q5_K_M | 0.0061 ± 0.0001 | 0.0101 ± 0.0003 | 0.0101 ± 0.0002 |
 | 19.81 GB | 18.9 GB | **WickTrim, WICK-5-R-Q5_K_M** | **0.0045 ± 0.0001** | **0.0058 ± 0.0003** | **0.0060 ± 0.0001** |
 
 - **11.5 GB: behind, except on C code.** Unsloth's UD-IQ2_XS and Xylolabs' IQ2_XS are both closer on Wikipedia, where ours drifts 15% more than either. On other code ours drifts 11% more than Unsloth's and 10% less than Xylolabs'. On C code it
   drifts 6% and 22% less. Unsloth's file takes 0.2 GB more on the card.
-- **15.3 GB: behind a standard type on Wikipedia.** Xylolabs' plain IQ4_XS drifts 0.0203 there and ours 0.0238, 18% more. Ours is 10% closer on C code and level on other code. In study 27 ours was 31% closer than our own llama.cpp file, on the text that helped
+- **15.3 GB: behind an ordinary file on Wikipedia.** Xylolabs' regular IQ4_XS drifts 0.0203 there and ours 0.0238, 18% more. Ours is 10% closer on C code and level on other code. In study 27 ours was 31% closer than our own llama.cpp file, on the text that helped
   to set our prices, so this is the fairer score. Unsloth's UD-IQ4_XS takes 0.5 GB more on the card and is level on Wikipedia, and ours drifts 31% and 38% more than it on code.
-- **16.9 GB: better.** 9%, 29% and 21% less drift than the plain Q4_K_M, for 0.2 GB more on the card.
-- **19.8 GB: the closest file, and the biggest.** 26% to 42% less drift than the plain Q5_K_M and 26% to 35% less than Unsloth's. Both are 0.6 GB smaller.
-- **Between 12 and 14 GB** we have released nothing, and Xylolabs' two files are the closest.
+- **16.9 GB: better.** 9%, 29% and 21% less drift than Xylolabs' regular Q4_K_M, for 0.2 GB more on the card.
+- **19.8 GB: the closest file, and the biggest.** 26% to 42% less drift than Xylolabs' regular Q5_K_M and 26% to 35% less than Unsloth's. Both are 0.6 GB smaller.
+- **Between 12 and 14 GB** we have released nothing, and Xylolabs' two GSQ-RCO files are the closest.
 
 **NemoChonk Nano 95B-A7B Preview**
 
@@ -917,25 +920,25 @@ hold every public file of the two models that we have scored on these texts.
 |---|---|---|---|---|
 | 26.76 GB | Unsloth, UD-IQ2_XXS | 0.2629 ± 0.0032 | 0.3355 ± 0.0049 | 0.2456 ± 0.0038 |
 | 27.32 GB | **WickTrim, WICK-27GB-R-IQ2_XXS** | **0.1280 ± 0.0016** | **0.2145 ± 0.0035** | **0.1711 ± 0.0029** |
-| 28.21 GB | Xylolabs, IQ2_XXS | 0.1331 ± 0.0019 | 0.8383 ± 0.0081 | 0.5261 ± 0.0061 |
-| 28.21 GB | llama.cpp, IQ2_XXS | 0.6153 ± 0.0055 | 0.7107 ± 0.0080 | 0.6041 ± 0.0069 |
+| 28.21 GB | Xylolabs GSQ-RCO, IQ2_XXS | 0.1331 ± 0.0019 | 0.8383 ± 0.0081 | 0.5261 ± 0.0061 |
+| 28.21 GB | Xylolabs regular, IQ2_XXS | 0.6153 ± 0.0055 | 0.7107 ± 0.0080 | 0.6041 ± 0.0069 |
 | 29.83 GB | **WickTrim, WICK-2-R-IQ2_XXS** | **0.1143 ± 0.0015** | **0.1997 ± 0.0033** | **0.1596 ± 0.0028** |
-| 32.44 GB | Xylolabs, IQ2_XS | 0.0873 ± 0.0014 | 0.7247 ± 0.0074 | 0.4062 ± 0.0051 |
+| 32.44 GB | Xylolabs GSQ-RCO, IQ2_XS | 0.0873 ± 0.0014 | 0.7247 ± 0.0074 | 0.4062 ± 0.0051 |
 | 33.99 GB | **WickTrim, WICK-34GB-R-IQ2_M** | **0.0709 ± 0.0010** | **0.1438 ± 0.0026** | **0.1084 ± 0.0020** |
-| 37.03 GB | Xylolabs, IQ2_M | 0.0557 ± 0.0009 | 0.5175 ± 0.0060 | 0.2938 ± 0.0041 |
+| 37.03 GB | Xylolabs GSQ-RCO, IQ2_M | 0.0557 ± 0.0009 | 0.5175 ± 0.0060 | 0.2938 ± 0.0041 |
 | 38.33 GB | Unsloth, UD-Q2_K_XL | 0.0591 ± 0.0010 | 0.1042 ± 0.0020 | 0.0729 ± 0.0015 |
 | 39.99 GB | **WickTrim, WICK-40GB-R-IQ3_XXS** | **0.0322 ± 0.0005** | **0.0760 ± 0.0016** | **0.0573 ± 0.0013** |
-| 40.60 GB | llama.cpp, IQ3_XXS | 0.0956 ± 0.0013 | 0.1963 ± 0.0032 | 0.1454 ± 0.0026 |
-| 41.38 GB | Xylolabs, IQ3_XXS | 0.0372 ± 0.0006 | 0.0793 ± 0.0016 | 0.0604 ± 0.0012 |
+| 40.60 GB | Xylolabs regular, IQ3_XXS | 0.0956 ± 0.0013 | 0.1963 ± 0.0032 | 0.1454 ± 0.0026 |
+| 41.38 GB | Xylolabs GSQ-RCO, IQ3_XXS | 0.0372 ± 0.0006 | 0.0793 ± 0.0016 | 0.0604 ± 0.0012 |
 | 41.40 GB | Unsloth, UD-IQ3_XXS | 0.0509 ± 0.0009 | 0.0887 ± 0.0017 | 0.0615 ± 0.0014 |
-| 44.18 GB | Xylolabs, IQ3_S | 0.0233 ± 0.0004 | 0.0542 ± 0.0011 | 0.0419 ± 0.0009 |
+| 44.18 GB | Xylolabs GSQ-RCO, IQ3_S | 0.0233 ± 0.0004 | 0.0542 ± 0.0011 | 0.0419 ± 0.0009 |
 | 45.92 GB | **WickTrim, WICK-46GB-R-IQ3_M** | **0.0187 ± 0.0003** | **0.0478 ± 0.0011** | **0.0347 ± 0.0008** |
-| 49.80 GB | Xylolabs, Q3_K_XL | 0.0082 ± 0.0001 | 0.0150 ± 0.0004 | 0.0118 ± 0.0003 |
+| 49.80 GB | Xylolabs GSQ-RCO, Q3_K_XL | 0.0082 ± 0.0001 | 0.0150 ± 0.0004 | 0.0118 ± 0.0003 |
 | 49.91 GB | Unsloth, UD-Q3_K_XL | 0.0092 ± 0.0002 | 0.0148 ± 0.0003 | 0.0104 ± 0.0003 |
 
-- **27.3 GB**: 79%, 70% and 72% less drift than llama.cpp's IQ2_XXS, which is 0.9 GB bigger. The rivals of that size are in [study 37](#37-nemochonk-with-smaller-types-outside-the-experts).
-- **32 to 38 GB.** Xylolabs' IQ2_XS and IQ2_M do well on Wikipedia and badly on code, at 3 to 5 times the drift of our 34 GB file. Unsloth's 38.33 GB file has no such weak spot. Our 39.99 GB file drifts 46%, 27% and 21% less than it, for 1.7 GB more.
-- **40 GB**: 66%, 61% and 61% less drift than llama.cpp's IQ3_XXS, which is 0.6 GB bigger.
+- **27.3 GB**: 79%, 70% and 72% less drift than Xylolabs' regular IQ2_XXS, which is 0.9 GB bigger. The rivals of that size are in [study 37](#37-nemochonk-with-smaller-types-outside-the-experts).
+- **32 to 38 GB.** Xylolabs' GSQ-RCO IQ2_XS and IQ2_M do well on Wikipedia and badly on code, at 3 to 5 times the drift of our 34 GB file. Unsloth's 38.33 GB file has no such weak spot. Our 39.99 GB file drifts 46%, 27% and 21% less than it, for 1.7 GB more.
+- **40 GB**: 66%, 61% and 61% less drift than Xylolabs' regular IQ3_XXS, which is 0.6 GB bigger.
 - **44 to 46 GB: close to a tie.** Our 45.92 GB file drifts 20%, 12% and 17% less than Xylolabs' IQ3_S, and is 1.7 GB bigger. The line between our own sizes puts us about level at theirs. That is an estimate, not a test.
 - **50 GB: far behind.** Both rivals' Q3_K_XL files drift about half as much as our biggest file on Wikipedia and about a third as much on code. Ours is 4 GB smaller, and we have nothing nearer.
 - Script and scores: [`runs/every-maker`](../runs/every-maker).
@@ -988,6 +991,68 @@ The same 11.5 GB plan with the coder text of study 43, this time in the whole fi
 - **The old rounding shows no loss on these layers either.** Its 19% must come from the other three quarters, or from all of them together. We don't know which yet.
 - The file on the model page is still the one of [study 41](#41-forward-tune-on-the-remade-glimmer-file).
 - Script and scores: [`runs/glimmer-why`](../runs/glimmer-why) (`glimagain.sh`, `again.json`).
+
+## 45. Every maker on Qwen 4
+
+We added Unsloth's files, Xylolabs' regular files (as in study 42, their own mix of types without GSQ-RCO) and our own Q5_K_M file to the comparison of [study 30](#30-qwen-4-beside-public-gsq-rco-files) and [study 35](#35-four-more-sizes-of-qwen-4). It is the same test: wikitext-2
+and llama.cpp's own code, which our plans did not use, and the same 8-bit word table in every file. Our 3-bit file was scored again and gave the same numbers. The llama.cpp rows are its own recipe with our joining matrices, from studies [24](#24-qwen-4-with-better-joining-matrices)
+and 35. They used their own 4-bit word table, which adds about 0.003 at most.
+
+"On the card" is the file without the word table, the token table and the draft layer, which can stay in ordinary memory.
+
+| On the card | Model part | File | KLD, wikitext-2 | KLD, source code |
+|---|---|---|---|---|
+| 11.1 GB | 11.88 GB | Unsloth, UD-IQ2_XXS | 0.1888 ± 0.0021 | 0.1594 ± 0.0027 |
+| 11.9 GB | 13.39 GB | ISTA DASLab, IQ2_S | 0.2056 ± 0.0026 | 0.2102 ± 0.0041 |
+| 11.9 GB | 12.56 GB | **WickTrim, WICK-24GB-R-IQ2_M** | **0.1812 ± 0.0023** | **0.2015 ± 0.0038** |
+| 12.0 GB | | llama.cpp's recipe, IQ2_M | 0.3745 | 0.3247 |
+| 12.2 GB | 12.95 GB | Unsloth, UD-IQ2_XS | 0.1568 ± 0.0018 | 0.1384 ± 0.0025 |
+| 12.5 GB | 13.39 GB | Xylolabs GSQ-RCO, IQ2_S | 0.1785 ± 0.0024 | 0.1839 ± 0.0037 |
+| 13.0 GB | 14.46 GB | ISTA DASLab, Q2_K_XL | 0.1543 ± 0.0020 | 0.1652 ± 0.0034 |
+| 13.0 GB | 14.46 GB | ISTA DASLab, Q3_K_XXS | 0.1963 ± 0.0026 | 0.2135 ± 0.0042 |
+| 13.0 GB | 13.57 GB | **WickTrim, WICK-25GB-R-Q2_K** | **0.1394 ± 0.0019** | **0.1689 ± 0.0033** |
+| 13.2 GB | 14.02 GB | Unsloth, UD-IQ2_S | 0.1264 ± 0.0015 | 0.1187 ± 0.0022 |
+| 13.3 GB | | llama.cpp's recipe, Q2_K | 0.3649 | 0.3333 |
+| 13.6 GB | 14.46 GB | Xylolabs GSQ-RCO, Q2_K_XL | 0.1395 ± 0.0019 | 0.1474 ± 0.0030 |
+| 14.0 GB | 14.57 GB | **WickTrim, WICK-3-R-IQ3_XXS** | **0.1073 ± 0.0015** | **0.1313 ± 0.0027** |
+| 14.0 GB | | llama.cpp's recipe, IQ3_XXS | 0.2354 | 0.2349 |
+| 14.0 GB | 15.54 GB | ISTA DASLab, IQ3_XXS | 0.1165 ± 0.0016 | 0.1284 ± 0.0027 |
+| 14.3 GB | 15.09 GB | Unsloth, UD-IQ2_M | 0.1041 ± 0.0013 | 0.1000 ± 0.0019 |
+| 14.6 GB | 15.54 GB | Xylolabs GSQ-RCO, IQ3_XXS | 0.1054 ± 0.0015 | 0.1166 ± 0.0025 |
+| 14.8 GB | 15.65 GB | Xylolabs regular, IQ2_M | 0.1054 ± 0.0015 | 0.1145 ± 0.0024 |
+| 15.1 GB | 15.72 GB | **WickTrim, WICK-27GB-R-IQ3_S** | **0.0849 ± 0.0012** | **0.1055 ± 0.0023** |
+| 15.1 GB | 16.61 GB | ISTA DASLab, IQ3_S | 0.0935 ± 0.0014 | 0.1066 ± 0.0023 |
+| 15.5 GB | | llama.cpp's recipe, IQ3_S | 0.1688 | 0.1664 |
+| 15.7 GB | 16.61 GB | Xylolabs GSQ-RCO, IQ3_S | 0.0848 ± 0.0013 | 0.0939 ± 0.0020 |
+| 15.8 GB | 16.72 GB | Xylolabs regular, Q2_K | 0.0894 ± 0.0013 | 0.1040 ± 0.0023 |
+| 16.4 GB | 17.21 GB | Unsloth, UD-IQ3_XXS | 0.0709 ± 0.0009 | 0.0647 ± 0.0013 |
+| 16.9 GB | 17.76 GB | Xylolabs regular, IQ3_XXS | 0.0709 ± 0.0010 | 0.0680 ± 0.0014 |
+| 17.0 GB | | llama.cpp's recipe, Q3_K_M | 0.1484 | 0.1506 |
+| 17.3 GB | 18.77 GB | ISTA DASLab, Q3_K_XL | 0.0697 ± 0.0011 | 0.0828 ± 0.0019 |
+| 17.3 GB | 17.88 GB | **WickTrim, WICK-29GB-R-Q3_K_M** | **0.0571 ± 0.0008** | **0.0677 ± 0.0015** |
+| 17.4 GB | 18.29 GB | Unsloth, UD-IQ3_S | 0.0597 ± 0.0008 | 0.0605 ± 0.0013 |
+| 17.9 GB | 18.84 GB | Xylolabs regular, IQ3_S | 0.0589 ± 0.0009 | 0.0662 ± 0.0015 |
+| 18.9 GB | 19.55 GB | **WickTrim, WICK-4-R-IQ4_XS** | **0.0458 ± 0.0007** | **0.0526 ± 0.0013** |
+| 18.9 GB | | llama.cpp's recipe, IQ4_XS | 0.0871 | 0.0881 |
+| 19.0 GB | 19.92 GB | Xylolabs regular, Q3_K_M | 0.0498 ± 0.0008 | 0.0527 ± 0.0012 |
+| 19.4 GB | 20.92 GB | ISTA DASLab, Q4_K_S | 0.0444 ± 0.0007 | 0.0507 ± 0.0012 |
+| 19.6 GB | 20.52 GB | Unsloth, UD-IQ4_XS | 0.0483 ± 0.0007 | 0.0485 ± 0.0011 |
+| 20.1 GB | 21.02 GB | Xylolabs regular, IQ4_XS | 0.0448 ± 0.0007 | 0.0495 ± 0.0012 |
+| 21.1 GB | | llama.cpp's recipe, Q4_K_M | 0.0753 | 0.0778 |
+| 21.4 GB | 22.22 GB | **WickTrim, WICK-4-R-Q4_K_M** | **0.0339 ± 0.0006** | **0.0376 ± 0.0009** |
+| 22.7 GB | 23.66 GB | Unsloth, UD-Q4_K_M | 0.0342 ± 0.0006 | 0.0345 ± 0.0008 |
+| 23.3 GB | 24.24 GB | Xylolabs regular, Q4_K_M | 0.0322 ± 0.0005 | 0.0348 ± 0.0009 |
+| 24.8 GB | 25.45 GB | **WickTrim, WICK-5-R-Q5_K_M** | **0.0291 ± 0.0005** | **0.0300 ± 0.0008** |
+| 24.8 GB | | llama.cpp's recipe, Q5_K_M | 0.0407 | 0.0456 |
+| 26.5 GB | 27.60 GB | Xylolabs regular, Q5_K_M | 0.0246 ± 0.0004 | 0.0260 ± 0.0006 |
+
+- **On wikitext, ours are the closest for their size.** No file here that takes the same room on the card or less drifts less than ours, at any of our eight sizes.
+- **On code, smaller Unsloth files beat our five smallest.** Ours drift 26%, 22%, 11%, 6% and 5% more than Unsloth files that take 0.7 to 0.9 GB less. The last gap is only just past the error. On wikitext ours drift 4% to 20% less than those same files.
+- **At 12 and 13 GB, a little more room favours Unsloth on both texts.** UD-IQ2_XS takes 0.2 GB more than our smallest file and UD-IQ2_S 0.3 GB more than our second. Ours drift 16% and 10% more than them on wikitext, and 46% and 42% more on code.
+- **From 19 GB up, ours are the closest for their size on both texts.** At 19 GB ours drifts 8% less than Xylolabs' regular Q3_K_M on wikitext and is level on code. ISTA DASLab's Q4_K_S, 0.5 GB bigger, is slightly ahead of ours on both.
+- **Nobody has a file at our two biggest sizes.** The next ones up take 1.4 to 1.9 GB more and drift 5% to 15% less, except that Unsloth's Q4_K_M is level with ours on wikitext.
+- **We don't know why code lags.** The prices came from our own job text. Whether they, the types or the rounding cause it is unproven in our lab, as we have yet to test.
+- Script and scores: [`runs/every-maker`](../runs/every-maker) (`qwen4.json`).
 
 ## Tried, with no result
 

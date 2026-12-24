@@ -2,11 +2,11 @@
 # Every maker's files of one model on one test, so that they can stand in one graph (study 42 in docs/studies.md). One A100 with 80 GB.
 #   MODEL=glimmer    19 files on the three fresh texts (wiki-new, code-c, code-more), against the BF16 model
 #   MODEL=nemochonk  9 files on the same three texts, against Mistral's release as shipped (MXFP4)
-#   MODEL=qwen4      18 files on wikitext-2 test and llama.cpp's own code, every file with the same 8-bit word table. Its scores are not in this folder
+#   MODEL=qwen4      18 files on wikitext-2 test and llama.cpp's own code, every file with the same 8-bit word table (study 45)
 # First it scores a file that has a score already. If that does not come back within 1%, the run stops, because old and new could not share a graph.
-# STOCK-* are the standard llama.cpp types as Xylolabs publish them: their importance matrix, no learned rounding.
+# STOCK-*, called "llama.cpp" below, are Xylolabs' regular files: their own mix of llama.cpp's types, their importance matrix, no learned rounding. They are not llama.cpp's recipe.
 # Scoring only: no speed, no questions, no long replies. Uploads nothing.
-# known.json has the scores from earlier runs; glimmer.json and nemochonk.json have old and new together. freshfetch.py is in ../fresh-text, and so are the
+# known.json has the scores from earlier runs; glimmer.json, nemochonk.json and qwen4.json have old and new together. freshfetch.py is in ../fresh-text, and so are the
 # texts' sources and checksums. The texts themselves are not in this repository.
 set -uo pipefail
 K=$(cd "$(dirname "$0")" && pwd)

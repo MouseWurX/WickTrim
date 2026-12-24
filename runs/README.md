@@ -46,7 +46,8 @@ The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md
 
 [`fresh-text`](fresh-text) scores our 3-bit Glimmer and 2-bit NemoChonk files beside nine public ones on text that nothing of ours has read ([study 34](../docs/studies.md#34-two-files-on-fresh-text)).
 Its two `.json` files hold the scores, and `SOURCES.txt` says where the texts come from. The texts themselves are not in this repository.
-[`every-maker`](every-maker) scores the rest of both models on the same texts: our other files, Unsloth's, and llama.cpp's standard types as Xylolabs publish them ([study 42](../docs/studies.md#42-every-maker-on-fresh-text)). Its `glimmer.json` and `nemochonk.json` hold these and
+[`every-maker`](every-maker) scores the rest of both models on the same texts: our other files, Unsloth's, and Xylolabs' regular ones ([study 42](../docs/studies.md#42-every-maker-on-fresh-text)), and the same for Qwen 4 on our usual texts ([study 45](../docs/studies.md#45-every-maker-on-qwen-4)).
+STOCK rows there are Xylolabs' regular files, their own mix of types, and not llama.cpp's recipe, although the scripts call them "llama.cpp". `glimmer.json`, `nemochonk.json` and `qwen4.json` hold these and
 the earlier scores together, "new" marks the ones from this run, and OURS-12.4 and OURS-14.1 are not released.
 In `qwen4-in-between`, STOCK is llama.cpp's file with our joining matrices, T8 means with the 8-bit word table, PAGE-3 is our published 3-bit file, and BEFORE-24 is the 24 GB plan with llama.cpp's rounding.
 
