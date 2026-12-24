@@ -156,7 +156,7 @@ If it can't find `wicktrim`, set the `WICKTRIM` variable to the command's full p
 <details>
 <summary><b>Fit it to your own work</b></summary>
 
-Give it a file with your own prompts, and the space goes where those answers need it:
+Give it a file with your own prompts, and the rounding is fitted to the model's answers to them. Which part gets how many bits is still decided on public text (Wikipedia and code):
 
 ```bash
 wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --prompts my-prompts.txt --llama llama.cpp
@@ -187,7 +187,7 @@ Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-
 | Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience |
 | Disk | about 5 times the model's size, and up to 20 GB for the tests |
 | Model | the original weights, not a GGUF. Both llama.cpp and `transformers` have to support the model |
-| System | full runs on Linux only so far. The tests also pass on Windows and Mac |
+| System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: testing the parts needs g++ |
 
 </details>
 

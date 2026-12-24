@@ -2,7 +2,6 @@
 import argparse
 import importlib.util
 import os
-import shutil
 import sys
 import tempfile
 
@@ -30,8 +29,8 @@ def check(a):
         f"Not found: {', '.join(ll.missing())}. Get and build it (with an NVIDIA card, add -DGGML_CUDA=ON to the second line):",
         *steps, "Then choose its folder below." if a.progress else "Then name its folder with --llama."]))
     row(bool(core.folder()), "WickTrim's own scripts")
-    row(bool(shutil.which("g++")) and os.path.isfile(os.path.join(ll.root, "src", "llama-model.h")), "a C++ compiler (g++) and llama.cpp's source, to test every part of the model",
-        "Install g++ (Linux: build-essential, Mac: xcode-select --install, Windows: run WickTrim inside WSL).")
+    gone = ll.compiler_missing()
+    row(not gone, "a C++ compiler (g++) and llama.cpp's source, to test every part of the model", gone or "")
     if importlib.util.find_spec("torch"):
         from .make import cards, ram
         mem = cards()
@@ -111,9 +110,9 @@ def main(argv=None):
     c = s.add_parser("check", help="see whether this computer has what a run needs"); c.add_argument("--llama", **llama); c.set_defaults(fn=check)
     m = s.add_parser("make", help="make a file from a Hugging Face model")
     m.add_argument("model", help="a Hugging Face name (Qwen/Qwen3-0.6B) or a folder with the original weights")
-    m.add_argument("--size", help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS). Needed unless --beat is there")
+    m.add_argument("--size", help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS). Leave it out with --beat")
     m.add_argument("--out", required=True, help="folder for the file and its report")
-    m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the file is fitted to those answers")
+    m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the rounding is fitted to those answers. Which part gets how many bits is still decided on public text")
     m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt and the same three for code, to use other text or work offline")
     m.add_argument("--beat", metavar="FILE.gguf", help="another maker's file of this model that yours has to beat, besides llama.cpp's own. Yours gets the same size. The run stops before the rounding if its plan does not beat it")
     m.add_argument("--llama", **llama); m.set_defaults(fn=make)
@@ -126,6 +125,8 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.fn is make and not (a.size or a.beat):
         m.error("give the file's --size, or a file to --beat")
+    if a.fn is make and a.size and a.beat:
+        m.error("give --size or --beat, not both: the file to beat sets the size")
     from . import core
     core.stop_on_signals()
     return a.fn(a)

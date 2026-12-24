@@ -35,6 +35,12 @@ class Llama:
             out.append("gguf-py")
         return out
 
+    def compiler_missing(self):
+        """what building the part tests' reader still needs, or None"""
+        if shutil.which("g++") and os.path.isfile(os.path.join(self.root, "src", "llama-model.h")):
+            return None
+        return "a C++ compiler (g++) and llama.cpp's source are needed to test every part of the model. Install g++ (Linux: build-essential, Mac: xcode-select --install, Windows: run WickTrim inside WSL)."
+
     def __getitem__(self, tool):
         if not self.tools.get(tool):
             raise SystemExit(f"wicktrim: {tool} was not found in {self.root}. Build llama.cpp there, or name its folder with --llama.")

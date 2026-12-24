@@ -23,9 +23,9 @@
 - **The price tests read little text**: about 8,000 tokens of each kind, with 2,048 of them scored. Parts that matter little can't be told apart by it.
 - **What can't be tested stays at full size**, such as a separate word table with rows that no type fits, or a matrix the engine doesn't load. The file is then bigger than it could be.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
-- **The packaged program has run on small models only**, on a processor: a 0.6B model three times before the part-by-part test came in, and a made-up test model. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
+- **The packaged program has run on small models only**, on a processor: a 0.6B model three times before the part-by-part test came in, and a two-layer cut of one, start to finish, since. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
 - **All four full-size models have files that came out ahead of llama.cpp's**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
-- **Your own prompts** have been tested up to the measuring step, not through a finished file.
+- **Your own prompts steer the rounding, not the plan.** The parts are tested on Wikipedia and code only. Prompts have been tested up to the measuring step, not through a finished file.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
 - **The stop check is new.** It now asks more than it did: the plan, with ordinary rounding, has to beat the rivals' finished files. The older version, replayed on the numbers we had measured for Glimmer, stops the plan that lost to Xylolabs' file and passes the later one that beat that file's types. It has
   stopped and passed plans on a 0.6B model, and one plan it passed there was rounded and came out ahead. Its rounding check, on three layers, is weak: on Glimmer three layers came out 6% closer on Wikipedia with a rounding that made the whole file 19% worse there ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). A pass is no

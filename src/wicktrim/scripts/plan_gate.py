@@ -74,6 +74,15 @@ def read_kld(path):
     return out
 
 
+def contents(path):
+    """a rival's file by what is in it: makers replace files under the same name, at the same size"""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 24), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
 def key_of(types):
     return hashlib.sha256("\n".join(f"{n}={t}" for n, t in sorted(types.items())).encode()).hexdigest()[:16]
 
@@ -240,7 +249,7 @@ def cmd_run(a):
     if lost := [f for f in rivals.values() if not (os.path.isfile(f) and f.endswith(".gguf"))]:
         sys.exit(f"plan_gate: no finished rival file {lost[0]}")
     given = {"ref": os.path.abspath(a.ref), "imatrix": os.path.abspath(a.imatrix), "sweep": os.path.abspath(a.sweep), "prices": os.path.abspath(a.prices)}
-    key = hashlib.sha256(json.dumps([key_of(plan), {n: os.path.getsize(f) for n, f in rivals.items()}, a.chunks, a.ctx, sorted(judge),
+    key = hashlib.sha256(json.dumps([key_of(plan), {n: contents(f) for n, f in rivals.items()}, a.chunks, a.ctx, sorted(judge),
                                      *[hashlib.sha256(open(f, "rb").read()).hexdigest() for f in [a.prices, *judge.values(), *seen.values()]]]).encode()).hexdigest()[:16]  # fmt: skip
     if g.d.get("key", key) != key:
         sys.exit(f"plan_gate: {g.dir} holds the gate of another plan, rival, table or text. Use a new --out")

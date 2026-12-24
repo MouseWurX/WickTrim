@@ -29,6 +29,8 @@ pub struct Screen {
     pub gb: String,
     pub view: View,
     pub steps: Vec<Step>,
+    /// What the run warned about.
+    pub warnings: Vec<String>,
     pub report: Option<Value>,
     /// What `wicktrim check` said: name, good, how to fix it.
     pub checks: Vec<(String, bool, String)>,
@@ -48,7 +50,7 @@ enum Pick { Model, Prompts, Beat, Out, Llama }
 impl Screen {
     /// `settings`: the file the choices are kept in. None keeps nothing (pictures and tests).
     pub fn new(settings: Option<PathBuf>) -> Self {
-        let mut s = Screen { job: Job::default(), by_gb: false, bits: 1, gb: String::new(), view: View::Start, steps: vec![], report: None, checks: vec![], room: None,
+        let mut s = Screen { job: Job::default(), by_gb: false, bits: 1, gb: String::new(), view: View::Start, steps: vec![], warnings: vec![], report: None, checks: vec![], room: None,
             check_problem: None, checking: None, run: None, began: None, picked: None, settings, logo: None };
         if let Some(v) = s.settings.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok()) { s.load(&v); }
         s
@@ -116,6 +118,7 @@ impl Screen {
     /// One line from a run.
     pub fn heard(&mut self, v: &Value) {
         if let Some(l) = v["steps"].as_array() {
+            self.warnings.clear();
             self.steps = l.iter().filter_map(Value::as_str).map(|n| Step { name: n.into(), state: StepState::Waiting, seconds: 0.0, note: String::new() }).collect();
         }
         if let (Some(n), Some(note)) = (v["step"].as_str(), v["note"].as_str()) {
@@ -127,6 +130,7 @@ impl Screen {
                 self.began = Some(Instant::now());
             }
         }
+        if let Some(w) = v["warning"].as_str() { self.warnings.push(w.into()); }
         if let Some(e) = v["failed"].as_str() { self.view = View::Failed(e.into()); }
         if let Some(e) = v["lost"].as_str() { self.view = View::Lost(for_window(e)); }
         if v["finished"] == true {
@@ -234,7 +238,7 @@ impl Screen {
                 if self.by_gb { boxed(ui, |ui| { ui.add(TextEdit::singleline(&mut self.gb).hint_text("14").frame(Frame::NONE).desired_width(f32::INFINITY)); }); }
             }));
             ui.add_space(SPACE[2]);
-            if field(ui, "Your prompts (optional)", "One a line. The file is fitted to the model's answers", &mut self.job.prompts, "Public text is used without them", Some("document")) { want = Some(Pick::Prompts); }
+            if field(ui, "Your prompts (optional)", "One a line. The rounding is fitted to the model's answers", &mut self.job.prompts, "Public text is used without them", Some("document")) { want = Some(Pick::Prompts); }
             if field(ui, "File to beat (optional)", "Another maker's finished file. Yours gets the same size", &mut self.job.beat, "Only llama.cpp's own files", Some("document")) { want = Some(Pick::Beat); }
             if field(ui, "Save in", "", &mut self.job.out, "A folder with plenty of room", Some("folder")) { want = Some(Pick::Out); }
         });
@@ -293,6 +297,7 @@ impl Screen {
         ui.add_space(SPACE[1]);
         ui.label(RichText::new("Every part of the model is tested alone at every size first, which takes hours. What is finished is kept if you stop.").size(SMALL).color(t.muted));
         ui.add_space(SPACE[2]);
+        warned(ui, &self.warnings);
         let now = self.began.map_or(0.0, |b| b.elapsed().as_secs_f64());
         ui.spacing_mut().item_spacing.y = 6.0;
         for s in &self.steps {
@@ -327,6 +332,7 @@ impl Screen {
         });
         ui.add_space(SPACE[1]);
         ui.label(line);
+        warned(ui, &r["warnings"].as_array().map(|l| l.iter().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>()).unwrap_or_default());
         if r["beat"].is_null() { ui.label(RichText::new("Only llama.cpp's own files were tested against. Name another maker's file to see whether yours beats it.").size(SMALL).color(t.muted)); }
         ui.add_space(SPACE[3]);
         table(ui, &r, "test", "Closeness to the full model, on wikitext-2");
@@ -416,6 +422,15 @@ fn button(ui: &mut Ui, kind: Kind, icon_name: Option<&str>, text: &str) -> egui:
         ui.spacing_mut().button_padding.x = SPACE[2];
         ui.add(b.fill(fill).stroke(line).corner_radius(CornerRadius::same(RADIUS_CONTROL)).min_size(egui::vec2(CONTROL, CONTROL)).wrap_mode(egui::TextWrapMode::Extend))
     }).inner.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// What the run warned about, each with its sign.
+fn warned(ui: &mut Ui, all: &[String]) {
+    let t = theme(ui);
+    for w in all {
+        ui.horizontal_top(|ui| { mark(ui, "warning", t.warning); ui.add(egui::Label::new(RichText::new(sentence(w)).size(SMALL)).wrap()); });
+        ui.add_space(SPACE[1]);
+    }
 }
 
 fn mark(ui: &mut Ui, name: &str, c: egui::Color32) { if let Some(i) = icon(ui.ctx(), name, ICON_SMALL, c) { ui.add(i); } }
@@ -529,6 +544,8 @@ mod tests {
         assert_eq!(s.steps.iter().map(|x| x.state).collect::<Vec<_>>(), [StepState::Done, StepState::Running]);
         s.heard(&json!({ "step": "two", "note": "81 of 190 tests, about 8 min left" }));
         assert_eq!((s.steps[1].state, s.steps[1].note.as_str()), (StepState::Running, "81 of 190 tests, about 8 min left"));
+        s.heard(&json!({ "warning": "reads wiki badly" }));
+        assert_eq!(s.warnings, ["reads wiki badly"]);
         s.heard(&json!({ "failed": "no room" }));
         s.heard(&json!({ "ended": "noise" }));
         assert_eq!(s.view, View::Failed("no room".into()));

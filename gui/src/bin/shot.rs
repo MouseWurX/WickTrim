@@ -47,6 +47,8 @@ fn main() {
     s.heard(&json!({ "step": names[7], "state": "running" }));
     s.heard(&json!({ "step": names[7], "note": "1,480 of 3,700 tests, about 3 h 5 min left" }));
     shot(&mut r, &ctx, &mut s, out.join("working.png"));
+    s.heard(&json!({ "warning": "the full model itself reads the wiki text badly (perplexity over 25). Some chat models do that with plain text. Their prices on it can't be trusted, and may not add up" }));
+    shot(&mut r, &ctx, &mut s, out.join("warned.png"));
     s.heard(&json!({ "lost": "Stopped before the slow part: this plan would not beat Other-4B-IQ3_XXS.\n  - Wikipedia: 0.1200 against 0.1100, 9.1% more drift (needs 2% less)\n  - code: 0.0900 against 0.1000, 10.0% less drift\nWhat you can do: use Other-4B-IQ3_XXS, or ask for another size." }));
     shot(&mut r, &ctx, &mut s, out.join("stopped-early.png"));
     s.report = Some(report);

@@ -17,8 +17,11 @@ class Stopped(SystemExit):
 def digest(paths):
     h = hashlib.sha256()
     for p in paths:
-        with open(p, "rb") as f:
-            h.update(hashlib.sha256(f.read()).digest())
+        one = hashlib.sha256()
+        with open(p, "rb") as f:   # model files: a piece at a time
+            for b in iter(lambda: f.read(1 << 24), b""):
+                one.update(b)
+        h.update(one.digest())
     return h.hexdigest()
 
 
@@ -77,7 +80,7 @@ class Gate:
         shutil.rmtree(self.p("scores"), ignore_errors=True)
 
 
-FIX = {"parts": "run it again: the tests that are there are kept, and only the missing ones run", "plan": "ask for another size, or give it your own prompts so the plan fits your work",
+FIX = {"parts": "run it again: the tests that are there are kept, and only the missing ones run", "plan": "ask for another size",
        "size": "ask for the size of the file you want to beat", "rounding": "keep the ordinary rounding",
        "text": "the test text shares passages with the text the plan read: use other files in the --text folder"}
 

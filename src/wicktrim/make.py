@@ -100,12 +100,19 @@ def make(a, say=print, tell=None):
     ll = Llama(a.llama)
     if ll.missing():
         raise SystemExit(f"wicktrim: missing from {ll.root}: {', '.join(ll.missing())}. Run `wicktrim check` for help.")
+    if ll.compiler_missing():   # asked for hours later, in the part tests
+        raise SystemExit(f"wicktrim: {ll.compiler_missing()}")
     prompts = text.read_prompts(a.prompts) if a.prompts else []
     if prompts:
         ll["llama-server"]
     ctx, chunks, tctx, tchunks, pchunks = 2048, 128, 2048, 32, 16
     step, jobs = Steps(work, say, tell), os.cpu_count() or 4
-    tell_all = step.tell
+    tell_all, warnings = step.tell, []
+
+    def warn(what):
+        warnings.append(what)
+        say("warning: " + what)
+        tell_all(warning=what)
     quant = lambda *x, log: core.run([ll["llama-quantize"], *x, jobs], W("logs", log + ".log"), ll.env())
 
     step.tell(steps=[s for s in STEPS if "planner" not in s or ll.has_planner()])
@@ -120,7 +127,7 @@ def make(a, say=print, tell=None):
                          f"{'graphics' if mem else 'main'} memory; this computer has {(sum(mem) if mem else ram()) / 1e9:.0f} GB. Use a smaller model or a bigger computer.")
     free = shutil.disk_usage(work).free
     if free < 5 * size and not step.done:
-        say(f"warning: a run needs about {5 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
+        warn(f"a run needs about {5 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
     ref, frame = W("full.gguf"), W("q8.gguf")
     step("convert to GGUF", [], [ref], lambda: core.run([sys.executable, ll.converter, hf, "--outtype", "bf16", "--outfile", ref], W("logs", "convert.log"), ll.env()))
@@ -226,7 +233,7 @@ def make(a, say=print, tell=None):
     say("\n".join(tested["count"]))
     foreign = [n for n, p in tested["perplexity"].items() if p > FOREIGN]
     if foreign:
-        say(f"warning: the full model itself reads the {' and '.join(foreign)} text badly (perplexity over {FOREIGN}). Some chat models do that with plain text. Their prices on it can't be trusted, and may not add up")
+        warn(f"the full model itself reads the {' and '.join(foreign)} text badly (perplexity over {FOREIGN}). Some chat models do that with plain text. Their prices on it can't be trusted, and may not add up")
 
     # the stock file of that size
     stock = os.path.join(out, f"{stem}-{want}.gguf")
@@ -294,7 +301,9 @@ def make(a, say=print, tell=None):
             r["round_why"] = plain(d["stopped"]["why"]) if d.get("stopped") else []
         gate.clean()
         return r
-    won = step("check that the plan wins", [against, *[os.path.getsize(f) for f in same.values()]], [plan], do_gate)
+    # by content: another maker may put a new file under the same name, at the same size. The last test hangs on this too
+    beaten = sha256(a.beat) if a.beat else None
+    won = step("check that the plan wins", [against, *[os.path.getsize(f) for f in same.values()], beaten], [plan], do_gate)
 
     def do_round():
         if not won["round"]:
@@ -324,7 +333,7 @@ def make(a, say=print, tell=None):
     res = step("test against the others", [sorted(files)], [], test)
     word, why = measure.verdict(res)
     info = {"model": a.model, "size": want, "beat": beat_name(a.beat, []) if a.beat else None, "file": os.path.basename(final), "bytes": {k: os.path.getsize(f) for k, f in files.items()}, "verdict": word, "why": why, "results": res,
-            "types": p["types"], "planned": len(p["tensors"]), "count": tested["count"], "perplexity": tested["perplexity"], "gate": won, "rounding": rnd, "text": told, "llama_cpp": ll.version(),
+            "types": p["types"], "planned": len(p["tensors"]), "count": tested["count"], "perplexity": tested["perplexity"], "warnings": warnings, "gate": won, "rounding": rnd, "text": told, "llama_cpp": ll.version(),
             "sha256": sha256(final), "seconds": {k: v["seconds"] for k, v in step.done.items()}}
     report.write(out, info)
     say("\n" + report.summary(info))

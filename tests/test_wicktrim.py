@@ -144,11 +144,11 @@ def test_failed_script_shows_its_log(tmp_path):
 @pytest.mark.parametrize("word", list(report.WORDS))
 def test_report(tmp_path, word):
     res = result(.1, .2)
-    i = dict(model="a/b", size="IQ3_XXS", beat=None, perplexity={"wiki": 12.0, "code": 3.0}, file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
+    i = dict(model="a/b", size="IQ3_XXS", beat=None, perplexity={"wiki": 32.0, "code": 3.0}, warnings=["reads wiki badly"], file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
              count=["Tested at every size: 3 of 3 parts (36 of 36 tests)"], gate={"against": "stock IQ3_XXS"}, rounding={"used": False}, text={"answers": 0}, llama_cpp="abc", sha256="0")
     report.write(str(tmp_path), i)
     t = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert report.WORDS[word] in t and "3 of 3 parts" in t and "stock IQ3_XXS" in t and "| WickTrim | 1.00 GB | 0.1000" in t and json.loads((tmp_path / "report.json").read_text())["verdict"] == word
+    assert report.WORDS[word] in t and "3 of 3 parts" in t and "Warning: reads wiki badly." in t and "stock IQ3_XXS" in t and "| WickTrim | 1.00 GB | 0.1000" in t and json.loads((tmp_path / "report.json").read_text())["verdict"] == word
 
 
 def test_gguf_input_is_refused(tmp_path):
@@ -160,6 +160,26 @@ def test_command_line_needs_a_size(capsys):
     with pytest.raises(SystemExit):
         cli.main(["make", "a/b", "--out", "x"])
     assert "--size" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        cli.main(["make", "a/b", "--out", "x", "--size", "3", "--beat", "y.gguf"])
+    assert "not both" in capsys.readouterr().err
+
+
+def test_a_missing_compiler_is_said_before_anything_is_downloaded(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(make.Llama, "missing", lambda s: [])
+    monkeypatch.setattr(make, "get_model", lambda *_: pytest.fail("it began"))
+    with pytest.raises(SystemExit, match="C\\+\\+ compiler"):   # no llama.cpp source in this folder
+        make.make(SimpleNamespace(out=str(tmp_path / "o"), beat=None, size="3", llama=str(tmp_path), prompts=None, model="a/b", text=None))
+
+
+def test_a_rival_file_replaced_under_its_name_counts_as_another(tmp_path):
+    from wicktrim import gate
+    f = tmp_path / "a.gguf"
+    f.write_bytes(b"one"); old = make.sha256(f), gate.digest([f])
+    f.write_bytes(b"two")
+    assert make.sha256(f) != old[0] and gate.digest([f]) != old[1]
+    assert "beaten = sha256(a.beat)" in open(make.__file__, encoding="utf-8").read()
 
 
 PRIVATE = {"a key": r"hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w|\bsk-[A-Za-z0-9_-]{20,}|rpa_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE" + " KEY",

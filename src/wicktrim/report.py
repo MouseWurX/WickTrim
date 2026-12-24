@@ -42,6 +42,7 @@ def write(folder, i):
     L += ["- Before the plan, every part of the model was squeezed alone at every size and tested:", "", *(f"  - {x}" for x in i["count"]), "",
           f"- Before the rounding, the plan was held against these finished files on text that nothing was planned on, code included, and was closer: {i['gate']['against']}."]
     L.append("- The full model's own perplexity on the texts behind the prices: " + ", ".join(f"{n} {p:.1f}" for n, p in i["perplexity"].items()) + ". Over 25 means that it reads plain text badly, and that these scores say little.")
+    L += [f"- Warning: {w}." for w in i["warnings"]]
     if rd["used"]:
         L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after on Wikipedia text, {rd['code']['plan']['kld']:.4f} before, {rd['code']['rounded']['kld']:.4f} after on code.")
     else:
