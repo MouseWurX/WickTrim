@@ -54,6 +54,9 @@ The other rows of `cascade-iq4nl` are explained in [study 28](../docs/studies.md
 
 [`fresh-text`](fresh-text) scores our 3-bit Glimmer and 2-bit NemoChonk files beside nine public ones on text that nothing of ours has read ([study 34](../docs/studies.md#34-two-files-on-fresh-text)).
 Its two `.json` files hold the scores, and `SOURCES.txt` says where the texts come from. The texts themselves are not in this repository.
+[`every-maker`](every-maker) scores the rest of both models on the same texts: our other files, Unsloth's, and Xylolabs' regular ones ([study 42](../docs/studies.md#42-every-maker-on-fresh-text)), and the same for Qwen 4 on our usual texts ([study 45](../docs/studies.md#45-every-maker-on-qwen-4)).
+STOCK rows there are Xylolabs' regular files, their own mix of types, and not llama.cpp's recipe, although the scripts call them "llama.cpp". `glimmer.json`, `nemochonk.json` and `qwen4.json` hold these and
+the earlier scores together, "new" marks the ones from this run, and OURS-12.4 and OURS-14.1 are not released.
 In `qwen4-in-between`, STOCK is llama.cpp's file with our joining matrices, T8 means with the 8-bit word table, PAGE-3 is our published 3-bit file, and BEFORE-24 is the 24 GB plan with llama.cpp's rounding.
 
 In `nemochonk-2bit`, PROBE-n is layer n squeezed alone, PLAN is the plan with llama.cpp's rounding, and "jobs" in `result.json` is a score on our private job text, of the same kind as the text behind the prices.
@@ -65,6 +68,9 @@ In `nemochonk-sizes`, PROBE-n is layer n squeezed alone to IQ3_XXS and UP-n only
 In `glimmer-split`, PLAN-3 is our first plan, XYLO Xylolabs' types, both with llama.cpp's rounding, HEAD5 is PLAN-3 with a smaller output layer, N1 to N3 are the new plans, and the other rows are XYLO with one group of matrices at IQ2_XXS
 ([study 39](../docs/studies.md#39-what-glimmers-parts-really-cost)). In `glimmer-remade`, N-11, N-12 and N-14 are the new plans with llama.cpp's rounding, R- the same with ours, and RE-4K and RE-5 new plans for two bigger sizes that we did not use
 ([study 40](../docs/studies.md#40-glimmer-planned-again-at-three-sizes)). `fresh.json` in `glimmer-tuned` has the scores on fresh text and by language ([study 41](../docs/studies.md#41-forward-tune-on-the-remade-glimmer-file)).
+
+[`glimmer-why`](glimmer-why) looks for the cause of Glimmer's loss on Wikipedia. In `result.json`, N-11 and N-12 are our plans with llama.cpp's rounding, X-11 and X-12 Xylolabs' types with the same, R-11 our finished file before its forward tune, and the rest three layers alone
+([study 43](../docs/studies.md#43-where-glimmers-wikipedia-loss-comes-from)). `again.json` is the rounding we stopped after a quarter of the layers ([study 44](../docs/studies.md#44-glimmer-rounded-again-with-more-varied-text)).
 
 ## How to read these scripts
 

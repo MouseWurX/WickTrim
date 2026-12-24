@@ -417,3 +417,20 @@ def test_forward_tune_turns_the_right_channels_by_the_right_amount():
     edits = T.plan_edits(names, sound, sound, gain)
     assert {n: how for n, (how, _) in edits.items()} == {"blk.0.attn_norm.weight": "norm", "blk.0.ffn_norm.weight": "norm", "blk.0.ffn_up.weight": "rows", "output_norm.weight": "norm"}
     assert all((g == 1).all() for _, g in edits.values())      # a file that sounds like the full model is not touched
+
+
+def test_the_graphs_match_their_numbers_and_the_readme_says_them_in_words():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("figure", os.path.join(HERE, "tools", "figure.py"))
+    figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
+    with open(os.path.join(HERE, "README.md"), encoding="utf-8") as f:
+        readme = f.read()
+    drawn = {}
+    for name, words, svg in figure.graphs(figure.load()):
+        drawn[name] = svg
+        assert f"![{words}](docs/graphs/{name})" in readme, name
+    folder = os.path.join(HERE, "docs", "graphs")
+    assert sorted(os.listdir(folder)) == sorted(drawn), "run python tools/figure.py"
+    for name, svg in drawn.items():
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            assert f.read() == svg, f"{name}: run python tools/figure.py"
