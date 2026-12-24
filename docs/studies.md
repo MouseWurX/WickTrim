@@ -1099,7 +1099,7 @@ The three files we released, beside the ones nearest in size. The 10.67 and 11.5
 - **The planner is still too hopeful.** In the second run the files drifted a median of 18% more than forecast.
 - **What is left of Unsloth's lead.** With their types and our first matrix, drift was 17% to 25% above their own file. Their matrix explains only part of that. The rest is probably how they round, which we have not confirmed.
 - None of the three has run on a 12 or 16 GB card yet.
-- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/glimmer-new-plans`](../runs/glimmer-new-plans), [`glimmer-new-plans`](../runs/scores/glimmer-new-plans-wiki-new.tsv).
+- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Plans and scores: [`runs/glimmer-new-plans`](../runs/glimmer-new-plans), [`glimmer-new-plans`](../runs/scores/glimmer-new-plans-wiki-new.tsv).
 
 ## 47. Rows stretched back to full length
 
@@ -1151,7 +1151,7 @@ no stretch, half and full. Half and full came out level (0.0741 and 0.0742 on av
 - **They answer.** Both got 10 of 10 short questions right, and none of their 4 long replies looped.
 - **Speed was not timed again.** The files of study 46 have the same sizes and types. Neither new file has run on a 12 or 16 GB card yet.
 - **Names.** They kept the names of the files they replaced, so they have no R although they use our learned rounding.
-- The plans are those of study 46 and can be [rebuilt](reproduce.md#1-rebuild-the-plans). Scripts and scores: [`runs/glimmer-two`](../runs/glimmer-two), [`glimmer-two`](../runs/scores/glimmer-two-wiki-new.tsv).
+- The plans are those of study 46 and can be [rebuilt](reproduce.md#1-rebuild-the-plans). The scaling script and scores: [`runs/glimmer-two`](../runs/glimmer-two), [`glimmer-two`](../runs/scores/glimmer-two-wiki-new.tsv).
 
 ## Tried, with no result
 
