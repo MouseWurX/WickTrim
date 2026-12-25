@@ -38,7 +38,7 @@ def sweep(tmp_path, monkeypatch):
     T = model()
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     monkeypatch.setattr(ps, "important", lambda p: {n for n in T if n != "token_embd.weight"} if p else set())
-    a = type("a", (), {"ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
+    a = type("a", (), {"ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
                        "lines": str(tmp_path / "plan.lines"), "mix": []})
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
@@ -71,7 +71,7 @@ def real(a, factor=0.7, wrong=()):
     with open(os.path.join(a.dir, "mixes-scores.tsv"), "w") as f:
         for k, L in plans.items():
             v = factor * sum(true_cost(n, t) for n, t in L.items())
-            f.write(f"{k}\twiki\t{v * (30 if k in wrong else 1)}\t0\n")
+            f.writelines(f"{k}\t{x}\t{v * (30 if k in wrong else 1)}\t0\n" for x in ("wiki", "code"))
             p = os.path.join(a.dir, k + ".lines")
             open(p, "w").write("".join(f"^{n}$={t}\n" for n, t in L.items()))
             a.mix.append(f"{k}={p}")
@@ -115,6 +115,40 @@ def test_one_missing_test_stops_everything(sweep, how, capsys):
     with pytest.raises(SystemExit) as e:
         plain_plan.main(["--ref", "ref", "--imatrix", "im", "--sweep", a.dir, "--prices", a.prices, "--budget-bytes", "10000000000", "--out", os.path.join(a.dir, "types.txt")])
     assert e.value.code == ps.STOP and not os.path.exists(os.path.join(a.dir, "types.txt"))
+
+
+@pytest.mark.parametrize("gone", ["wiki", "code", "yours"])
+def test_a_whole_text_missing_stops_everything(sweep, gone, capsys):
+    """found by the repository's owner: every test there, but none of them on one text, used to count as tested. The scores can't say what is missing from all of them"""
+    T, a, tests, write = sweep
+    a.texts = ["yours"]; ps.cmd_arms(a)
+    texts = ("wiki", "code", "yours")
+    write(texts=texts); ps.cmd_prices(a); real(a)
+    capsys.readouterr()
+    write(texts=[x for x in texts if x != gone])
+    for fn in (ps.cmd_count, ps.cmd_prices, ps.cmd_check, ps.cmd_require, ps.cmd_cover):
+        said = stops(fn, a, capsys)
+        assert f"MISSING TEXT: no scores at all on {gone}" in said and "Tested at every size: 0 of" in said
+    with pytest.raises(SystemExit) as e:
+        plain_plan.main(["--ref", "ref", "--imatrix", "im", "--sweep", a.dir, "--prices", a.prices, "--budget-bytes", "10000000000", "--out", os.path.join(a.dir, "types.txt")])
+    assert e.value.code == ps.STOP and not os.path.exists(os.path.join(a.dir, "types.txt"))
+    if gone != "yours":   # a list of texts that leaves one out, or no list, makes no difference
+        for listed in ({"also": [], "texts": []}, {"also": []}):
+            with open(os.path.join(a.dir, "sweep.json"), "w") as f:
+                json.dump(listed, f)
+            assert f"no scores at all on {gone}" in stops(ps.cmd_count, a, capsys)
+        os.remove(os.path.join(a.dir, "sweep.json"))
+        assert f"no scores at all on {gone}" in stops(ps.cmd_count, a, capsys)
+
+
+def test_whole_plans_need_every_text_too(sweep):
+    _, a, *_ = sweep
+    ps.cmd_prices(a); real(a)
+    p = os.path.join(a.dir, "mixes-scores.tsv")
+    s = open(p).readlines()
+    open(p, "w").writelines(x for x in s if "\tcode\t" not in x)
+    with pytest.raises(SystemExit, match="no score for"):
+        ps.cmd_check(a)
 
 
 def test_a_cheaper_sweep_can_not_be_asked_for(sweep, monkeypatch):
@@ -220,7 +254,11 @@ def test_the_two_readers_must_agree(sweep, capsys):
     again(1.05); ps.cmd_agree(a)
     again(1.3)
     assert "APART" in stops(ps.cmd_agree, a, capsys)
-    again(1); open(os.path.join(a.dir, "agree.tsv"), "w").close()
+    again(1); p = os.path.join(a.dir, "agree.tsv")
+    s = open(p).readlines()
+    open(p, "w").writelines(x for x in s if "\tcode\t" not in x)
+    assert "every test on code" in stops(ps.cmd_agree, a, capsys)
+    open(p, "w").close()
     stops(ps.cmd_agree, a)
 
 

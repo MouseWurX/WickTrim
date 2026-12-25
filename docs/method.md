@@ -42,7 +42,7 @@ uses 32-bit arithmetic: in 16 bits the reading alone added more error than many 
 start. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
 ([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. On a processor llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits.
 
-A price is the mean over two texts, Wikipedia and code, and both count the same. If you give your own prompts, the model's answers to them are a third text that counts as much as the other two. On some models one text's errors are ten times the other's, and a plain mean would let it
+A price is the mean over two texts, Wikipedia and code, and both count the same. A test that is missing on either one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are a third text that counts as much as the other two. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone. The plan has to win on both.
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,

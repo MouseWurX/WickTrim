@@ -119,6 +119,20 @@ def test_the_last_test_uses_the_checks_scores(tmp_path, monkeypatch):
     assert measure.kld(ll, "ref", "text", {"a": "x"}, str(tmp_path), 1, 512, "u", {"a": {"kld": 1}}) == {"a": {"kld": 1}} and not read
 
 
+def test_one_more_text_costs_only_its_own_tests(tmp_path):
+    f, d = tmp_path / "sweep.tsv", str(tmp_path)
+    def fill():
+        for x in (f, tmp_path / "sweep.tsv.pieces"):
+            x.write_text("a\twiki\t1\t0\na\tcode\t2\t0\nb\twi")   # the last line was cut short by a kill
+    make.same_words(d, {"wiki": "1", "code": "2"}); fill()
+    make.same_words(d, {"wiki": "1", "code": "2", "medicine": "3"})
+    assert f.read_text() == "a\twiki\t1\t0\na\tcode\t2\t0\n" == (tmp_path / "sweep.tsv.pieces").read_text()
+    make.same_words(d, {"wiki": "1", "code": "other words"})
+    assert f.read_text() == "a\twiki\t1\t0\n"
+    os.remove(tmp_path / "words.json"); make.same_words(d, {"wiki": "1"})
+    assert f.read_text() == ""   # nobody knows what it was read on
+
+
 def test_a_killed_reader_goes_on_after_its_last_test(tmp_path):
     f, tries, said = tmp_path / "sweep.tsv", [], []
 

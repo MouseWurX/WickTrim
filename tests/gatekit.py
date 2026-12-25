@@ -23,7 +23,7 @@ def passed(folder, ref, kind, trial=True):
     for n in names:
         w.add_tensor(n + ".in_sum2", np.ones(4, np.float32))
     w.write_header_to_file(); w.write_kv_data_to_file(); w.write_tensors_to_file(); w.close()
-    a = argparse.Namespace(ref=os.path.abspath(ref), imatrix=P("im.gguf"), dir=P("sweep"), also="", prices=P("prices.tsv"), out=P("prices.tsv"), lines=P("plan.lines"), mix=[])
+    a = argparse.Namespace(ref=os.path.abspath(ref), imatrix=P("im.gguf"), dir=P("sweep"), also="", texts=[], prices=P("prices.tsv"), out=P("prices.tsv"), lines=P("plan.lines"), mix=[])
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in open(P("sweep", "arms.tsv")).read().splitlines()]
     v = {(n, t[1:]): 0.01 * 2 ** (8 - ps.bits(t[1:])) for _, n, t in tests}
@@ -35,7 +35,7 @@ def passed(folder, ref, kind, trial=True):
         for t in kinds[:3]:
             pg.write_lines(P(t + ".lines"), dict.fromkeys(names, t))
             a.mix.append(f"{t}={P(t + '.lines')}")
-            f.write(f"{t}\twiki\t{sum(v[n, t] for n in names)!r}\t0\n")
+            f.writelines(f"{t}\t{x}\t{sum(v[n, t] for n in names)!r}\t0\n" for x in ("wiki", "code"))
     ps.cmd_check(a)
     g, plan = pg.Gate(P("gate")), dict.fromkeys(names, kind)
     pg.write_lines(g.p("plan.lines"), plan)

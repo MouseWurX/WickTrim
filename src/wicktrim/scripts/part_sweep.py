@@ -46,6 +46,7 @@ NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses the
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
 TILT = 2.0  # how far the two halves of the layers may be priced apart and still be put right. Not a setting
+TEXTS = ("wiki", "code")  # every test is read on both, or it does not count. More can be asked for, never fewer
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
@@ -156,7 +157,7 @@ def cmd_arms(a):
     if odd := [t for t in also if t not in BLOCK or bits(t) >= 16]:
         stop(f"--also: {odd[0]} is no size to squeeze to")
     os.makedirs(os.path.join(a.dir, "cache"), exist_ok=True)
-    json.dump({"also": also}, open(os.path.join(a.dir, "sweep.json"), "w"))
+    json.dump({"also": also, "texts": sorted({*TEXTS, *a.texts})}, open(os.path.join(a.dir, "sweep.json"), "w"))
     T, tests, full, _ = layout_of(a)
     # in a mixed order, always the same: the first tests then stand for all of them, and the "min left" can be believed early
     with open(os.path.join(a.dir, "arms.tsv"), "w", encoding="utf-8") as f:
@@ -209,12 +210,19 @@ def read_err(paths):
     return out
 
 
-def counted(T, tests, full, less, S, unread=()):
+def wanted(a):
+    """the texts that every test must be read on: Wikipedia and code always, and what else the sweep was asked for (your own prompts). Never worked out
+    from the scores: a text that is missing from all of them would then not be missed"""
+    p = os.path.join(a.dir, "sweep.json")
+    return {*TEXTS, *(json.load(open(p, encoding="utf-8")).get("texts", ()) if os.path.exists(p) else ())}
+
+
+def counted(T, tests, full, less, S, texts, unread=()):
     """what was really tested, against what the model needs. -> (lines to paste, [missing tests], {tensor kept at full size: reason})"""
-    texts = {t for k in tests for t in S.get(k, {})}
     full = {**full, **{n: "the engine does not load it to read text, so it can't be tested" for n in unread if n in T}}
     need = {k: v for k, v in tests.items() if v[0] not in full}
-    good = lambda k: bool(texts) and all(t in S.get(k, {}) and math.isfinite(S[k][t][0]) for t in texts)
+    right = lambda k, t: t in S.get(k, {}) and math.isfinite(S[k][t][0])
+    good = lambda k: all(right(k, t) for t in texts)
     gone, by = [k for k in need if not good(k)], defaultdict(list)
     for k in gone:
         by[need[k][0]].append(need[k][1])
@@ -224,8 +232,10 @@ def counted(T, tests, full, less, S, unread=()):
     out = ["PARTS CHECK, from the files", f"In the model's own list: {len(T):,} tensors"]
     out += [f"Kept at full size: {len(ns):,}, {sum(T[n][0] * T[n][1] for n in ns) / whole:.2%} of the weights ({y})" for y, ns in sorted(why.items())]
     out += [f"Fewer sizes possible: {len(less):,} ({next(iter(less.values()))})"] if less else []
-    out += [f"To test: {len(parts):,} parts, each alone at every size = {len(need):,} tests, on {', '.join(sorted(texts)) or 'no text'}",
+    out += [f"To test: {len(parts):,} parts, each alone at every size = {len(need):,} tests, each on {' and '.join(sorted(texts))}",
             f"Tested at every size: {len(parts) - len(by):,} of {len(parts):,} parts ({len(need) - len(gone):,} of {len(need):,} tests)"]
+    if none := [t for t in sorted(texts) if need and not any(right(k, t) for k in need)]:
+        out.append(f"MISSING TEXT: no scores at all on {' and '.join(none)}")
     if gone:
         show = [f"{n} ({' '.join(t)})" for n, t in sorted(by.items())]
         out.append(f"MISSING: {len(gone):,} tests in {len(by):,} parts: " + "; ".join(show[:10]) + (f"; and {len(show) - 10} more parts" if len(show) > 10 else ""))
@@ -238,7 +248,7 @@ def complete(a):
     path = os.path.join(a.dir, "sweep.tsv")
     S = read_scores(path) if os.path.exists(path) else {}
     unread = [l.strip() for l in open(path + ".missing", encoding="utf-8")] if os.path.exists(path + ".missing") else []
-    out, gone, full = counted(T, tests, full, less, S, unread)
+    out, gone, full = counted(T, tests, full, less, S, wanted(a), unread)
     say("\n".join(out))
     if gone or not tests:
         stop("Nothing may be planned or rounded until every part was tested at every size")
@@ -361,7 +371,7 @@ def cmd_check(a):
     if START not in L and any("_exps." in n for n in P):
         sys.exit(f"part_sweep: a model with experts also needs the mix `{START}`, every part at its biggest size")
     texts = sorted(W)
-    real = {n: cost(S[n], noise, W) for n in L if n in S}
+    real = {n: cost(S[n], noise, W) for n in L if n in S and set(S[n]) >= set(W)}
     if set(real) != set(L):
         sys.exit(f"part_sweep: no score for {sorted(set(L) - set(real))}")
     # the two halves of the layers, on every text by itself: the factor each half's prices need for `front` and `back` to come out as measured
@@ -467,6 +477,8 @@ def cmd_agree(a):
     S, A = (read_scores(os.path.join(a.dir, f)) for f in ("sweep.tsv", "agree.tsv"))
     A.pop("(again)", None)
     bad = 0
+    if short := sorted({t for v in A.values() for t in wanted(a) - set(v)}):
+        stop(f"llama.cpp has not read every test on {' and '.join(short)}")
     for k, v in A.items():
         for t, (y, _) in v.items():
             x = S[k][t][0]
@@ -557,6 +569,7 @@ def main():
     for x in ("--llama", "--bin", "--out"):
         P["build"].add_argument(x, required=True)
     P["arms"].add_argument("--also", default="", help="types to test besides the usual ones, e.g. NVFP4. None can be left out")
+    P["arms"].add_argument("--texts", nargs="*", default=[], help="texts every test must be read on, besides wiki and code")
     P["prices"].add_argument("--out", required=True)
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
     P["cover"].add_argument("--lines", required=True)

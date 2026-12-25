@@ -79,6 +79,25 @@ def keep_going(read, scores, say):
             say("  the reader was stopped, by the computer or a fault. It goes on after the tests that are done")
 
 
+def same_words(sweep, now):
+    """tests on other words say nothing about these: they go. Those on a text that is still the same stay, so one more text costs only its own tests"""
+    p, scores = os.path.join(sweep, "words.json"), os.path.join(sweep, "sweep.tsv")
+    old = {}
+    if os.path.isfile(p):
+        with open(p, encoding="utf-8") as f:
+            old = json.load(f)
+    keep = {n for n, h in now.items() if old.get(n) == h}
+    for f in (scores, scores + ".pieces"):
+        if os.path.isfile(f):
+            with open(f, encoding="utf-8") as h:
+                rows = h.readlines()
+            with open(f + ".part", "w", encoding="utf-8") as h:
+                h.writelines(x for x in rows if x.endswith("\n") and x.split("\t")[1:2] and x.split("\t")[1] in keep)
+            os.replace(f + ".part", f)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(now, f)
+
+
 def cards():
     """[memory in bytes of each graphics card PyTorch can use]"""
     import torch
@@ -333,15 +352,9 @@ def make(a, say=print, tell=None):
         return False
 
     def test_parts():
-        part("arms", *given)
+        part("arms", *given, "--texts", *parted)
         arms, scores, name = os.path.join(sweep, "arms.tsv"), os.path.join(sweep, "sweep.tsv"), "test every part at every size"
-        words_now = "".join(sha256(f) for f in parted.values())
-        kept_for = os.path.join(sweep, "words.txt")
-        if os.path.isfile(scores) and not (os.path.isfile(kept_for) and open(kept_for).read() == words_now):   # tests on other words say nothing about these
-            for f in glob.glob(glob.escape(scores) + "*"):
-                os.remove(f)
-        with open(kept_for, "w") as f:
-            f.write(words_now)
+        same_words(sweep, {n: sha256(f) for n, f in parted.items()})
         fast = quickly(arms, scores, name)
         if not fast:
             read_arms(arms, scores, "sweep.log", name)
