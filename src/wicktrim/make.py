@@ -340,18 +340,26 @@ def make(a, say=print, tell=None):
         if fast:
             return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
                              "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
-        free = free_ram()
-        # a card holds the model itself; on a processor it is in main memory too. A fifth stays free for what squeezing a part takes
-        room = float("inf") if free is None else 0.8 * free - (0 if mem else os.path.getsize(exact))
+        # the reader also needs the odds of a whole piece, twice, and, without a card, the model. A third stays free for the rest
+        free, longest = free_ram(), max(words.load(f)[0].shape[1] for f in parted.values())
+        room = float("inf") if free is None else 0.67 * free - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
         groups, logs = together(odds, room), []
-        if len(groups) > 1:
-            say(f"  memory for the odds of {len(groups[0])} of the {len(parted)} texts at a time: the tests are read in {len(groups)} rounds")
-        for names in groups:   # scores are kept by test and text, so each round adds its own
-            told[0] = 0
-            core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs,
-                      *(x for n in names for x in ("--words", f"{n}={parted[n]}"))], W("logs", log), ll.env("llama-perplexity"), look=look)
+        while groups:   # scores are kept by test and text, so each round adds its own
+            names, told[0] = groups[0], 0
+            if len(names) < len(parted):
+                say(f"  memory for {len(names)} of the {len(parted)} texts at a time. Now: {', '.join(names)}")
+            try:
+                core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs,
+                          *(x for n in names for x in ("--words", f"{n}={parted[n]}"))], W("logs", log), ll.env("llama-perplexity"), look=look)
+            except core.StepFailed as e:
+                if "(exit -9)" not in str(e) or len(names) == 1:   # -9: the system stopped it, mostly for want of memory
+                    raise
+                half = (len(names) + 1) // 2
+                groups[:1] = [names[:half], names[half:]]
+                continue
             with open(W("logs", log), encoding="utf-8") as f:
                 logs.append(f.read())
+            groups.pop(0)
         with open(W("logs", log), "w", encoding="utf-8") as f:
             f.writelines(logs)
 
