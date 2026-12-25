@@ -12,6 +12,7 @@ import time
 from . import core, measure, report, text
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
+from .scripts.bits_pick import clean_ladder
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -514,6 +515,8 @@ def mixed(prices, budget):
     """{name: {weight: type}}: four whole layouts to hold the sum of the parts against. `flat` has every weight at about the same share of its bytes as the
     file asked for, `low` is one clear step harder, and `front` and `back` are `low` in one half of the model and one step up in the other.
     A model with experts gets `start` too, every weight at its biggest type: what flipped expert picks cost before anything is squeezed hard"""
+    # only types worth their room: a type that is bigger and worse than another one says nothing about files anyone would make
+    prices = {n: {x["type"]: (x["bytes"], x["err"]) for x in clean_ladder([{"type": t, "bytes": b, "err": e} for t, (b, e) in o.items()])} for n, o in prices.items()}
     full = sum(max(o.values())[0] for o in prices.values())
     share = min(budget / full, 1.0)
     at = lambda x: {n: min(o, key=lambda t: abs(o[t][0] / max(o.values())[0] - x)) for n, o in prices.items()}

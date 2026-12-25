@@ -36,12 +36,12 @@ from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STOP = 3
-TYPES = "IQ2_XXS IQ2_XS IQ2_S Q2_K IQ3_XXS IQ3_S Q3_K IQ4_XS Q4_K Q5_K Q6_K Q8_0"  
+# every type llama-quantize can write a matrix in, but three new ones that few programs can run yet: NVFP4, F8_E4M3 and PTQ1_0
+TYPES = "Q1_0 IQ1_S TQ1_0 IQ1_M IQ2_XXS TQ2_0 Q2_0 IQ2_XS IQ2_S Q2_K IQ3_XXS IQ3_S Q3_K IQ4_XS MXFP4 Q4_K IQ4_NL Q4_0 Q4_1 Q5_K Q5_0 Q5_1 Q6_K Q8_0"
 # weights and bytes of one block
 BLOCK = {
-    "F32": (1, 4), "F16": (1, 2), "BF16": (1, 2), "Q8_0": (32, 34), "Q5_0": (32, 22), "Q5_1": (32, 24), "Q4_0": (32, 18), "Q4_1": (32, 20), "IQ4_NL": (32, 18), "MXFP4": (32, 17), "Q2_0": (64, 18), "Q6_K": (256, 210), "Q5_K": (256, 176), "Q4_K": (256, 144), "Q3_K": (256, 110), "Q2_K": (256, 84), "IQ4_XS": (256, 136), "IQ3_S": (256, 110), "IQ3_XXS": (256, 98), "IQ2_S": (256, 82), "IQ2_XS": (256, 74), "IQ2_XXS": (256, 66), "IQ1_M": (256, 56), "IQ1_S": (256, 50),
+    "F32": (1, 4), "F16": (1, 2), "BF16": (1, 2), "Q8_0": (32, 34), "Q5_0": (32, 22), "Q5_1": (32, 24), "Q4_0": (32, 18), "Q4_1": (32, 20), "IQ4_NL": (32, 18), "MXFP4": (32, 17), "Q2_0": (64, 18), "Q6_K": (256, 210), "Q5_K": (256, 176), "Q4_K": (256, 144), "Q3_K": (256, 110), "Q2_K": (256, 84), "IQ4_XS": (256, 136), "IQ3_S": (256, 110), "IQ3_XXS": (256, 98), "IQ2_S": (256, 82), "IQ2_XS": (256, 74), "IQ2_XXS": (256, 66), "IQ1_M": (256, 56), "IQ1_S": (256, 50), "TQ1_0": (256, 54), "TQ2_0": (256, 66), "Q1_0": (128, 18), "NVFP4": (64, 36),
 }  # fmt: skip
-SMALL_ROWS = "Q2_0 MXFP4 IQ4_NL Q4_0 Q5_0 Q8_0"  # for rows that no 256-wide type fits
 NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses these without importance data
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
@@ -91,8 +91,7 @@ def bits(t):
 
 
 def fits(w, types):
-    out = [t for t in types if quant(t) and w % quant(t)[0] == 0]
-    return out if len([t for t in out if bits(t) < 8]) >= 2 else [t for t in SMALL_ROWS.split() if quant(t) and w % quant(t)[0] == 0]
+    return [t for t in types if quant(t) and w % quant(t)[0] == 0]
 
 
 def important(path):
@@ -557,7 +556,7 @@ def main():
             P[n].add_argument("--mix", action="append", required=True)
     for x in ("--llama", "--bin", "--out"):
         P["build"].add_argument(x, required=True)
-    P["arms"].add_argument("--also", default="", help="sizes to test besides the usual twelve, e.g. IQ1_M. None can be left out")
+    P["arms"].add_argument("--also", default="", help="types to test besides the usual ones, e.g. NVFP4. None can be left out")
     P["prices"].add_argument("--out", required=True)
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
     P["cover"].add_argument("--lines", required=True)

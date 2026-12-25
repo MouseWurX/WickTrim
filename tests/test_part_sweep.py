@@ -126,7 +126,7 @@ def test_a_cheaper_sweep_can_not_be_asked_for(sweep, monkeypatch):
         assert e.value.code == 2
     a.imatrix = ""
     stops(ps.cmd_arms, a)
-    a.imatrix, a.also = "im", "IQ1_M"   # sizes can only be added, and then they are wanted for every part
+    a.imatrix, a.also = "im", "NVFP4"   # sizes can only be added, and then they are wanted for every part
     ps.cmd_arms(a)
     stops(ps.cmd_count, a)
 
@@ -288,7 +288,7 @@ def test_a_plan_that_leaves_a_matrix_out_or_squeezes_an_untested_one_is_stopped(
     write(good)
     ps.cmd_cover(a)
     for L, why in (({n: t for n, t in good.items() if n != "output.weight"}, "leaves out"), ({**good, "blk.99.attn_q.weight": "Q4_K"}, "doesn't have"), ({**good, "mtp.head.weight": "Q8_0"}, "not tested"),
-                   ({**good, "blk.0.attn_q.weight": "IQ1_M"}, "never tested at"), ({n: t for n, t in good.items() if n != "mtp.head.weight"}, "full size too")):
+                   ({**good, "blk.0.attn_q.weight": "NVFP4"}, "never tested at"), ({n: t for n, t in good.items() if n != "mtp.head.weight"}, "full size too")):
         write(L)
         assert why in stops(ps.cmd_cover, a, capsys)
 

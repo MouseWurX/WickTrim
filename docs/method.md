@@ -50,7 +50,7 @@ though a finished file has it once. We compared both ways on Granite 3.1 1B (32 
 added up to 0.96 to 1.40 times whole layouts read the same way, and to 0.69 to 0.91 times the layouts as they really run. With the model free to pick, they added up to 1.30 to 2.37 times. On a full-size model this
 is unproven in our lab, as we have yet to test.
 
-It takes long: about 12 tests for every matrix. A model with 300 matrices needs some 3,600.
+It takes long: 24 tests for every matrix whose rows fit every type. A model with 300 matrices needs some 7,200. Three new types that few programs can run yet, NVFP4, F8_E4M3 and PTQ1_0, are not tested and not used.
 
 **Check.** The summed prices are held against four whole layouts: every part squeezed about as hard as the file asked for, every part one step harder, and that harder step in only the front or only the back half.
 Here the model picks its experts itself, as a finished file does, and a fifth layout, all parts at 8 bits, shows what flipped picks cost once. If the sums are off by more than 1.5
