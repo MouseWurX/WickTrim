@@ -317,10 +317,9 @@ def main():
         arms = [l.rstrip("\n").split("\t") for l in f if l.strip()]
     if any("_exps." in n for _, n, _ in arms):
         cant("it has experts, and their picks must be held")
-    done = set()
-    if os.path.isfile(a.out):
-        with open(a.out, encoding="utf-8") as f:
-            done = {tuple(l.split("\t")[:2]) for l in f}
+    from part_sweep import mend
+
+    done = mend(a.out)
     t0 = time.time()
     try:
         model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.float32).eval()

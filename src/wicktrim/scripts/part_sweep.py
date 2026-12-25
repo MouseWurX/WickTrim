@@ -178,6 +178,23 @@ def read_scores(path):
     return out
 
 
+def mend(path):
+    """a reader that is killed can leave half a line, or a score without its pieces. Before the next one adds to the files, only the tests that are whole in both
+    stay; the others are read again. part_sweep.cpp does the same. Returns {(arm, text)} of what is there"""
+    rows = []
+    for p, fields in ((path, 7), (path + ".pieces", 4)):
+        lines = open(p, encoding="utf-8", newline="").read().split("\n")[:-1] if os.path.exists(p) else []   # what follows the last line end is half a line
+        rows.append({tuple(f[:2]): l for l in lines if len(f := l.split("\t")) == fields})
+    both = [k for k in rows[0] if k in rows[1]]
+    for p, r in zip((path, path + ".pieces"), rows):
+        now = "".join(r[k] + "\n" for k in both)
+        if os.path.exists(p) and open(p, encoding="utf-8", newline="").read() != now:
+            with open(p + ".part", "w", encoding="utf-8", newline="") as f:
+                f.write(now)
+            os.replace(p + ".part", p)
+    return set(both)
+
+
 def above(score, noise):
     """{text: KLD over what reading the unchanged model in other batches gives}. Noise never counts as nothing"""
     return {t: max(k - noise.get(t, (0, 0))[0], 0.05 * noise.get(t, (0, 0))[0], 0.0) for t, (k, _) in score.items()}

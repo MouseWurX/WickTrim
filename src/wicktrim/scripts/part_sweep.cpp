@@ -289,6 +289,30 @@ static score read_text(llama_context * ctx, text & t, int batch, int nv, int thr
     return r;
 }
 
+// A reader that is killed can leave half a line, or a score without its pieces. Only the tests that are whole in both files stay, before anything
+// is added; the others are read again (part_sweep.py: mend). Returns "arm TAB text" of what is there
+static std::set<std::string> mend(const std::string & path) {
+    std::vector<std::pair<std::string, std::string>> rows[2]; std::set<std::string> have[2], both; std::string was[2];
+    const std::string p[2] = { path, path + ".pieces" }; const int tabs[2] = { 6, 3 };
+    for (int k = 0; k < 2; k++) {
+        std::ifstream f(p[k], std::ios::binary); std::stringstream s; s << f.rdbuf(); was[k] = s.str();
+        for (size_t a = 0, e; (e = was[k].find('\n', a)) != std::string::npos; a = e + 1) {
+            const std::string l = was[k].substr(a, e - a);
+            if (std::count(l.begin(), l.end(), '\t') != tabs[k]) continue;
+            const std::string key = l.substr(0, l.find('\t', l.find('\t') + 1));
+            if (have[k].insert(key).second) rows[k].push_back({ key, l });
+        }
+    }
+    for (auto & x : have[0]) if (have[1].count(x)) both.insert(x);
+    for (int k = 0; k < 2; k++) {
+        std::string now; for (auto & r : rows[k]) if (both.count(r.first)) now += r.second + "\n";
+        if (now == was[k]) continue;
+        { std::ofstream f(p[k] + ".part", std::ios::binary); f << now; f.flush(); if (!f) die("can't write " + p[k]); }
+        if (rename((p[k] + ".part").c_str(), p[k].c_str())) die("can't write " + p[k]);
+    }
+    return both;
+}
+
 // a .words file: see words.py
 static text words_from(const std::string & name, const std::string & path) {
     text t; t.name = name; char m[8];
@@ -360,8 +384,7 @@ int main(int argc, char ** argv) {
           if (arms.empty() || arms.back().name != n) { if (!seen_arm.insert(n).second) die("arm " + n + " comes twice"); arms.push_back({n, {}}); }
           arms.back().items.push_back({t, p}); if (p[0] != '@') files.insert(p);
       } }
-    std::set<std::string> done;
-    { std::ifstream f(out); std::string l; while (std::getline(f, l)) { std::stringstream s(l); std::string a, b; std::getline(s, a, '\t'); std::getline(s, b, '\t'); done.insert(a + "\t" + b); } }
+    std::set<std::string> done; if (!out.empty()) done = mend(out);
 
     llama_log_set([](ggml_log_level l, const char * s, void *) { if (l >= GGML_LOG_LEVEL_WARN && l != GGML_LOG_LEVEL_CONT) fputs(s, stderr); }, nullptr);
     ggml_backend_load_all(); llama_backend_init();

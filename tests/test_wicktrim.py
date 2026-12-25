@@ -206,6 +206,18 @@ def test_a_killed_reader_goes_on_after_its_last_test(tmp_path):
     assert len(tries) == 1
 
 
+def test_half_a_line_of_a_killed_reader_is_read_again(tmp_path):
+    from wicktrim.scripts import part_sweep
+    f, g = tmp_path / "sweep.tsv", tmp_path / "sweep.tsv.pieces"
+    row, piece = "{}\twiki\t0.1\t0.01\t99\t10\t1\n", "{}\twiki\t0.1 0.2\t0.3\n"
+    f.write_text(row.format("a") + row.format("b") + row.format("c") + "d\twiki\t0.0002"), g.write_text(piece.format("a") + piece.format("b") + "c\twi")
+    assert part_sweep.mend(str(f)) == {("a", "wiki"), ("b", "wiki")}
+    assert f.read_text() == row.format("a") + row.format("b") and g.read_text() == piece.format("a") + piece.format("b")
+    f.write_text(f.read_text() + "x\twiki\t0.0002one|y\twiki\t0.1\t0.01\t99\t10\t1\n")   # two rows glued into one
+    assert part_sweep.mend(str(f)) == {("a", "wiki"), ("b", "wiki")} and "one|y" not in f.read_text()
+    assert part_sweep.mend(str(tmp_path / "none.tsv")) == set()
+
+
 def test_texts_are_read_in_rounds_that_fit_in_memory():
     need = {"wiki": 3, "code": 3, "math": 2, "tools": 9}
     assert make.together(need, 100) == [["wiki", "code", "math", "tools"]] == make.together(need, float("inf"))
