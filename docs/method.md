@@ -54,7 +54,11 @@ start. Before the rest is run, its first eight tests are done over in llama.cpp 
 ([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. On a processor llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits.
 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
-decide alone. The plan has to win on all of them.
+decide alone.
+
+**The plan has to win on every text,** and the lowest sum can lose one of them while it is far ahead on the rest. So the planner sums up the same tests for each rival's file too, by the types that file uses. If the plan isn't foretold to
+drift at least 10% less than the closest rival on every text, the texts where it leads least get more weight and it plans again, up to 40 times, and the plan with the best worst text is kept. This only steers the plan. Whether it wins is still
+measured afterwards, on other text, against the rivals' finished files. A rival with a type we don't test can't be foretold; the planner says so and goes by the sum.
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,
 though a finished file has it once. We compared both ways on Granite 3.1 1B (32 experts, 42 matrices of six layers at Q4_K, on a processor, 600 words of each text). With the picks held, the single tests

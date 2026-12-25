@@ -340,3 +340,27 @@ def test_a_plan_squeezed_harder_than_the_check_went_is_stopped(sweep, capsys):
     open(a.lines, "w").write("".join(f"^{n}$=Q4_K\n" for n in ps.own_prices(a)[1]) + "^mtp.head.weight$=BF16\n^odd.weight$=BF16\n")
     assert "only held" in stops(ps.cmd_cover, a, capsys)
     assert math.isfinite(d["far"])
+
+
+def test_a_plan_that_would_lose_one_text_gives_that_text_more_bytes():
+    """the mean is best with every byte in `a`, and then `pictures` loses to the rival"""
+    size = {"Q4_K": 100, "Q8_0": 200}
+    B = {"wiki": {"a": {"Q4_K": 1.0, "Q8_0": 0.1}, "b": {"Q4_K": 0.0, "Q8_0": 0.0}}, "pictures": {"a": {"Q4_K": 0.5, "Q8_0": 0.4}, "b": {"Q4_K": 0.6, "Q8_0": 0.1}}}
+    err = {n: {t: (size[t], sum(B[x][n][t] for x in B) / 2) for t in size} for n in "ab"}
+    W = dict.fromkeys(B, 1.0)
+    picked = lambda parts: {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts}
+    assert picked(plain_plan.plan(err, 300)[0]) == {"a": "Q8_0", "b": "Q4_K"}
+    parts, used, share = plain_plan.ahead_everywhere(err, 300, B, W, {"wiki": 1.5, "pictures": 0.8})
+    assert picked(parts) == {"a": "Q4_K", "b": "Q8_0"} and used == 300
+    assert share["wiki"] == pytest.approx(1 / 1.5) and share["pictures"] == pytest.approx(0.75)
+    # far ahead everywhere already: the plan stays the one with the lowest sum
+    parts, _, share = plain_plan.ahead_everywhere(err, 300, B, W, {"wiki": 9.0, "pictures": 9.0})
+    assert picked(parts) == {"a": "Q8_0", "b": "Q4_K"}
+
+
+def test_a_rival_is_foretold_from_the_tests_of_its_types(monkeypatch):
+    B = {"wiki": {"a": {"Q4_K": 1.0, "Q8_0": 0.1}, "b": {"Q4_K": 0.3}}}
+    held = {"r": {"a": (32, 2, 2, "Q8_0"), "norm": (32, 1, 1, "F32")}, "eye": {"b": (32, 2, 2, "Q4_K")}, "odd": {"b": (32, 2, 2, "Q8_0")}}
+    monkeypatch.setattr(ps, "tensors", held.get)
+    assert plain_plan.foretold_by_text(B, ["r", "eye"]) == {"wiki": pytest.approx(0.4)}
+    assert plain_plan.foretold_by_text(B, ["r", "odd"]) == "b at Q8_0"
