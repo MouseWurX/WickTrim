@@ -46,7 +46,7 @@ NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses the
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
 TILT = 2.0  # how far the two halves of the layers may be priced apart and still be put right. Not a setting
-TEXTS = ("wiki", "code")  # every test is read on both, or it does not count. More can be asked for, never fewer
+TEXTS = ("wiki", "code", "medicine", "science", "math", "tools")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
@@ -211,7 +211,7 @@ def read_err(paths):
 
 
 def wanted(a):
-    """the texts that every test must be read on: Wikipedia and code always, and what else the sweep was asked for (your own prompts). Never worked out
+    """the texts that every test must be read on: all of TEXTS always, and what else the sweep was asked for (your own prompts). Never worked out
     from the scores: a text that is missing from all of them would then not be missed"""
     p = os.path.join(a.dir, "sweep.json")
     return {*TEXTS, *(json.load(open(p, encoding="utf-8")).get("texts", ()) if os.path.exists(p) else ())}

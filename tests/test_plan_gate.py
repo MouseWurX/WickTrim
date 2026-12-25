@@ -63,7 +63,7 @@ def test_only_the_plan_that_passed_may_go_on(model):
     assert require(g, a)[0] == pg.STOP
 
 
-@pytest.mark.parametrize("what", ["a missing test", "no gate", "no rival", "not beaten", "beaten on wiki only", "another size", "no code", "no trial", "a bad trial", "written in by hand", "another table", "no check"])
+@pytest.mark.parametrize("what", ["a missing test", "no gate", "no rival", "not beaten", "beaten on wiki only", "another size", "no code", "no medicine", "a trial without math", "no trial", "a bad trial", "written in by hand", "another table", "no check"])
 def test_what_is_missing_stops_it(model, what):
     d, ref = model
     g, a = passed(d, ref, "Q5_0")
@@ -80,7 +80,8 @@ def test_what_is_missing_stops_it(model, what):
     else:
         edit(g.path, {"no rival": lambda x: x["judge"].update(rivals={}), "not beaten": lambda x: x["judge"]["rivals"]["other"]["scores"].update(wiki=[0.08, 0], code=[0.08, 0]),
                       "beaten on wiki only": lambda x: x["judge"]["rivals"]["other"]["scores"].update(code=[0.07, 0]), "another size": lambda x: x["judge"]["rivals"]["other"].update(bytes=900),
-                      "no code": lambda x: (x["judge"]["ours"].pop("code"), x["judge"]["rivals"]["other"]["scores"].pop("code")), "no trial": lambda x: x.pop("trial"),
+                      "no code": lambda x: (x["judge"]["ours"].pop("code"), x["judge"]["rivals"]["other"]["scores"].pop("code")), "no medicine": lambda x: (x["judge"]["ours"].pop("medicine"), x["judge"]["rivals"]["other"]["scores"].pop("medicine")),
+                      "no trial": lambda x: x.pop("trial"), "a trial without math": lambda x: (x["trial"]["rounded"].pop("math"), x["trial"]["ordinary"].pop("math")),
                       "a bad trial": lambda x: x["trial"]["rounded"].update(code=[0.07, 0]),
                       "written in by hand": lambda x: x.update(judge={"pass": True}, trial={"pass": True}, override={"reason": "the owner wants this one"})}[what])
     rc, said = require(g, a, {"GATE_OVERRIDE": "the owner wants this one", "GO_ON": "1", "KC_SMALL": "1"})

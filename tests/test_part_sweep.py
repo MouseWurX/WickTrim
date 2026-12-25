@@ -43,7 +43,7 @@ def sweep(tmp_path, monkeypatch):
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
 
-    def write(out=(), texts=("wiki", "code"), extra=""):
+    def write(out=(), texts=ps.TEXTS, extra=""):
         with open(tmp_path / "sweep.tsv", "w") as f:
             f.write("(again)\twiki\t0\t0\n(again)\tcode\t0\t0\n")
             for k, n, t in tests:
@@ -71,7 +71,7 @@ def real(a, factor=0.7, wrong=()):
     with open(os.path.join(a.dir, "mixes-scores.tsv"), "w") as f:
         for k, L in plans.items():
             v = factor * sum(true_cost(n, t) for n, t in L.items())
-            f.writelines(f"{k}\t{x}\t{v * (30 if k in wrong else 1)}\t0\n" for x in ("wiki", "code"))
+            f.writelines(f"{k}\t{x}\t{v * (30 if k in wrong else 1)}\t0\n" for x in ps.TEXTS)
             p = os.path.join(a.dir, k + ".lines")
             open(p, "w").write("".join(f"^{n}$={t}\n" for n, t in L.items()))
             a.mix.append(f"{k}={p}")
@@ -117,12 +117,12 @@ def test_one_missing_test_stops_everything(sweep, how, capsys):
     assert e.value.code == ps.STOP and not os.path.exists(os.path.join(a.dir, "types.txt"))
 
 
-@pytest.mark.parametrize("gone", ["wiki", "code", "yours"])
+@pytest.mark.parametrize("gone", [*ps.TEXTS, "yours"])
 def test_a_whole_text_missing_stops_everything(sweep, gone, capsys):
     """found by the repository's owner: every test there, but none of them on one text, used to count as tested. The scores can't say what is missing from all of them"""
     T, a, tests, write = sweep
     a.texts = ["yours"]; ps.cmd_arms(a)
-    texts = ("wiki", "code", "yours")
+    texts = (*ps.TEXTS, "yours")
     write(texts=texts); ps.cmd_prices(a); real(a)
     capsys.readouterr()
     write(texts=[x for x in texts if x != gone])
@@ -193,7 +193,7 @@ def tilted(a, tilt, code=None):
     plans = {"flat": lambda n: "IQ3_XXS", "low": lambda n: "Q2_K", "front": lambda n: "Q2_K" if n in first else "IQ4_XS", "back": lambda n: "IQ4_XS" if n in first else "Q2_K"}
     with open(os.path.join(a.dir, "mixes-scores.tsv"), "w") as f:
         for k, t in plans.items():
-            for x in ("wiki", "code"):
+            for x in ps.TEXTS:
                 by = code if x == "code" and code else tilt
                 f.write(f"{k}\t{x}\t{sum(true_cost(n, t(n)) * (by if n in first else 1) for n in P)}\t0\n")
             p = os.path.join(a.dir, k + ".lines")
@@ -235,7 +235,7 @@ def test_the_whole_model_decides_between_the_plans(sweep, capsys):
 
     def measured(**factor):
         with open(os.path.join(a.dir, "plans-scores.tsv"), "w") as f:
-            f.writelines(f"{k}\t{x}\t{factor[k[-1] and 'p' + k[-1]] * sum(true_cost(n, t) for n in P)}\t0\n" for k, t in kinds.items() for x in ("wiki", "code"))
+            f.writelines(f"{k}\t{x}\t{factor[k[-1] and 'p' + k[-1]] * sum(true_cost(n, t) for n in P)}\t0\n" for k, t in kinds.items() for x in ps.TEXTS)
         a.prices = [one, one + ".righted"]
     chosen = lambda: json.load(open(os.path.join(a.dir, "chosen.json")))
     measured(p1=1.3, p2=1.3); ps.cmd_choose(a)
@@ -250,7 +250,7 @@ def test_the_two_readers_must_agree(sweep, capsys):
     _, a, tests, _ = sweep
     def again(f):
         with open(os.path.join(a.dir, "agree.tsv"), "w") as o:
-            o.writelines(f"{k}\t{x}\t{true_cost(n, t[1:]) * f}\t0\n" for k, n, t in tests[:8] if not n.startswith("mtp") for x in ("wiki", "code"))
+            o.writelines(f"{k}\t{x}\t{true_cost(n, t[1:]) * f}\t0\n" for k, n, t in tests[:8] if not n.startswith("mtp") for x in ps.TEXTS)
     again(1.05); ps.cmd_agree(a)
     again(1.3)
     assert "APART" in stops(ps.cmd_agree, a, capsys)
@@ -268,7 +268,7 @@ def test_a_plan_from_half_the_text_is_tried_on_the_other(sweep):
     assert plain_plan.halves_apart(a, budget) is None
     def pieces(f):
         with open(os.path.join(a.dir, "sweep.tsv.pieces"), "w") as o:
-            o.writelines(f"{k}\t{x}\t" + " ".join(repr(true_cost(n, t[1:]) / 4 * f(n, i)) for i in range(4)) + "\t0.1\n" for k, n, t in tests for x in ("wiki", "code"))
+            o.writelines(f"{k}\t{x}\t" + " ".join(repr(true_cost(n, t[1:]) / 4 * f(n, i)) for i in range(4)) + "\t0.1\n" for k, n, t in tests for x in ps.TEXTS)
     pieces(lambda n, i: 1)
     assert plain_plan.halves_apart(a, budget) == pytest.approx(0)
     pieces(lambda n, i: 50 if i % 2 == ("attn" in n) else 1)
@@ -299,8 +299,8 @@ def test_a_model_with_experts_pays_for_flipped_picks_once(sweep, monkeypatch, ca
     f = os.path.join(a.dir, "mixes-scores.tsv")
     rows = [l.split("\t") for l in open(f)]
     with open(f, "w") as o:
-        o.writelines(f"{k}\t{x}\t{float(v) + 5}\t0\n" for k, _, v, _ in rows for x in ("wiki", "code"))
-        o.writelines(f"start\t{x}\t{ps.foretold(P, top) + 5}\t0\n" for x in ("wiki", "code"))
+        o.writelines(f"{k}\t{x}\t{float(v) + 5}\t0\n" for k, _, v, _ in rows for x in ps.TEXTS)
+        o.writelines(f"start\t{x}\t{ps.foretold(P, top) + 5}\t0\n" for x in ps.TEXTS)
     ps.cmd_check(a)
     d = json.load(open(os.path.join(a.dir, "check.json")))
     assert d["once"] == pytest.approx(5) and d["factors"][0] == pytest.approx(0.7, rel=0.01)

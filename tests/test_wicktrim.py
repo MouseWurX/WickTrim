@@ -75,6 +75,62 @@ def test_blend_spans():
     assert sp[-1][1] == len(t) >= 6000 and all(a[1] == b[0] for a, b in zip(sp, sp[1:]))
 
 
+def test_chats_get_their_share():
+    chats = [[(f"<ask{i}>" * 10, f"say{i}" * 40), ("<more>", "end")] for i in range(50)]
+    t, sp = text.blend([], "x" * 90000, chars=60000, turn={"before": "<", "after": ">"}, chats=chats, share=6)
+    assert all(a[1] == b[0] for a, b in zip(sp, sp[1:])) and sp[-1][1] == len(t)
+    chatted = len(t) - t.count("x") - 2 * t.count("<" + "x")
+    assert 0.12 < chatted / len(t) < 0.22 and "<more>end<" in t   # a chat stays in one piece
+    assert {w for a, b, w in sp if t[a:b].startswith("<ask")} == {0.0} and {w for a, b, w in sp if t[a:b].startswith("say")} == {1.0}
+
+
+ARTICLE = """==== Front
+J Test
+A. Person, Some Street 1
+==== Body
+Abstract
+""" + "We measured it. " * 60 + """
+Methods
+""" + "Then again. " * 60 + """
+References
+1. Somebody else, 2020
+"""
+
+
+def test_an_article_is_cut_to_its_own_words(tmp_path, monkeypatch):
+    t = text.article(ARTICLE)
+    assert t.startswith("Abstract") and "Methods" in t and "Person" not in t and "Somebody" not in t
+    b = ARTICLE.encode()
+    one = (("PMC1.1", __import__("hashlib").md5(b).hexdigest()),)
+    monkeypatch.setattr(text, "PAPERS", {"medicine": dict.fromkeys(("train", "valid", "test"), one)})
+    p = text.papers(str(tmp_path), "medicine", get=lambda u: b)
+    assert (tmp_path / "medicine-test.txt").read_text() == t and set(p) == {"train", "valid", "test"}
+    assert text.papers(str(tmp_path), "medicine", get=None) == p   # read once
+    os.remove(p["test"])
+    with pytest.raises(SystemExit, match="not the article"):
+        text.papers(str(tmp_path), "medicine", get=lambda u: b + b"!")
+
+
+def test_no_source_is_in_two_parts():
+    for d in (text.CODE, text.MATH, *text.PAPERS.values()):
+        assert len({x[0] for part in d.values() for x in part}) == sum(map(len, d.values())) and all(d[s] for s in ("train", "valid", "test"))
+    articles = [x[0] for d in text.PAPERS.values() for part in d.values() for x in part]
+    assert len(articles) == len(set(articles))
+
+
+def test_no_function_is_in_two_parts(tmp_path):
+    chat = lambda *names: {"tools": json.dumps([{"type": "function", "function": {"name": n}} for n in names]),
+                           "conversations": [{"from": "system", "value": "s"}, {"from": "human", "value": "q"}, {"from": "gpt", "value": '<tool_call>\n{"name": "%s", "arguments": {}}\n</tool_call>' % names[0]}]}
+    data = [chat(f"job{chr(97 + i % 26)}{i // 26}x") for i in range(60) for _ in range(9)] + [chat(f"job{chr(97 + i)}0x", f"job{chr(98 + i)}0x") for i in range(20)]
+    data.append({**chat("quiet"), "conversations": [{"from": "human", "value": "q"}, {"from": "gpt", "value": "no call"}]})
+    p = text.tools(str(tmp_path), get=lambda u: json.dumps(data))
+    got = {s: json.load(open(f)) for s, f in p.items()}
+    names = {s: {x["function"]["name"] for c in cs for x in c["tools"]} for s, cs in got.items()}
+    assert all(names.values()) and not names["train"] & names["test"] and not names["valid"] & names["test"] and not names["train"] & names["valid"]
+    one = [c["tools"][0]["function"]["name"] for c in got["test"] if len(c["tools"]) == 1]
+    assert max(map(one.count, one)) == 5 and got["test"][0]["messages"][0] == {"role": "user", "content": "q"} and "quiet" not in str(got)
+
+
 def test_an_old_score_is_not_used_for_a_new_file(tmp_path, monkeypatch):
     ran, f = [], tmp_path / "plan.gguf"
 
@@ -119,7 +175,7 @@ def test_the_last_test_uses_the_checks_scores(tmp_path, monkeypatch):
     assert measure.kld(ll, "ref", "text", {"a": "x"}, str(tmp_path), 1, 512, "u", {"a": {"kld": 1}}) == {"a": {"kld": 1}} and not read
 
 
-def test_one_more_text_costs_only_its_own_tests(tmp_path):
+def test_tests_on_other_words_go(tmp_path):
     f, d = tmp_path / "sweep.tsv", str(tmp_path)
     def fill():
         for x in (f, tmp_path / "sweep.tsv.pieces"):
@@ -213,12 +269,12 @@ def test_failed_script_shows_its_log(tmp_path):
 
 @pytest.mark.parametrize("word", list(report.WORDS))
 def test_report(tmp_path, word):
-    res = result(.1, .2)
+    res = {**result(.1, .2), "medicine": result(.1, .2)["test"]}
     i = dict(model="a/b", size="IQ3_XXS", beat=None, perplexity={"wiki": 32.0, "code": 3.0}, warnings=["reads wiki badly"], file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
-             count=["Tested at every size: 3 of 3 parts (36 of 36 tests)"], gate={"against": "stock IQ3_XXS"}, rounding={"used": False}, text={"answers": 0}, llama_cpp="abc", sha256="0")
+             count=["Tested at every size: 3 of 3 parts (36 of 36 tests)"], gate={"against": "stock IQ3_XXS"}, rounding={"used": True, "texts": {"math": {"plan": {"kld": .3}, "rounded": {"kld": .2}}}}, text={"answers": 0}, llama_cpp="abc", sha256="0")
     report.write(str(tmp_path), i)
     t = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert report.WORDS[word] in t and "3 of 3 parts" in t and "Warning: reads wiki badly." in t and "stock IQ3_XXS" in t and "| WickTrim | 1.00 GB | 0.1000" in t and json.loads((tmp_path / "report.json").read_text())["verdict"] == word
+    assert report.WORDS[word] in t and "3 of 3 parts" in t and "Warning: reads wiki badly." in t and "stock IQ3_XXS" in t and "| WickTrim | 1.00 GB | 0.1000" in t and "## Test: medicine" in t and "math 0.3000 and 0.2000" in t and json.loads((tmp_path / "report.json").read_text())["verdict"] == word
 
 
 def test_gguf_input_is_refused(tmp_path):
@@ -454,6 +510,7 @@ def test_a_win_on_prose_does_not_hide_a_loss_on_code():
     res = result(0.10, 0.20)
     assert measure.verdict({**res, "code": {"WickTrim": R(0.05), "stock IQ3_XXS": R(0.09)}})[0] == "better"
     assert measure.verdict({**res, "code": {"WickTrim": R(0.09), "stock IQ3_XXS": R(0.09)}})[0] == "better"
+    assert measure.verdict({**res, "medicine": {"WickTrim": R(0.12), "stock IQ3_XXS": R(0.09)}})[0] == "worse"   # one bad subject is enough
     word, why = measure.verdict({**res, "code": {"WickTrim": R(0.12), "stock IQ3_XXS": R(0.09)}})
     assert word == "worse" and any("on code" in w and "further" in w for w in why)
 

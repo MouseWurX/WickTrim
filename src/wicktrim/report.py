@@ -2,6 +2,8 @@
 import json
 import os
 
+from .text import KINDS
+
 WORDS = {"better": "Closer to the full model than every other file it was tested against.",
          "slower": "Closer to the full model than every other file it was tested against, but it writes at under 90% of the speed of one of them.",
          "tie": "No clear difference from another file it was tested against. Use the stock file: it is the safer pick.",
@@ -30,24 +32,25 @@ def write(folder, i):
          "", f"**{WORDS[i['verdict']]}**", ""] + [f"- {w[0].upper()}{w[1:]}" for w in i["why"]]
     if not i["beat"]:
         L += ["", "Only llama.cpp's own files were tested against. Whether it is closer than other makers' files is not known: name one with `--beat`."]
-    L += ["", "## Test: wikitext-2", "", *table(i["results"]["test"], i)]
-    if i["results"].get("code"):
-        L += ["", "## Test: source code that nothing was planned on", "", *table(i["results"]["code"], i)]
+    L += ["", "Nothing below was read before the test: not for the importance matrix, not for the prices, not for the rounding.", "", "## Test: Wikipedia (wikitext-2)", "", *table(i["results"]["test"], i)]
+    for n, said in KINDS.items():
+        if i["results"].get(n):
+            L += ["", f"## Test: {said}", "", *table(i["results"][n], i)]
     if i["results"].get("yours"):
         L += ["", "## Test: the model's own answers to prompts that were held back", "", *table(i["results"]["yours"], i)]
     L += ["", "KLD is how far the file's next-word odds are from the full model's. It does not say how well the file does a job; test that on your own work.",
           "", "## What was done", "",
-          f"- Text read: {'wikitext-2 and source code' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2 and source code'}{", inside the model" + chr(39) + "s own chat turn, as is every text it was tested on" if t.get('turn') else ''}.",
+          f"- Text read: {str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with ' if t['answers'] else ''}text on {', '.join(KINDS.values())}{", inside the model" + chr(39) + "s own chat turn, as is every text it was tested on" if t.get('turn') else ''}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
     L += ["- Before the plan, every part of the model was squeezed alone at every size and tested:", "", *(f"  - {x}" for x in i["count"]), "",
-          f"- Before the rounding, the plan was held against these finished files on text that nothing was planned on, code included, and was closer: {i['gate']['against']}."]
+          f"- Before the rounding, the plan was held against these finished files on new text of every kind, and was closer: {i['gate']['against']}."]
     L += [f"- The plan as a whole model, against what its parts foretold: {x}." for x in i.get("forecast", [])]
     if i.get("apart") is not None:
         L.append(f"- Planned from half of the test text, it would be {i['apart']:.1%} worse on the other half than a plan made for that.")
     L.append("- The full model's own perplexity on the texts behind the prices: " + ", ".join(f"{n} {p:.1f}" for n, p in i["perplexity"].items()) + ". Over 25 means that it reads them badly, as small models do.")
     L += [f"- Warning: {w}." for w in i["warnings"]]
     if rd["used"]:
-        L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after on Wikipedia text, {rd['code']['plan']['kld']:.4f} before, {rd['code']['rounded']['kld']:.4f} after on code.")
+        L.append(f"- Better rounding was used: KLD before and after: " + ", ".join(f"{KINDS[n]} {x['plan']['kld']:.4f} and {x['rounded']['kld']:.4f}" for n, x in rd["texts"].items()) + ".")
     else:
         L.append(f"- Better rounding was not used: {rd.get('why', 'it did not lower the KLD')}.")
     L += [f"- llama.cpp {i['llama_cpp']}.", f"- sha256 `{i['sha256']}`", "", "Credits: see CREDITS.md in the WickTrim repository. The model's own licence still applies to this file.", ""]

@@ -2,9 +2,11 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 
 from . import core
+from .text import KINDS
 
 # the types iq_round.py works on
 ROUNDS = {"IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K"}
@@ -99,7 +101,7 @@ FIX = {"parts": "run it again: the tests that are there are kept, and only the m
 
 def plain(why):
     """plan_gate's lines in the words of the report"""
-    return [w.replace("wiki:", "Wikipedia:").replace(" MORE ", " more ") for w in why]
+    return [re.sub(r"\b(" + "|".join(KINDS) + "):", lambda m: KINDS[m[1]] + ":", w).replace(" MORE ", " more ") for w in why]
 
 
 def reasons(d, rival):

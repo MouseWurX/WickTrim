@@ -8,6 +8,7 @@ import re
 import shutil
 import sys
 import time
+from math import prod
 
 from . import core, measure, report, text
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
@@ -25,8 +26,8 @@ STEPS = ("get the model", "convert to GGUF", "8-bit copy", "text to read", "meas
 FOREIGN = 25   # perplexity. Hy4.1 flash reads raw Wikipedia at 32, and 6 inside a chat turn: every small change moved its odds there, and the parts didn't add up
 APART = 0.25   # how much worse a plan from half of the test text may be on the other half before the report warns
 # (words a piece, pieces) of the texts every part is tested on: many short pieces, because one odd passage can hold most of a text's error. Answers to
-# prompts need room for the prompt. Then what plans and finished files are scored on
-PIECE, TALK, JUDGE, PROBE = (384, 6), (768, 3), (2048, 32), (2048, 16)
+# prompts need room for the prompt, and chats with tool calls for the list of functions, which doesn't count. Then what plans and finished files are scored on
+PIECE, TALK, CALLS, JUDGE, PROBE = (384, 6), (768, 3), (768, 6), (2048, 32), (2048, 16)
 
 
 class Steps:
@@ -80,7 +81,7 @@ def keep_going(read, scores, say):
 
 
 def same_words(sweep, now):
-    """tests on other words say nothing about these: they go. Those on a text that is still the same stay, so one more text costs only its own tests"""
+    """tests on other words, of another model or with another importance matrix say nothing about these: they go. now: {text: what its tests hang on}"""
     p, scores = os.path.join(sweep, "words.json"), os.path.join(sweep, "sweep.tsv")
     old = {}
     if os.path.isfile(p):
@@ -195,11 +196,13 @@ def make(a, say=print, tell=None):
     step("8-bit copy", [], [frame], lambda: quant(ref, frame, "Q8_0", log="q8"))
 
     # the text
-    wiki, code = text.wikitext(a.text or W("text")), text.code(a.text or W("text"))
+    kinds = text.every(a.text or W("text"))
     read, spans, held, cut = W("read.txt"), W("read.spans.json"), W("held-back.json"), lambda n: W("words", n + ".words")
     made_by = [sha256(core.script(x))[:12] for x in ("part_sweep.cpp", "part_sweep.py", "part_read.py", "words.py")]   # a newer WickTrim builds its own reader and prices; finished tests are kept
     reader = ll.reader = W("part_sweep-" + made_by[0])
     part = lambda what, *x, ok=(0,): core.python("part_sweep.py", [what, *x], W("logs", f"sweep-{what}.log"), ll.env(), ok=ok)
+
+    prose = [n for n in kinds if n != "tools"]   # chats are written by the model's template already
 
     def perplexity(log):
         with open(W("logs", log), encoding="utf-8") as f:
@@ -212,11 +215,11 @@ def make(a, say=print, tell=None):
             turn = json.load(f)
         if turn:
             for how, x in (("raw", []), ("turn", ["--turn", W("turn.json")])):
-                core.python("words.py", ["cut", "--model", hf, "--out", W("words", how), *x, *(f"{n}={t['valid']}:{PIECE[0]}:{PIECE[1]}" for n, t in (("wiki", wiki), ("code", code)))], W("logs", f"words-{how}.log"), ll.env())
-            core.run([reader, "--ref", exact, "--threads", jobs, *(x for how in ("raw", "turn") for n in ("wiki", "code") for x in ("--words", f"{n}-{how}={W('words', how, n + '.words')}"))], W("logs", "turn-or-raw.log"), ll.env("llama-perplexity"))
+                core.python("words.py", ["cut", "--model", hf, "--out", W("words", how), *x, *(f"{n}={kinds[n]['valid']}:{PIECE[0]}:{PIECE[1]}" for n in prose)], W("logs", f"words-{how}.log"), ll.env())
+            core.run([reader, "--ref", exact, "--threads", jobs, *(x for how in ("raw", "turn") for n in prose for x in ("--words", f"{n}-{how}={W('words', how, n + '.words')}"))], W("logs", "turn-or-raw.log"), ll.env("llama-perplexity"))
             p = perplexity("turn-or-raw.log")
-            say("  the full model's perplexity on plain text, and inside its own chat turn: " + ", ".join(f"{n} {p[n + '-raw']} and {p[n + '-turn']}" for n in ("wiki", "code")))
-            if p["wiki-turn"] * p["code-turn"] > 1.2 * p["wiki-raw"] * p["code-raw"]:
+            say("  the full model's perplexity on plain text, and inside its own chat turn: " + ", ".join(f"{n} {p[n + '-raw']} and {p[n + '-turn']}" for n in prose))
+            if prod(p[n + "-turn"] / p[n + "-raw"] for n in prose) > 1.1 ** len(prose):
                 turn = None
         return turn
 
@@ -224,17 +227,20 @@ def make(a, say=print, tell=None):
         if not os.path.isfile(reader):
             part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader)
         shutil.rmtree(W("words"), ignore_errors=True)
-        turn, both = chat_turn(), []
-        for t in (wiki, code):
-            with open(t["train"], encoding="utf-8") as f:
-                both.append(f.read())
-        plain = text.turns(both, 4000, chunks * ctx * 6)
+        turn, all_of = chat_turn(), []
+        for n in prose:
+            with open(kinds[n]["train"], encoding="utf-8") as f:
+                all_of.append(f.read())
+        plain = text.turns(all_of, 4000, chunks * ctx * 6)
+        core.python("words.py", ["chats", "--model", hf, "--out", W("chats.json"), kinds["tools"]["train"]], W("logs", "chats.log"), ll.env())
+        with open(W("chats.json"), encoding="utf-8") as f:
+            chats = json.load(f)
         use, back = text.split_prompts(prompts)
         pairs, kept = [], []
         if prompts:
             with text.Server(ll["llama-server"], frame, W("logs", "server.log"), ll.env("llama-server")) as s:
                 pairs, kept = text.answers(s, use, say=say), text.answers(s, back, say=say)
-        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn)
+        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn, chats=chats, share=len(kinds))
         with open(read, "w", encoding="utf-8", newline="") as f:
             f.write(t)
         with open(spans, "w", encoding="utf-8") as f:
@@ -247,13 +253,13 @@ def make(a, say=print, tell=None):
         at = lambda name, path, size: f"{name}={path}:{size[0]}:{size[1]}"
         long = lambda p: sum(len(q) + len(x) for q, x in p) // 3   # about 3 to 4 letters a word piece
         core.python("words.py", ["cut", "--model", hf, "--out", W("words"), *(["--turn", W("turn.json")] if turn else []),
-                                 *(at(f"{n}-{s}", t[s if s == "test" else "valid"], size) for n, t in (("wiki", wiki), ("code", code)) for s, size in (("parts", PIECE), ("probe", PROBE), ("test", JUDGE))),
+                                 *(at(f"{n}-{s}", t[s if s == "test" else "valid"], size) for n, t in kinds.items() for s, size in (("parts", CALLS if n == "tools" else PIECE), ("probe", PROBE), ("test", JUDGE))),
                                  *([at("yours-parts", W("yours.json"), TALK)] if long(pairs) > 2 * TALK[0] else []),
                                  *([at("yours-test", held, JUDGE)] if long(kept) > 5 * tctx else [])], W("logs", "words.log"), ll.env())
         return {"answers": len(pairs), "holdback": len(kept), "turn": bool(turn)}
 
-    told = step("text to read", [prompts, "with code", made_by[0], made_by[3]], [read, spans, held, cut("wiki-test")], make_text)
-    parted = {n: cut(n + "-parts") for n in ("wiki", "code", "yours") if os.path.isfile(cut(n + "-parts"))}
+    told = step("text to read", [prompts, list(kinds), sha256(text.__file__)[:12], made_by[0], made_by[3]], [read, spans, held, *(cut(n + "-test") for n in kinds)], make_text)
+    parted = {n: cut(n + "-parts") for n in (*kinds, "yours") if os.path.isfile(cut(n + "-parts"))}
 
     # the statistics: what goes into each weight, for the rounding. Prices come from the tests below, not from these
     frame_t = tensors(frame)
@@ -354,7 +360,8 @@ def make(a, say=print, tell=None):
     def test_parts():
         part("arms", *given, "--texts", *parted)
         arms, scores, name = os.path.join(sweep, "arms.tsv"), os.path.join(sweep, "sweep.tsv"), "test every part at every size"
-        same_words(sweep, {n: sha256(f) for n, f in parted.items()})
+        by = sha256(ref) + sha256(im)   # the importance matrix steers how a part is squeezed
+        same_words(sweep, {n: sha256(f) + by for n, f in parted.items()})
         fast = quickly(arms, scores, name)
         if not fast:
             read_arms(arms, scores, "sweep.log", name)
@@ -445,7 +452,7 @@ def make(a, say=print, tell=None):
     gate = Gate(W("gate"), W("logs"), ll)
 
     def do_gate():
-        texts = {"seen": {"read": read, "sweep-wiki": wiki["valid"], "sweep-code": code["valid"]}, "judge": {"wiki": wiki["test"], "code": code["test"]}, "words": {"wiki": cut("wiki-test"), "code": cut("code-test")}}
+        texts = {"seen": {"read": read, **{"sweep-" + n: t["valid"] for n, t in kinds.items()}}, "judge": {n: t["test"] for n, t in kinds.items()}, "words": {n: cut(n + "-test") for n in kinds}}
         if "yours" in parted:
             texts["seen"]["yours"] = W("yours.json")
         d = gate.plan(ref, im, plan, tf, sweep, chosen["prices"], list(same.values()), texts, reader, exact)
@@ -472,9 +479,9 @@ def make(a, say=print, tell=None):
             return {"used": False, "why": "it was not shown to help on every text (" + "; ".join(won["round_why"]) + ")"}
         core.python("iq_round.py", ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")], W("logs", "round.log"), ll.env())
         two = {"plan": plan, "rounded": rounded}
-        r, c = measure.kld(ll, exact, cut("wiki-probe"), two, work, pchunks, tctx, "probe"), measure.kld(ll, exact, cut("code-probe"), two, work, pchunks, tctx, "probe-code")
+        r = {n: measure.kld(ll, exact, cut(n + "-probe"), two, work, pchunks, tctx, "probe-" + n) for n in kinds}
         clear()
-        return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in (r, c)), **r, "code": c}
+        return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in r.values()), "texts": r}
     rnd = step("better rounding", [], [], do_round)
     final = os.path.join(out, f"{stem}-WickTrim-{want}.gguf")
     step("finish the file", [rnd["used"]], [final], lambda: shutil.copyfile(rounded if rnd["used"] else plan, final) and None)
@@ -489,8 +496,7 @@ def make(a, say=print, tell=None):
 
     def test():
         clear()
-        r = {"test": measure.kld(ll, exact, cut("wiki-test"), files, work, tchunks, tctx, "test", before("wiki")),
-             "code": measure.kld(ll, exact, cut("code-test"), files, work, tchunks, tctx, "test-code", before("code")), "yours": None}
+        r = {**{"test" if n == "wiki" else n: measure.kld(ll, exact, cut(n + "-test"), files, work, tchunks, tctx, "test-" + n, before(n)) for n in kinds}, "yours": None}
         if os.path.isfile(cut("yours-test")):
             r["yours"] = measure.kld(ll, exact, cut("yours-test"), files, work, tchunks, tctx, "yours")
         r["speed"] = measure.speed(ll, files, work)

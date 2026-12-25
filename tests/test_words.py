@@ -163,3 +163,67 @@ def test_a_copy_of_the_embeddings_is_left_out(tmp_path, same, monkeypatch, capsy
     T = {t.name: np.array(t.data) for t in r.tensors}
     assert set(T) == {"token_embd.weight", "blk.0.ffn_up.weight"} and np.array_equal(T["token_embd.weight"], words_in) and np.array_equal(T["blk.0.ffn_up.weight"], layer)
     assert int(r.fields["GGUF.tensor_count"].parts[0][0]) == 2 and "llama.block_count" in r.fields
+
+
+CHAT = {"tools": [{"type": "function", "function": {"name": "weather"}}],
+        "messages": [{"role": "user", "content": "Rain in Oslo and Rome?"},
+                     {"role": "assistant", "content": '<tool_call>\n{"name": "weather", "arguments": {"city": "Oslo"}}\n</tool_call>\n<tool_call>\n{"name": "weather", "arguments": {"city": "Rome"}}\n</tool_call>'},
+                     {"role": "tool", "content": "<tool_response>\nwet\n</tool_response>\n<tool_response>\ndry\n</tool_response>"},
+                     {"role": "assistant", "content": "Oslo is wet, Rome is dry."}]}
+
+
+class Caller(Letters):
+    """a template that knows functions, and demands an answer to every call"""
+
+    def apply_chat_template(self, m, tokenize, enable_thinking, tools=None, add_generation_prompt=False):
+        out, open_calls = "{" + ",".join(x["function"]["name"] for x in tools) + "}", []
+        for x in m:
+            if x["role"] == "tool":
+                assert x["tool_call_id"] == open_calls.pop(0)
+            open_calls += [c["id"] for c in x.get("tool_calls", ())]
+            out += f"[{x['role'][0]}]{x['content']}" + "".join(f"<{c['function']['name']} {c['function']['arguments']['city']}>" for c in x.get("tool_calls", ())) + "[/]"
+        return out + ("[a]" if add_generation_prompt else "")
+
+
+def test_a_chat_with_tool_calls_is_written_as_the_template_does():
+    assert words.written(Caller(), [CHAT]) == [[("{weather}[u]Rain in Oslo and Rome?[/][a]", "<weather Oslo><weather Rome>"), ("[/][t]wet[/][t]dry[/][a]", "Oslo is wet, Rome is dry.[/]")]]
+
+
+def test_a_template_without_functions_gets_them_written_plainly(capsys):
+    (one,) = words.written(Letters(), [CHAT])   # its template takes no functions
+    assert "1 of 1 chats" in capsys.readouterr().out
+    assert '"weather"' in one[0][0] and one[0][1] == CHAT["messages"][1]["content"] and one[1][1] == "Oslo is wet, Rome is dry." and "wet\n</tool_response>" in one[1][0]
+
+
+def test_a_template_that_drops_the_calls_is_noticed():
+    class Deaf(Letters):
+        def apply_chat_template(self, m, tools=None, **k):
+            return Letters.apply_chat_template(self, m, **k)
+    told = json.loads(json.dumps(CHAT))
+    told["messages"][0]["content"] += " Ask weather."   # the name is there, the list and the calls are not
+    assert '"weather"' in words.written(Deaf(), [told])[0][0][0]
+
+
+def test_only_what_the_assistant_says_counts_in_a_score(tmp_path):
+    p = str(tmp_path / "x.words")
+    count = np.ones((2, 100), bool)
+    count[:, -1] = False
+    words.save(p, np.zeros((2, 100)), count)
+    assert words.scored(p) == 1   # llama-perplexity counts these very words
+    count[:, 50:] = False
+    count[0, 60:67] = count[1, 70:77] = True
+    words.save(p, np.zeros((2, 100)), count)
+    assert words.scored(p) == 7
+    count[:, 50:] = False
+    words.save(p, np.zeros((2, 100)), count)
+    with pytest.raises(SystemExit, match="nothing counts"):
+        words.scored(p)
+
+
+def test_the_odds_go_when_the_next_ones_have_no_room(tmp_path, monkeypatch):
+    f = tmp_path / "base.kld"
+    f.write_bytes(b"x" * 100)
+    for free, there in ((500, True), (150, False)):
+        monkeypatch.setattr(words.shutil, "disk_usage", lambda d: type("D", (), {"free": free}))
+        words.make_room(str(f))
+        assert f.exists() == there

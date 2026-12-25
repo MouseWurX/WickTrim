@@ -9,7 +9,12 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
 - **PyTorch** (BSD-3-Clause), **transformers**, **accelerate**, **huggingface_hub** and **safetensors** by Hugging Face
   (Apache-2.0), **NumPy** (BSD-3-Clause).
 - **WikiText-2** (CC BY-SA), by Stephen Merity, Caiming Xiong, James Bradbury and Richard Socher
-  ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the default text. It is downloaded, not included.
+  ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the Wikipedia text. This and all the other texts here are downloaded, not included.
+- **Source code** from Lua, Requests, Serde, jQuery, zlib, Click, axios, jq, Jinja, fd and Preact, each under its own open licence, listed with the exact versions in [`text.py`](src/wicktrim/text.py).
+- **Medicine, science and engineering**: 59 journal articles under CC BY from [PubMed Central](https://pmc.ncbi.nlm.nih.gov)'s open files. Each article's number is in `text.py`; its authors are named on its page there.
+- **Math**: Jiri Lebl's [Basic Analysis](https://github.com/jirilebl/ra) and [Notes on Diffy Qs](https://github.com/jirilebl/diffyqs) (CC BY-SA 4.0), the [Open Logic Project](https://openlogicproject.org) (CC BY 4.0), Jason Siefken's
+  [IBL Linear Algebra](https://github.com/siefkenj/IBLLinearAlgebra) (CC BY-SA 3.0), Evan Chen's [Napkin](https://github.com/vEnhance/napkin) (CC BY-SA 4.0), and Robert Beezer's [A First Course in Linear Algebra](https://github.com/rbeezer/fcla) (GFDL).
+- **Tool calls**: Nous Research's [hermes-function-calling-v1](https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1) (Apache-2.0).
 - **UltraTerminal** ([harness-hub/UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal)): `ultra_jobs.py` can
   take tasks from it, only those under permissive licences. Part of the text behind our large models' prices. Not included.
 - **NemoChonk's layers** in PyTorch: Hugging Face's draft by vasqu

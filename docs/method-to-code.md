@@ -28,7 +28,7 @@ curvature of the KL divergence at the full model.
 |---|---|---|
 | the model's own list of parts, and every size each one fits | `part_sweep.py` | `lay_out` |
 | squeezing one part inside the loaded model and reading the text | `part_sweep.py` | `cmd_build` builds the C++ program beside it |
-| cutting the texts, and the chat turn | `words.py` | `turn`, `cut` |
+| cutting the texts, and the chat turn | `words.py` | `turn`, `written`, `cut` |
 | starting a test at the layer it changes | `part_read.py` | `Reader`, `Matrix`, `match` |
 | the count: what is tested, what is missing | `part_sweep.py` | `counted`, `cmd_count`, `complete` |
 | a part's price: its own score, nothing else | `part_sweep.py` | `prices`, `table_of` |

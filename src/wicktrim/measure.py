@@ -7,6 +7,8 @@ import shutil
 import subprocess
 
 from . import core
+from .scripts import words
+from .text import KINDS
 
 PROMPTS = (("The capital of France is", r"\bParis\b"), ("Two plus two equals", r"\b(4|four)\b"))
 
@@ -29,12 +31,14 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
     d = os.path.join(work, f"kld-{name}-{ctx}x{chunks}")
     os.makedirs(d, exist_ok=True)
     base, exe, env, out = os.path.join(d, "base.kld"), ll["llama-perplexity"], ll.env("llama-perplexity"), {}
-    if not os.path.isfile(base):
-        if str(text).endswith(".words"):
-            core.run([ll.reader, "--ref", ref, "--words", f"text={text}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), env)
-        else:
-            core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
-        os.replace(base + ".part", base)
+
+    def odds():
+        if not os.path.isfile(base):
+            if str(text).endswith(".words"):
+                core.run([ll.reader, "--ref", ref, "--words", f"text={text}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), env)
+            else:
+                core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
+            os.replace(base + ".part", base)
     for label, f in files.items():
         log = os.path.join(d, label + ".log")
         for again in (False, True):   # a run can end before llama.cpp's log thread writes the closing lines: read it once more
@@ -43,12 +47,18 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
                 with open(log, encoding="utf-8", errors="replace") as h:
                     r = parse_kld(h.read())
             if r is None:
+                odds()
                 core.run([exe, "-m", f, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base, "--kl-divergence"], log, env)
         with open(log, encoding="utf-8", errors="replace") as h:
             out[label] = parse_kld(h.read())
         if out[label] is None:
-            os.remove(base)   # a full disk leaves it cut short, and llama.cpp doesn't call that an error
+            if os.path.isfile(base):
+                os.remove(base)   # a full disk leaves it cut short, and llama.cpp doesn't call that an error
             raise core.StepFailed(f"wicktrim: no result for {label} in {log}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
+        if str(text).endswith(".words"):
+            x = words.scored(text)
+            out[label].update(kld=out[label]["kld"] * x, pm=out[label]["pm"] * x, same_top=min(100, out[label]["same_top"] * x) if out[label]["same_top"] is not None else None)
+    words.make_room(base)
     return out
 
 
@@ -102,14 +112,14 @@ SAID = {"closer": "closer to the full model than", "further": "further from the 
 
 
 def verdict(res, ours="WickTrim", floor=0.90):
-    """what a run may claim. res: {"test": {label: kld row}, "code": the same on source code, "yours": the same or None, "speed": {label: t/s}, "sane":
+    """what a run may claim. res: {"test": {label: kld row} on Wikipedia, "code", "medicine" and so on (text.KINDS): the same, "yours": the same or None, "speed": {label: t/s}, "sane":
     {label: which questions it gets right, "full": the full model's}}. Returns (word, reasons)
 
-    better: closer to the full model than every other file it was tested against, on prose or on code and further on neither, and not further on your own text,
+    better: closer to the full model than every other file it was tested against, on one of the texts and further on none, and not further on your own text,
     and not under 90% of any of those files' write speed. broken: it fails a question the full model answers"""
     t, why = res["test"], []
     rivals = [k for k in t if k != ours]
-    texts = {"Wikipedia": t, **({"code": res["code"]} if res.get("code") else {})}
+    texts = {"Wikipedia": t, **{said: res[n] for n, said in KINDS.items() if res.get(n)}}
     c = {}
     for k in rivals:
         by = {n: compare(x[ours], x[k]) for n, x in texts.items()}

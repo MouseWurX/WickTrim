@@ -301,11 +301,12 @@ static text words_from(const std::string & name, const std::string & path) {
 }
 
 // The full model's odds the way llama-perplexity saves them (tools/perplexity/perplexity.cpp, MIT): it reads the words from this file too, so the
-// finished files are then scored by llama.cpp's own tool on exactly these words. It scores the second half of every piece
+// finished files are then scored by llama.cpp's own tool on exactly these words. It scores the second half of every piece. A guess that doesn't count
+// (what a user or a function says) gets odds of e^-20 for every word: llama.cpp skips all below e^-16, so it adds nothing to the sum (words.py: scored)
 static void save_base(llama_context * ctx, const text & t, int nv, int threads, const std::string & path) {
     std::ofstream o(path, std::ios::binary); const uint32_t n = t.ctx; const int first = t.ctx / 2, keep = t.ctx - 1 - first, w = 2 * ((nv + 1) / 2) + 4;
     o.write("_logits_", 8); o.write((const char *) &n, 4); o.write((const char *) &nv, 4); o.write((const char *) &t.chunks, 4); o.write((const char *) t.ids.data(), t.ids.size() * 4);
-    llama_batch b = llama_batch_init(t.ctx, 0, 1); std::vector<uint16_t> row((size_t) keep * w); double loss = 0;
+    llama_batch b = llama_batch_init(t.ctx, 0, 1); std::vector<uint16_t> row((size_t) keep * w); double loss = 0; int64_t guesses = 0;
     for (int c = 0; c < t.chunks; c++) {
         llama_memory_clear(llama_get_memory(ctx), true);
         b.n_tokens = t.ctx;
@@ -313,8 +314,10 @@ static void save_base(llama_context * ctx, const text & t, int nv, int threads, 
         if (llama_decode(ctx, b)) die("llama_decode failed (card memory?)");
         std::vector<const float *> l(keep); for (int i = 0; i < keep; i++) if (!(l[i] = llama_get_logits_ith(ctx, first + i))) die("no odds came back");
         std::vector<double> lost(keep);
+        const uint8_t * counts = &t.count[(size_t) c * t.ctx + first];
         parallel(keep, threads, [&](int64_t x, int64_t y) {
             for (int64_t q = x; q < y; q++) {
+                if (!counts[q]) { const float none[2] = { 0, -20 }; uint16_t * r = &row[q * w]; memset(r, 0, w * 2); memcpy(r, none, 8); continue; }
                 const float * p = l[q]; const float top = *std::max_element(p, p + nv), low = std::max(*std::min_element(p, p + nv), top - 16);
                 double s = 0; for (int i = 0; i < nv; i++) s += expf(p[i] - top);
                 const float z = (float) log(s), step = (top - low) / 65535.f, d[2] = { step, low - top - z };
@@ -324,10 +327,11 @@ static void save_base(llama_context * ctx, const text & t, int nv, int threads, 
             }
         });
         for (double x : lost) loss += x;
+        for (int q = 0; q < keep; q++) guesses += counts[q];
         o.write((const char *) row.data(), row.size() * 2); if (!o) die("writing " + path + ": is the disk full?");
     }
     llama_batch_free(b); o.close(); if (!o) die("writing " + path + ": is the disk full?");
-    printf("part_sweep: the full model's own perplexity on %s: %.1f\n", t.name.c_str(), exp(loss / ((double) t.chunks * keep)));
+    printf("part_sweep: the full model's own perplexity on %s: %.1f\n", t.name.c_str(), exp(loss / std::max<int64_t>(guesses, 1)));
 }
 
 int main(int argc, char ** argv) {
@@ -403,7 +407,7 @@ int main(int argc, char ** argv) {
     }
     if (!base.empty()) { save_base(ctx, texts[0], nv, threads, base); return 0; }
     t0 = now();
-    for (auto & t : texts) read_text(ctx, t, n_ctx, nv, threads, true, pk);
+    for (auto & t : texts) { read_text(ctx, t, n_ctx, nv, threads, true, pk); if (out.empty()) std::vector<float>().swap(t.base); }  // 1 GB of odds a text: kept only for tests
     for (auto & t : texts) printf("part_sweep: the full model's own perplexity on %s: %.1f\n", t.name.c_str(), exp(t.loss));
     if (out.empty()) return 0;
     if (pk.mode == picks::WRITE) {

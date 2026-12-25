@@ -185,22 +185,27 @@ class Tools:
             if k:
                 top = re.search(r"Same top p:\s+([\d.]+)", said)
                 with open(os.path.join(d, "kld.tsv"), "a", encoding="utf-8") as f:
-                    f.write(f"{name}\t{k[1]}\t{k[2]}\t{top[1] if top else ''}\n")
+                    x = words.scored(cut) if cut else 1
+                    f.write(f"{name}\t{float(k[1]) * x:.6f}\t{float(k[2]) * x:.6f}\t{min(100, float(top[1]) * x) if top else ''}\n")
                 return
 
-    def score(self, role, texts, name, file):
-        """{text: (KLD, margin)}"""
-        out = {}
+    def score(self, role, texts, files):
+        """files: {name: path} -> {name: {text: (KLD, margin)}}. All files on one text, then the next text"""
+        out = {n: {} for n in files}
         for t, f in texts.items():
             d = self.g.p("scores", f"{role}-{t}")
-            if name not in read_kld(os.path.join(d, "kld.tsv")):
-                self.measure(d, f, name, file, self.cut.get(t))
-            r = read_kld(os.path.join(d, "kld.tsv"))
-            if name not in r:
+            for name, file in files.items():
+                if name not in read_kld(os.path.join(d, "kld.tsv")):
+                    self.measure(d, f, name, file, self.cut.get(t))
+                r = read_kld(os.path.join(d, "kld.tsv"))
+                if name in r:
+                    out[name][t] = r[name]
+                    continue
                 os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
                 sys.exit(f"plan_gate: no score for {name} on {t}, see {d}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
-            out[t] = r[name]
-        say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in out.items()))
+            words.make_room(os.path.join(d, "base.kld"))
+        for name, s in out.items():
+            say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in s.items()))
         return out
 
     def mix(self, base, out, other, names):
@@ -234,21 +239,21 @@ def won(d):
         same = abs(j["bytes"] / r["bytes"] - 1) <= SAME
         why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: not the same size"])
         good &= x and same
-    if good and not both_kinds(j["ours"]):
-        good, why = False, why + ["the judge texts are not code and something else"]
+    if x := lost_texts(j.get("ours", {})):
+        good, why = False, why + [f"it was not judged on {x}"]
     return good, why or ["the plan was never held against a rival's real file"]
 
 
-def both_kinds(names):
-    code = ["code" in n.lower() for n in names]
-    return any(code) and not all(code)
+def lost_texts(names):
+    """the texts that every sweep is read on and these are not. A win must be shown on all of them"""
+    return ", ".join(t for t in part_sweep.TEXTS if t not in names)
 
 
 def cmd_run(a):
     g, plan = Gate(a.out), read_lines(a.types)
     judge, seen = texts(a.judge_text), texts(a.seen_text)
-    if not both_kinds(judge):
-        sys.exit("plan_gate: judge on code (a text with `code` in its name) and on something that is not code")
+    if x := lost_texts(judge):
+        sys.exit(f"plan_gate: no judge text for {x}")
     if a.chunks * a.ctx < WORDS:
         sys.exit(f"plan_gate: judge on {WORDS} word pieces a text or more")
     a.cut = texts(a.judge_words)
@@ -291,9 +296,10 @@ def cmd_run(a):
     j = {"bytes": os.path.getsize(ours), "rivals": {n: {"bytes": os.path.getsize(f)} for n, f in rivals.items()}}
     if x := [n for n, r in j["rivals"].items() if abs(j["bytes"] / r["bytes"] - 1) > SAME]:
         g.stop("size", [f"{n} is {j['rivals'][n]['bytes'] / 1e9:.3f} GB, ours {j['bytes'] / 1e9:.3f}" for n in x], "plan at the rival's size: a win over another size says nothing")
-    j["ours"] = tool.score("judge", judge, "PLAN", ours)
-    for n, f in rivals.items():
-        j["rivals"][n]["scores"] = tool.score("judge", judge, n, f)
+    s = tool.score("judge", judge, {"PLAN": ours, **rivals})
+    j["ours"] = s["PLAN"]
+    for n in rivals:
+        j["rivals"][n]["scores"] = s[n]
     g.keep(judge=j, judge_text=judge, judge_words=a.cut, reader=a.reader, read_ref=a.read_ref, file=ours, chunks=a.chunks, ctx=a.ctx)
     good, why = won(g.d)
     for w in why:
@@ -342,7 +348,7 @@ def cmd_trial(a):
         have = {t: read_kld(g.p("scores", f"judge-{t}", "kld.tsv")) for t in judge}
         if not all(n in h for h in have.values()):
             tool.mix(a.ref, f, src, done)
-        r[n] = tool.score("judge", judge, n, f)
+        r[n] = tool.score("judge", judge, {n: f})[n]
         if os.path.exists(f):
             os.remove(f)
     good, why = ahead(r["TRIAL-ROUNDED"], r["TRIAL-ORDINARY"], GAIN)
@@ -370,7 +376,7 @@ def allow(folder, ref, types, layers=None):
         good, said = won(d)
         why += [] if good else ["the plan has not beaten the rivals' real files", *said]
         t = d.get("trial", {})
-        if not (layers is not None and set(layers) <= set(trial_layers(plan))) and not ("rounded" in t and "ordinary" in t and ahead(t["rounded"], t["ordinary"], GAIN)[0]):
+        if not (layers is not None and set(layers) <= set(trial_layers(plan))) and not ("rounded" in t and "ordinary" in t and not lost_texts(t["rounded"]) and ahead(t["rounded"], t["ordinary"], GAIN)[0]):
             why.append("the rounding has not been shown to help on every text")
         if not why:
             part_sweep.cover(sweep_of(d, os.path.join(folder, "plan.lines")))

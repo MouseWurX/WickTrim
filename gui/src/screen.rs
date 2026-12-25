@@ -335,9 +335,11 @@ impl Screen {
         warned(ui, &r["warnings"].as_array().map(|l| l.iter().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>()).unwrap_or_default());
         if r["beat"].is_null() { ui.label(RichText::new("Only llama.cpp's own files were tested against. Name another maker's file to see whether yours beats it.").size(SMALL).color(t.muted)); }
         ui.add_space(SPACE[3]);
-        table(ui, &r, "test", "Closeness to the full model, on wikitext-2");
-        if r["results"]["code"].is_object() { ui.add_space(SPACE[3]); table(ui, &r, "code", "The same, on source code"); }
-        if r["results"]["yours"].is_object() { ui.add_space(SPACE[3]); table(ui, &r, "yours", "The same, on answers to your held-back prompts"); }
+        table(ui, &r, "test", "Closeness to the full model, on Wikipedia");
+        for (which, title) in [("code", "The same, on source code"), ("medicine", "The same, on medicine"), ("science", "The same, on science and engineering"), ("math", "The same, on math"),
+            ("tools", "The same, on tool calls"), ("yours", "The same, on answers to your held-back prompts")] {
+            if r["results"][which].is_object() { ui.add_space(SPACE[3]); table(ui, &r, which, title); }
+        }
         ui.add_space(SPACE[2]);
         ui.label(RichText::new("KLD is how far a file's next words are from the full model's. Lower is closer.").size(SMALL).color(t.muted));
         ui.add_space(SPACE[3]);
