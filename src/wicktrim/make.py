@@ -305,12 +305,17 @@ def make(a, say=print, tell=None):
     beaten = sha256(a.beat) if a.beat else None
     won = step("check that the plan wins", [against, *[os.path.getsize(f) for f in same.values()], beaten], [plan], do_gate)
 
+    def clear():   # the full model's odds, 5 to 10 GB a text. The scores are kept, these are not needed again
+        for d in glob.glob(glob.escape(W("kld-")) + "*"):
+            shutil.rmtree(d, ignore_errors=True)
+
     def do_round():
         if not won["round"]:
             return {"used": False, "why": "it was not shown to help on every text (" + "; ".join(won["round_why"]) + ")"}
         core.python("iq_round.py", ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")], W("logs", "round.log"), ll.env())
         two = {"plan": plan, "rounded": rounded}
         r, c = measure.kld(ll, ref, wiki["valid"], two, work, pchunks, tctx, "probe"), measure.kld(ll, ref, code["valid"], two, work, pchunks, tctx, "probe-code")
+        clear()
         return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in (r, c)), **r, "code": c}
     rnd = step("better rounding", [], [], do_round)
     final = os.path.join(out, f"{stem}-WickTrim-{want}.gguf")
@@ -320,8 +325,7 @@ def make(a, say=print, tell=None):
     files = {"WickTrim": final, **files}
 
     def test():
-        for d in glob.glob(glob.escape(W("kld-test")) + "*") + glob.glob(glob.escape(W("kld-yours")) + "*"):
-            shutil.rmtree(d, ignore_errors=True)
+        clear()
         r = {"test": measure.kld(ll, ref, wiki["test"], files, work, tchunks, tctx, "test"),
              "code": measure.kld(ll, ref, code["test"], files, work, tchunks, tctx, "test-code"), "yours": None}
         n = os.path.getsize(held) // (4 * tctx)   # about 4 letters a word piece
@@ -329,6 +333,7 @@ def make(a, say=print, tell=None):
             r["yours"] = measure.kld(ll, ref, held, files, work, min(n, tchunks), tctx, "yours")
         r["speed"] = measure.speed(ll, files, work)
         r["sane"] = {k: measure.sane(ll, f, W("logs", "ask-" + k)) for k, f in {"full": frame, **files}.items()}
+        clear()
         return r
     res = step("test against the others", [sorted(files)], [], test)
     word, why = measure.verdict(res)

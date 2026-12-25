@@ -22,7 +22,7 @@ it has passed 3. Everything is worked out again from the scores each time: a "pa
 Every result is in GATE/gate.json as soon as it exists, and a stopped run goes on where it was. The exit code is 0 for a pass, 3 for a stop and 1
 when something broke."""
 
-import argparse, hashlib, json, os, re, subprocess, sys
+import argparse, hashlib, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -192,7 +192,8 @@ class Tools:
                 self.measure(d, f, name, file)
             r = read_kld(os.path.join(d, "kld.tsv"))
             if name not in r:
-                sys.exit(f"plan_gate: no score for {name} on {t}, see {d}")
+                os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
+                sys.exit(f"plan_gate: no score for {name} on {t}, see {d}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
             out[t] = r[name]
         say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in out.items()))
         return out

@@ -3,6 +3,7 @@ import csv
 
 import os
 import re
+import shutil
 import subprocess
 
 from . import core
@@ -38,7 +39,8 @@ def kld(ll, ref, text, files, work, chunks, ctx, name):
         with open(log, encoding="utf-8", errors="replace") as h:
             out[label] = parse_kld(h.read())
         if out[label] is None:
-            raise core.StepFailed(f"wicktrim: no result for {label} in {log}")
+            os.remove(base)   # a full disk leaves it cut short, and llama.cpp doesn't call that an error
+            raise core.StepFailed(f"wicktrim: no result for {label} in {log}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
     return out
 
 

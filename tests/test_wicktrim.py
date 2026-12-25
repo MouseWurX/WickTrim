@@ -95,6 +95,21 @@ def test_an_old_score_is_not_used_for_a_new_file(tmp_path, monkeypatch):
     assert len(ran) == n + 2        # another length of text: the full model's odds are made again too
 
 
+def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):
+    def run(cmd, log, env=None):
+        with open(log, "w") as f:
+            f.write("E kl_divergence: failed reading log-probs for chunk 20")
+        if "--kl-divergence" not in cmd:
+            open(cmd[-1], "w").close()
+    monkeypatch.setattr(core, "run", run)
+    class Tools(dict):
+        def env(self, tool): return {}
+    f = tmp_path / "f.gguf"; f.write_bytes(b"x")
+    with pytest.raises(core.StepFailed, match="disk is free"):
+        measure.kld(Tools({"llama-perplexity": "p"}), "ref", "text", {"f": str(f)}, str(tmp_path), 1, 512, "t")
+    assert not list(tmp_path.rglob("base.kld"))
+
+
 def test_parse_kld():
     log = "Mean    KLD:   0.041200 ±   0.002000\nSame top p:  91.50 ± 0.4 %\n"
     assert measure.parse_kld(log) == {"kld": 0.0412, "pm": 0.002, "same_top": 91.5}
