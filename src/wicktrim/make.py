@@ -62,6 +62,10 @@ class Steps:
         return r
 
 
+# Linux gives a test's big buffers back after every test and fetches them again for the next; keeping them saves about a sixth
+KEEP_MEMORY = {"MALLOC_MMAP_THRESHOLD_": str(8 << 30), "MALLOC_TRIM_THRESHOLD_": str(16 << 30), "MALLOC_TOP_PAD_": str(256 << 20)}
+
+
 def cards():
     """[memory in bytes of each graphics card PyTorch can use]"""
     import torch
@@ -272,7 +276,7 @@ def make(a, say=print, tell=None):
                     say(f"  {done:,} of {of:,} tests, about {hours(left)} left")
         if fast:
             return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
-                             "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
+                             "--threads", jobs, *texts_in], W("logs", log), {**ll.env(), **KEEP_MEMORY}, ok=(0, 4), look=look) == 0
         core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs, *texts_in],
                  W("logs", log), ll.env("llama-perplexity"), look=look)
 
