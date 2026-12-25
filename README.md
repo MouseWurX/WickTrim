@@ -283,7 +283,7 @@ flowchart LR
 | [`runs/`](runs/README.md) | the scripts, prices, type lists and raw scores of our published files |
 | [`docs/`](docs) | [results](docs/results.md), [studies](docs/studies.md), [method](docs/method.md), [method to code](docs/method-to-code.md), [how to check us](docs/reproduce.md), [limits](docs/limits.md) and [news](docs/news.md) |
 | [`docs/results.json`](docs/results.json), [`tools/figure.py`](tools/figure.py) | the graphs' numbers, and the script that draws them |
-| [`tools/rebuild_plans.py`](tools/rebuild_plans.py), [`tools/gguf_types.py`](tools/gguf_types.py) | rebuild our plans and compare them with the published files; list the types in any GGUF |
+| [`tools/gguf_types.py`](tools/gguf_types.py) | lists the types in any GGUF |
 | [`tests/`](tests) | `python -m pytest` |
 
 </details>

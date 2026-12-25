@@ -73,7 +73,7 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 A move is taken only if it lowers $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The rounding looks at the input side only; $`H_{out}`$ was used
 for the calculated prices of our earlier files. The goal is the one GSQ has; the search is ours ([CREDITS.md](../CREDITS.md)).
 
-Two published files had one more step, which is not in the program: Glimmer's 10.67 and 11.50 GB files were scaled half-way back to length by [`stretch.py`](../runs/glimmer-two/stretch.py) with `--part 0.5`.
+Two published files had one more step, which is not in the program: Glimmer's 10.67 and 11.50 GB files were scaled half-way back to length by [`stretch.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/glimmer-two/stretch.py) with `--part 0.5`.
 
 ## Test: against llama.cpp's own files
 
@@ -88,26 +88,17 @@ Two published files had one more step, which is not in the program: Glimmer's 10
 `make` in [`src/wicktrim/make.py`](../src/wicktrim/make.py) is the program: it runs the steps above one after the other. The runs that
 made our published files are in [`runs/`](../runs), and [reproduce.md](reproduce.md) says how to repeat them.
 
-## Tune: the channels of a finished file
-
-Not part of the program. One file we published had it, Glimmer's WICK-3-RT, which has since been replaced.
-
-| In the method | Script | Function |
-|---|---|---|
-| how loud each channel is, in the full model and in ours | `forward_tune.py` | `probe` |
-| the gain for each channel, and where it can go for free | `forward_tune.py` | `gains`, `plan_edits` |
-| the gains folded into the norms and the blocks' scales | `forward_tune.py` | `apply_edits`, `scale_rows` |
-| a round stays only if the drift on other text falls | `forward_tune.py` | `main`, `paired` |
+## Other scripts
 
 | Also in the scripts folder | For |
 |---|---|
 | `calib_text.py`, `goal_chats.py`, `ultra_jobs.py` | the text of our large runs |
 | `hess_imatrix.py` | an importance matrix from statistics that were already read |
-| `quant_many.py`, `gguf_mix.py` | writing several files without doing the same work twice; swapping parts between files |
+| `gguf_mix.py` | swapping parts between files |
 | `hess_rehearse.py`, `hf_verify.py`, `ll_parse_special.sh` | large rented runs: a rehearsal, a download check, chat markers in our engine's tools |
 
 ## How the earlier files were priced
 
 Until 24 December 2026 prices were calculated from $`H_{in}`$ and $`H_{out}`$ and checked on a few layers. That ranked parts wrongly too often, so those scripts are gone from here
-([how they looked](https://github.com/MouseWurX/WickTrim/tree/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/src/wicktrim/scripts)). [`tools/old_prices.py`](../tools/old_prices.py) keeps only the
-arithmetic from the published price tables to the published plans, so that [`tools/rebuild_plans.py`](../tools/rebuild_plans.py) can compare them. It writes no plan.
+([how they looked](https://github.com/MouseWurX/WickTrim/tree/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/src/wicktrim/scripts)).
+The scripts that rebuilt those old plans went on 25 December. The price tables, plans and scores are still in [`runs/`](../runs/README.md).

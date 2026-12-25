@@ -47,7 +47,7 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
 - **NariQ** (Nari Labs; [arXiv 2611.26157](https://arxiv.org/abs/2611.26157)): types chosen per part on a model's own
   agent work, the idea our planner grew from.
 - **FWSP** (Lin Yao; [arXiv 2611.34612](https://arxiv.org/abs/2611.34612)): editing a finished file with forward passes only, checked in pairs and undone
-  on a loss. The idea behind `forward_tune.py`. The paper has no public code; ours is our own.
+  on a loss. The idea behind [`forward_tune.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/src/wicktrim/scripts/forward_tune.py), which we no longer use. The paper has no public code; ours is our own.
 - **GSQ** (Dadgarnia et al., ISTA-DASLab; [arXiv 2604.18556](https://arxiv.org/abs/2604.18556),
   [IST-DASLab/GSQ](https://github.com/IST-DASLab/GSQ), Apache-2.0): the goal our better rounding works toward. The search
   is a different one and our own, so files made with it are not GSQ files.

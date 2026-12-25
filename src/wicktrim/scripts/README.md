@@ -26,8 +26,7 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `kld_check.sh` | the KL divergence of any GGUF files from the full model |
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
 | `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |
-| `forward_tune.py` | adjusts how loud the channels of a finished file are, with forward passes only; same bytes and speed |
-| `quant_many.py`, `gguf_mix.py` | writes several files without doing the same work twice; swaps parts between files |
+| `gguf_mix.py` | swaps parts between files |
 | `goal_chats.py`, `ultra_jobs.py`, `calib_text.py` | has the model answer jobs, and turns the chats into a text with its own words marked |
 | `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
 | `ll_parse_special.sh` | makes our engine's measuring tools read chat markers |

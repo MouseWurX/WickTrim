@@ -587,7 +587,7 @@ the same size stood beside them, in one run on one A100.
 - **The last gigabyte matters most.** Even llama.cpp's own 17.98 GB file (0.0747) is about level with our 17 GB mix on wikitext (0.0778), and slightly closer. So the three are for people who can't fit an 18 GB file.
 - Each mix got 9 of 10 short questions right, and none of its 4 long replies looped. They write as fast as our 17.98 GB file.
 - **All three are released** on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF). Their plans can be
-  [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans), and the script, plans and raw scores are in [`runs/cascade-sizes`](../runs/cascade-sizes).
+  [looked up](reproduce.md#1-the-published-plans), and the script, plans and raw scores are in [`runs/cascade-sizes`](../runs/cascade-sizes).
 
 ## 32. The same mix at 18 GB
 
@@ -620,7 +620,7 @@ In the same run, a fourth mix had the bytes of our 17.98 GB file, which keeps ev
 - **The prices ranked the layers wrongly again**, by up to 171 times, and this time we knew before planning. The corrected prices went into the first plan.
 - **Most of the gain is the rounding.** The plan alone took 21% off the plain mix's drift on wikitext and 14% on code. The rounding then took off 80% and 69%.
 - It writes as fast as the plain mix (99.8%). It got 10 of 10 short questions right, and none of its 4 long replies looped; the plain mix looped in one.
-- The plan can be [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans). Scripts and scores: [`runs/nemochonk-2bit`](../runs/nemochonk-2bit).
+- The plan can be [looked up](reproduce.md#1-the-published-plans). Scripts and scores: [`runs/nemochonk-2bit`](../runs/nemochonk-2bit).
 
 ## 34. Two files on fresh text
 
@@ -654,7 +654,7 @@ Glimmer's plan had used scores on the wikitext test, and NemoChonk's on both tes
 ## 35. Four more sizes of Qwen 4
 
 Four sizes between llama.cpp's 2-bit and 4-bit files, with the method and the joining matrices of [study 24](#24-qwen-4-with-better-joining-matrices). The planned matrices get the bytes that ISTA DASLab's files of
-these sizes give them. Many of them are the same as in our 3- and 4-bit files, so those were copied and not rounded again: [the planner](../runs/qwen4-in-between/plan.py) added a small cost to each matrix it would have to round anew.
+these sizes give them. Many of them are the same as in our 3- and 4-bit files, so those were copied and not rounded again: [the planner](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/qwen4-in-between/plan.py) added a small cost to each matrix it would have to round anew.
 That put the priced drift 0.3% to 1.1% above planning each size freely. The llama.cpp files have the same joining matrices too. One H200.
 
 | Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
@@ -743,7 +743,7 @@ Then we made three mixes with the same experts and scored them on the fresh text
 - **The embeddings can go to 3 bits for almost nothing. The output can't**: at IQ3_XXS it costs 15 times as much.
 - It got 10 of 10 short questions right, but 1 of its 4 long replies got stuck repeating itself. The 29.83 GB file had none.
 - Time ran out before the last six of 28 part tests, the routers among them. These parts have llama.cpp's ordinary rounding. Ours on them is unproven in our lab, as we have yet to test.
-- Scripts and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes) (`nemorest.sh`, `parts.json`, `result.json`).
+- Scripts and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes) ([`nemorest.sh`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/nemochonk-sizes/nemorest.sh), `parts.json`, `result.json`).
 
 ## 38. Three bigger sizes of NemoChonk
 
@@ -765,7 +765,7 @@ The same fresh texts; the 29.83 GB file scored the same as in study 34, so both 
 - **Each got 10 of 10 short questions right.** The 34 GB file got stuck repeating itself in 1 of 4 long replies, the other two in none.
 - **Speeds** are the middle of three rounds in turns on one A100, against each other. We timed no plain file and no rival there.
 - The prices were off by up to 78 times between layers, against a limit of 8, and were corrected with eight layers before any plan, as in study 33. Those layers were scored on our two usual texts, so go by the fresh scores.
-- The 34 and 46 GB plans can be [rebuilt from the published prices](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes).
+- The 34 and 46 GB plans can be [looked up](reproduce.md#1-the-published-plans). Scripts, plans and scores: [`runs/nemochonk-sizes`](../runs/nemochonk-sizes).
 
 ## 39. What Glimmer's parts really cost
 
@@ -828,11 +828,11 @@ Then on the fresh texts of [study 34](#34-two-files-on-fresh-text), which neithe
 - All three got 10 of 10 short questions right, and none of their 4 long replies looped.
 - New plans for the Q4_K_M and Q5_K_M sizes, with ordinary rounding, came out 3% closer to 11% further than the ones we published, so those files stay.
 - The 11.50 GB file went on to study 41. The 14.10 GB one was released later, with [study 46](#46-new-plans-and-a-bigger-importance-matrix-for-glimmer). The 12.42 GB one is not released.
-- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Scripts, plans and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) ([`glimre.sh`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-tuned/glimre.sh), `glimplan.py`, `fresh.json`), [`glimmer-remade`](../runs/scores/glimmer-remade-wiki.tsv).
+- Scripts, plans and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) ([`glimre.sh`](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-tuned/glimre.sh), `fresh.json`), [`glimmer-remade`](../runs/scores/glimmer-remade-wiki.tsv).
 
 ## 41. Forward tune on the remade Glimmer file
 
-[`forward_tune.py`](../src/wicktrim/scripts/forward_tune.py) is the step of [study 12](#12-tuning-with-forward-passes): it compares how loud each channel is in the full model and in the finished file, and turns the file's channels up or
+[`forward_tune.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/src/wicktrim/scripts/forward_tune.py) is the step of [study 12](#12-tuning-with-forward-passes): it compares how loud each channel is in the full model and in the finished file, and turns the file's channels up or
 down to match. No training, and the same types, bytes and speed. It worked from text of its own, half wikitext-2 and half code in 14 languages, and kept two of three rounds. We had decided beforehand to keep the tuned file only if
 it drifted less on all three fresh texts.
 
@@ -870,7 +870,7 @@ We also scored both files on 14 programming languages, one public project each, 
 | HTML and CSS | 0.0951 | 0.0898 | 6% more |
 
 Ours drifts less in 13 of 14, clearly in 9, and 13% less over all of them together (0.0584 ± 0.0009 against 0.0671 ± 0.0008). The samples are small and there are 14 comparisons, so one clear row alone means little.
-We measured closeness here, not whether the code works. Script and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) (`glimcode.sh`, `fresh.json`).
+We measured closeness here, not whether the code works. Script and scores: [`runs/glimmer-tuned`](../runs/glimmer-tuned) ([`glimcode.sh`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/glimmer-tuned/glimcode.sh), `fresh.json`).
 
 ## 42. Every maker on fresh text
 
@@ -1099,7 +1099,7 @@ The three files we released, beside the ones nearest in size. The 10.67 and 11.5
 - **The planner is still too hopeful.** In the second run the files drifted a median of 18% more than forecast.
 - **What is left of Unsloth's lead.** With their types and our first matrix, drift was 17% to 25% above their own file. Their matrix explains only part of that. The rest is probably how they round, which we have not confirmed.
 - None of the three has run on a 12 or 16 GB card yet.
-- All three plans can be [rebuilt](reproduce.md#1-rebuild-the-plans). Plans and scores: [`runs/glimmer-new-plans`](../runs/glimmer-new-plans), [`glimmer-new-plans`](../runs/scores/glimmer-new-plans-wiki-new.tsv).
+- All three plans can be [looked up](reproduce.md#1-the-published-plans). Plans and scores: [`runs/glimmer-new-plans`](../runs/glimmer-new-plans), [`glimmer-new-plans`](../runs/scores/glimmer-new-plans-wiki-new.tsv).
 
 ## 47. Rows stretched back to full length
 
@@ -1151,7 +1151,7 @@ no stretch, half and full. Half and full came out level (0.0741 and 0.0742 on av
 - **They answer.** Both got 10 of 10 short questions right, and none of their 4 long replies looped.
 - **Speed was not timed again.** The files of study 46 have the same sizes and types. Neither new file has run on a 12 or 16 GB card yet.
 - **Names.** They kept the names of the files they replaced, so they have no R although they use our learned rounding.
-- The plans are those of study 46 and can be [rebuilt](reproduce.md#1-rebuild-the-plans). The scaling script and scores: [`runs/glimmer-two`](../runs/glimmer-two), [`glimmer-two`](../runs/scores/glimmer-two-wiki-new.tsv).
+- The plans are those of study 46 and can be [looked up](reproduce.md#1-the-published-plans). The scaling script and scores: [`runs/glimmer-two`](../runs/glimmer-two), [`glimmer-two`](../runs/scores/glimmer-two-wiki-new.tsv).
 
 ## Tried, with no result
 

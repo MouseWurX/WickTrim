@@ -1,5 +1,6 @@
 # News
 
+- **25 December 2026.** The last scripts that skipped a step are gone too: those that rebuilt our old plans from calculated prices, tested only some parts or sizes, joined files, stretched or tuned finished files, or decided what to publish. Their prices, plans and scores stay ([what's left](../runs/README.md)).
 - **25 December 2026.** Four more kinds of text: medicine, science and engineering, math, and chats with tool calls. Every part is tested on all six, and a plan has to beat the rivals' files on each of them before it is rounded ([method](method.md)). No file has been made with them yet.
 - **25 December 2026.** The program does more of the process by itself. Chat models read the test texts inside a chat turn. Every part is tested at 24 types, where it was 12. A faster reader starts each test at the changed layer, and llama.cpp repeats a few of the tests to check it. The run stops when early
   and late layers are priced too far apart, or when the plan's whole model drifts much more than its parts foretold. `--beat` takes several rival files, and your own prompts count in the prices ([method](method.md)).
@@ -15,7 +16,7 @@
   19.8 GB, but at 15.3 GB a regular file by Xylolabs, not labelled GSQ-RCO, beats ours on Wikipedia, and at 11.5 GB Unsloth's and Xylolabs' both do. Our NemoChonk files are ahead up to 40 GB. Rivals' 50 GB files are far closer than our biggest. We also found that Glimmer's loss on Wikipedia comes from our
   rounding and not our plan, and a first try at fixing it brought no gain ([43](studies.md#43-where-glimmers-wikipedia-loss-comes-from), [44](studies.md#44-glimmer-rounded-again-with-more-varied-text)).
 - **23 December 2026.** A new 11.50 GB file of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF), in place of our first. On fresh text it is 22% to 29% closer on code than the old one and about level on
-  Wikipedia. Beside Xylolabs' GSQ-RCO file of the same size it is 22% closer on C code and 10% on other code, and 15% further on Wikipedia. Its last step, [forward tune](../src/wicktrim/scripts/forward_tune.py), is new here
+  Wikipedia. Beside Xylolabs' GSQ-RCO file of the same size it is 22% closer on C code and 10% on other code, and 15% further on Wikipedia. Its last step, [forward tune](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/src/wicktrim/scripts/forward_tune.py), is new here
   ([study 40](studies.md#40-glimmer-planned-again-at-three-sizes), [study 41](studies.md#41-forward-tune-on-the-remade-glimmer-file)).
 - **23 December 2026.** Four more sizes of [Mistral 5 Nano "NemoChonk" 95B](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF): 27.32, 33.99, 39.99 and 45.92 GB. On fresh text the 27 and 40 GB files are closer than Xylolabs' GSQ-RCO files and
   0.9 and 1.4 GB smaller, though at 3 bits the lead on code is only 4% to 5% ([study 37](studies.md#37-nemochonk-with-smaller-types-outside-the-experts), [study 38](studies.md#38-three-bigger-sizes-of-nemochonk)).
