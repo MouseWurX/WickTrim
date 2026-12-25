@@ -206,6 +206,14 @@ def test_a_killed_reader_goes_on_after_its_last_test(tmp_path):
     assert len(tries) == 1
 
 
+def test_texts_are_read_in_rounds_that_fit_in_memory():
+    need = {"wiki": 3, "code": 3, "math": 2, "tools": 9}
+    assert make.together(need, 100) == [["wiki", "code", "math", "tools"]] == make.together(need, float("inf"))
+    assert make.together(need, 6) == [["wiki", "code"], ["math"], ["tools"]]
+    assert make.together(need, -5) == [["wiki"], ["code"], ["math"], ["tools"]]   # never a text left out
+    assert make.free_ram() is None or make.free_ram() > 0
+
+
 def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):
     def run(cmd, log, env=None):
         with open(log, "w") as f:

@@ -80,6 +80,28 @@ def keep_going(read, scores, say):
             say("  the reader was stopped, by the computer or a fault. It goes on after the tests that are done")
 
 
+def together(need, room):
+    """llama.cpp's reader keeps the full model's odds for each text in memory while it tests, over 1 GB a text. need: {text: bytes}. Returns the texts in
+    groups that fit in the room there is, in their order. A text too big for it still gets a group of its own"""
+    groups, left = [], 0
+    for name, n in need.items():
+        if not groups or n > left:
+            groups.append([])
+            left = room
+        groups[-1].append(name)
+        left -= n
+    return groups
+
+
+def free_ram():
+    """bytes of main memory that a new program can have; None where the system doesn't say"""
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            return int(re.search(r"MemAvailable:\s+(\d+) kB", f.read())[1]) * 1024
+    except (OSError, TypeError):
+        return None
+
+
 def same_words(sweep, now):
     """tests on other words, of another model or with another importance matrix say nothing about these: they go. now: {text: what its tests hang on}"""
     p, scores = os.path.join(sweep, "words.json"), os.path.join(sweep, "sweep.tsv")
@@ -301,6 +323,9 @@ def make(a, say=print, tell=None):
     sweep, prices = W("sweep"), W("prices.tsv")
     given = ["--ref", ref, "--imatrix", im, "--dir", sweep]
     texts_in = [x for n, f in parted.items() for x in ("--words", f"{n}={f}")]
+    vocab = tensors(ref)["token_embd.weight"][2][1]
+    from .scripts import words   # needs numpy
+    odds = {n: 4 * vocab * int(words.load(f)[1].sum()) for n, f in parted.items()}   # bytes of the full model's odds, a number a word of its vocabulary
 
     def read_arms(arms, to, log, step_name, fast=False):
         told = [0]
@@ -315,8 +340,20 @@ def make(a, say=print, tell=None):
         if fast:
             return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
                              "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
-        core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs, *texts_in],
-                 W("logs", log), ll.env("llama-perplexity"), look=look)
+        free = free_ram()
+        # a card holds the model itself; on a processor it is in main memory too. A fifth stays free for what squeezing a part takes
+        room = float("inf") if free is None else 0.8 * free - (0 if mem else os.path.getsize(exact))
+        groups, logs = together(odds, room), []
+        if len(groups) > 1:
+            say(f"  memory for the odds of {len(groups[0])} of the {len(parted)} texts at a time: the tests are read in {len(groups)} rounds")
+        for names in groups:   # scores are kept by test and text, so each round adds its own
+            told[0] = 0
+            core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs,
+                      *(x for n in names for x in ("--words", f"{n}={parted[n]}"))], W("logs", log), ll.env("llama-perplexity"), look=look)
+            with open(W("logs", log), encoding="utf-8") as f:
+                logs.append(f.read())
+        with open(W("logs", log), "w", encoding="utf-8") as f:
+            f.writelines(logs)
 
     def quickly(arms, scores, name):
         """the fast reader, once its first tests came out the same in llama.cpp itself. False: this model needs the other reader for all of them"""
