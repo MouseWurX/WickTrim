@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from wicktrim import cli, core, llama, make, measure, report, text
+from wicktrim import cli, core, gate, llama, make, measure, report, text
 
 
 def test_scripts_are_there():
@@ -93,6 +93,30 @@ def test_an_old_score_is_not_used_for_a_new_file(tmp_path, monkeypatch):
     assert len(ran) > 2             # the file was written again after its score
     n = len(ran); os.utime(f, (1, 1)); score(16)
     assert len(ran) == n + 2        # another length of text: the full model's odds are made again too
+
+
+def test_the_last_test_uses_the_checks_scores(tmp_path, monkeypatch):
+    """the rivals were read on the same words before the rounding: only the new file is read again"""
+    d = tmp_path / "gate" / "scores" / "judge-wiki"; d.mkdir(parents=True)
+    (d / "kld.tsv").write_text("PLAN\t0.05\t0.001\t90.5\nbig-Q2_K\t0.07\t0.002\t\n")
+    g = gate.Gate(str(tmp_path / "gate"), str(tmp_path), type("L", (), {"__getitem__": lambda s, k: k, "env": lambda s, *a: {}})())
+    had = g.scores("wiki", {"big-Q2_K (someone)": "/x/big-Q2_K.gguf", "stock": "/x/stock.gguf"})
+    assert had == {"PLAN": {"kld": 0.05, "pm": 0.001, "same_top": 90.5}, "big-Q2_K (someone)": {"kld": 0.07, "pm": 0.002, "same_top": None}}
+    assert g.scores("code", {}) == {}
+    read = []
+
+    def run(cmd, log, env=None):
+        read.append(os.path.basename(log))
+        with open(cmd[-1] if str(cmd[-1]).endswith(".part") else log, "w", encoding="utf-8") as h:
+            h.write("Mean    KLD:   0.0412 ± 0.0020\n")
+    monkeypatch.setattr(core, "run", run)
+    ours = tmp_path / "ours.gguf"; ours.write_text("a"); os.utime(ours, (1, 1))
+    ll = type("L", (), {"__getitem__": lambda s, k: k, "env": lambda s, *a: {}})()
+    files = {"WickTrim": str(ours), "big-Q2_K (someone)": "/x/big-Q2_K.gguf"}
+    r = measure.kld(ll, "ref", "text", files, str(tmp_path), 1, 512, "t", {k: v for k, v in had.items() if k in files})
+    assert list(r) == list(files) and r["WickTrim"]["kld"] == 0.0412 and r["big-Q2_K (someone)"]["kld"] == 0.07 and read == ["base.log", "WickTrim.log"]
+    read.clear()
+    assert measure.kld(ll, "ref", "text", {"a": "x"}, str(tmp_path), 1, 512, "u", {"a": {"kld": 1}}) == {"a": {"kld": 1}} and not read
 
 
 def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):

@@ -414,6 +414,7 @@ def make(a, say=print, tell=None):
             d = gate.trial(ref, hess)
             r["round"] = not d.get("stopped")
             r["round_why"] = plain(d["stopped"]["why"]) if d.get("stopped") else []
+        r["scores"] = {t: gate.scores(t, same) for t in texts["judge"]}   # the last test reads the same words: no file is scored on them twice
         gate.clean()
         return r
     # by content: another maker may put a new file under the same name, at the same size. The last test hangs on this too
@@ -439,10 +440,15 @@ def make(a, say=print, tell=None):
     # against the others of its size
     files = {"WickTrim": final, **files}
 
+    def before(name):
+        got = dict((won.get("scores") or {}).get(name) or {})
+        plan_row = got.pop("PLAN", None)
+        return {**got, **({"WickTrim": plan_row} if plan_row and not rnd["used"] else {})}   # without the rounding, the finished file is the plan
+
     def test():
         clear()
-        r = {"test": measure.kld(ll, exact, cut("wiki-test"), files, work, tchunks, tctx, "test"),
-             "code": measure.kld(ll, exact, cut("code-test"), files, work, tchunks, tctx, "test-code"), "yours": None}
+        r = {"test": measure.kld(ll, exact, cut("wiki-test"), files, work, tchunks, tctx, "test", before("wiki")),
+             "code": measure.kld(ll, exact, cut("code-test"), files, work, tchunks, tctx, "test-code", before("code")), "yours": None}
         if os.path.isfile(cut("yours-test")):
             r["yours"] = measure.kld(ll, exact, cut("yours-test"), files, work, tchunks, tctx, "yours")
         r["speed"] = measure.speed(ll, files, work)

@@ -76,6 +76,17 @@ class Gate:
         self.call("trial", "--ref", ref, "--llama", self.bin, "--offload", "", "--hess", hess)
         return self.read()
 
+    def scores(self, text, files):
+        """{label: {kld, pm, same_top}} for the plan and the finished files it was held against, on one judge text. files: {label: path}"""
+        path, rows = self.p("scores", f"judge-{text}", "kld.tsv"), {}
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                for x in f:
+                    n, k, m, top = x.rstrip("\n").split("\t")
+                    rows[n] = {"kld": float(k), "pm": float(m), "same_top": float(top) if top else None}
+        named = {"PLAN": "PLAN", **{k: os.path.basename(f)[: -len(".gguf")] for k, f in files.items()}}
+        return {k: rows[n] for k, n in named.items() if n in rows}
+
     def clean(self):
         shutil.rmtree(self.p("files"), ignore_errors=True)
         shutil.rmtree(self.p("scores"), ignore_errors=True)

@@ -18,10 +18,14 @@ def parse_kld(log):
     return {"kld": float(k[1]), "pm": float(k[2]), "same_top": float(s[1]) if s else None} if k else None
 
 
-def kld(ll, ref, text, files, work, chunks, ctx, name):
+def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
     """{file label: {kld, pm, same_top}} against the full model on one text. The full model's odds are saved once, and a
     score is used again only while it is newer than the file it is about. text: a text file, or .words that are cut already: ll.reader (part_sweep) then
-    saves the odds, and llama-perplexity reads the words from there"""
+    saves the odds, and llama-perplexity reads the words from there. known: rows made before on these same words, by file label"""
+    if known:
+        left = {k: f for k, f in files.items() if k not in known}
+        new = kld(ll, ref, text, left, work, chunks, ctx, name) if left else {}
+        return {k: known[k] if k in known else new[k] for k in files}
     d = os.path.join(work, f"kld-{name}-{ctx}x{chunks}")
     os.makedirs(d, exist_ok=True)
     base, exe, env, out = os.path.join(d, "base.kld"), ll["llama-perplexity"], ll.env("llama-perplexity"), {}
