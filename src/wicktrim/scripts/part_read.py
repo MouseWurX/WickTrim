@@ -370,6 +370,11 @@ def main():
         say(f"{(k + 1) // len(T)}/{len(arms)} {name}:{line} ({time.time() - s:.1f} s, {e - r:.1f} of them reading text), about {(time.time() - t0) / (i + 1) * (len(todo) - i - 1) / 60:.0f} min left")
     if now:
         ends(now)
+        now.h = now.p = None
+    for x in T:
+        if all(x is not y for _, (_, y) in todo):   # nothing left to test on it, but its own perplexity belongs in this log
+            x.full(R)
+            x.h = x.p = None
     say(f"done, {len(todo)} readings in {time.time() - t0:.0f} s")
 
 

@@ -39,7 +39,7 @@ model is clearly better at it. Each part is tested on six pieces of 384 words fr
 
 **The reader.** Squeezing a matrix of layer 20 changes nothing before layer 20, so a test starts at the layer it changes ([`part_read.py`](../src/wicktrim/scripts/part_read.py)). It runs in PyTorch, squeezes with llama.cpp's own library, and
 uses 32-bit arithmetic: in 16 bits the reading alone added more error than many parts do. On Qwen3 0.6B and four processor cores a test takes about 7 seconds. It took 80 when llama.cpp read four times as many words from the
-start. Before its scores are used, eight of the tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
+start. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
 ([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. On a processor llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits.
 
 A price is the mean over two texts, Wikipedia and code, and both count the same. If you give your own prompts, the model's answers to them are a third text that counts as much as the other two. On some models one text's errors are ten times the other's, and a plain mean would let it

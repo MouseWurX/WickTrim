@@ -281,20 +281,31 @@ def make(a, say=print, tell=None):
                  W("logs", log), ll.env("llama-perplexity"), look=look)
 
     def quickly(arms, scores, name):
-        """the fast reader, and a few of its tests done over by llama.cpp itself. False: this model needs the other reader for all of them"""
-        try:
-            if not read_arms(arms, scores, "sweep.log", name, fast=True):
-                with open(W("logs", "sweep.log"), encoding="utf-8") as f:
-                    say("  " + f.read().strip().split("\n")[-1])
-                return False
-            few, again = os.path.join(sweep, "agree-arms.tsv"), os.path.join(sweep, "agree.tsv")
-            with open(arms, encoding="utf-8") as f, open(few, "w", encoding="utf-8") as g:
-                g.writelines(f.readlines()[:8])   # the list is in a mixed order
-            if os.path.isfile(again):
-                os.remove(again)
-            read_arms(few, again, "sweep-agree.log", name)
-            if part("agree", "--dir", sweep, ok=(0, 3)) == 0:
+        """the fast reader, once its first tests came out the same in llama.cpp itself. False: this model needs the other reader for all of them"""
+        few, again, same_as = (os.path.join(sweep, x) for x in ("agree-arms.tsv", "agree.tsv", "agree.txt"))
+        now = " ".join([*made_by, *(sha256(f) for f in parted.values())])
+
+        def fast(which):
+            if read_arms(which, scores, "sweep.log", name, fast=True):
                 return True
+            with open(W("logs", "sweep.log"), encoding="utf-8") as f:
+                say("  " + f.read().strip().split("\n")[-1])
+            return False
+        try:
+            if not (os.path.isfile(same_as) and open(same_as).read() == now):   # asked before the long part, not after it
+                with open(arms, encoding="utf-8") as f, open(few, "w", encoding="utf-8") as g:
+                    g.writelines(f.readlines()[:8])   # the list is in a mixed order
+                if os.path.isfile(again):
+                    os.remove(again)
+                say("  the first 8 tests, by the fast reader and by llama.cpp itself")
+                if not fast(few):
+                    return False
+                read_arms(few, again, "sweep-agree.log", name)
+                if part("agree", "--dir", sweep, ok=(0, 3)) == 0:
+                    with open(same_as, "w") as f:
+                        f.write(now)
+            if os.path.isfile(same_as) and open(same_as).read() == now:
+                return fast(arms)
             why = "its scores are not llama.cpp's"
         except core.StepFailed as e:
             why = str(e)
