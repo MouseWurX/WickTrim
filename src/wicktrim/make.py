@@ -131,20 +131,25 @@ def make(a, say=print, tell=None):
         raise SystemExit(f"wicktrim: this model is {size / 1e9:.0f} GB and the statistics need about {size * (1.25 if mem else 2.5) / 1e9:.0f} GB of "
                          f"{'graphics' if mem else 'main'} memory; this computer has {(sum(mem) if mem else ram()) / 1e9:.0f} GB. Use a smaller model or a bigger computer.")
     free = shutil.disk_usage(work).free
-    if free < 5 * size and not step.done:
-        warn(f"a run needs about {5 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
+    if free < 7 * size and not step.done:
+        warn(f"a run needs about {7 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
+    # on a processor llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do. So there the
+    # full model is read from a 32-bit copy. A graphics card multiplies in 32 bits either way
     ref, frame = W("full.gguf"), W("q8.gguf")
+    exact = ref if mem else W("full-32.gguf")
 
     def convert():
-        first = W("converted.gguf")
-        core.run([sys.executable, ll.converter, hf, "--outtype", "bf16", "--outfile", first], W("logs", "convert.log"), ll.env())
-        if core.python("gguf_mix.py", [first, ref, "--one-output"], W("logs", "one-output.log"), ll.env(), ok=(0, 4)):
-            os.replace(first, ref)
-            return
-        os.remove(first)
-        say("  its output layer is a copy of its word embeddings: the file holds them once")
-    step("convert to GGUF", ["one output"], [ref], convert)
+        first, once = W("converted.gguf"), False
+        for to, kind in [(ref, "bf16"), (exact, "f32")][:1 if mem else 2]:
+            core.run([sys.executable, ll.converter, hf, "--outtype", kind, "--outfile", first], W("logs", f"convert-{kind}.log"), ll.env())
+            once = core.python("gguf_mix.py", [first, to, "--one-output"], W("logs", "one-output.log"), ll.env(), ok=(0, 4)) == 0
+            if not once:
+                os.replace(first, to)
+        if once:
+            os.remove(first)
+            say("  its output layer is a copy of its word embeddings: the file holds them once")
+    step("convert to GGUF", ["one output"], [ref, exact], convert)
     if a.beat:
         say(f"size: that of {', '.join(map(os.path.basename, a.beat))}, {limit / 1e9:.3g} GB")
         for f in a.beat:
@@ -171,7 +176,7 @@ def make(a, say=print, tell=None):
         if turn:
             for how, x in (("raw", []), ("turn", ["--turn", W("turn.json")])):
                 core.python("words.py", ["cut", "--model", hf, "--out", W("words", how), *x, *(f"{n}={t['valid']}:{PIECE[0]}:{PIECE[1]}" for n, t in (("wiki", wiki), ("code", code)))], W("logs", f"words-{how}.log"), ll.env())
-            core.run([reader, "--ref", ref, "--threads", jobs, *(x for how in ("raw", "turn") for n in ("wiki", "code") for x in ("--words", f"{n}-{how}={W('words', how, n + '.words')}"))], W("logs", "turn-or-raw.log"), ll.env("llama-perplexity"))
+            core.run([reader, "--ref", exact, "--threads", jobs, *(x for how in ("raw", "turn") for n in ("wiki", "code") for x in ("--words", f"{n}-{how}={W('words', how, n + '.words')}"))], W("logs", "turn-or-raw.log"), ll.env("llama-perplexity"))
             p = perplexity("turn-or-raw.log")
             say("  the full model's perplexity on plain text, and inside its own chat turn: " + ", ".join(f"{n} {p[n + '-raw']} and {p[n + '-turn']}" for n in ("wiki", "code")))
             if p["wiki-turn"] * p["code-turn"] > 1.2 * p["wiki-raw"] * p["code-raw"]:
@@ -267,7 +272,7 @@ def make(a, say=print, tell=None):
         if fast:
             return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
                              "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
-        core.run([reader, "--ref", ref, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs, *texts_in],
+        core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs, *texts_in],
                  W("logs", log), ll.env("llama-perplexity"), look=look)
 
     def quickly(arms, scores, name):
@@ -396,7 +401,7 @@ def make(a, say=print, tell=None):
         texts = {"seen": {"read": read, "sweep-wiki": wiki["valid"], "sweep-code": code["valid"]}, "judge": {"wiki": wiki["test"], "code": code["test"]}, "words": {"wiki": cut("wiki-test"), "code": cut("code-test")}}
         if "yours" in parted:
             texts["seen"]["yours"] = W("yours.json")
-        d = gate.plan(ref, im, plan, tf, sweep, chosen["prices"], list(same.values()), texts, reader)
+        d = gate.plan(ref, im, plan, tf, sweep, chosen["prices"], list(same.values()), texts, reader, exact)
         if d.get("stopped"):
             raise Stopped(reasons(d, against))
         r = {"state": "won", "against": against, "why": [], "round": False, "round_why": ["the plan has no type this rounding works on"]}
@@ -419,7 +424,7 @@ def make(a, say=print, tell=None):
             return {"used": False, "why": "it was not shown to help on every text (" + "; ".join(won["round_why"]) + ")"}
         core.python("iq_round.py", ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")], W("logs", "round.log"), ll.env())
         two = {"plan": plan, "rounded": rounded}
-        r, c = measure.kld(ll, ref, cut("wiki-probe"), two, work, pchunks, tctx, "probe"), measure.kld(ll, ref, cut("code-probe"), two, work, pchunks, tctx, "probe-code")
+        r, c = measure.kld(ll, exact, cut("wiki-probe"), two, work, pchunks, tctx, "probe"), measure.kld(ll, exact, cut("code-probe"), two, work, pchunks, tctx, "probe-code")
         clear()
         return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in (r, c)), **r, "code": c}
     rnd = step("better rounding", [], [], do_round)
@@ -431,10 +436,10 @@ def make(a, say=print, tell=None):
 
     def test():
         clear()
-        r = {"test": measure.kld(ll, ref, cut("wiki-test"), files, work, tchunks, tctx, "test"),
-             "code": measure.kld(ll, ref, cut("code-test"), files, work, tchunks, tctx, "test-code"), "yours": None}
+        r = {"test": measure.kld(ll, exact, cut("wiki-test"), files, work, tchunks, tctx, "test"),
+             "code": measure.kld(ll, exact, cut("code-test"), files, work, tchunks, tctx, "test-code"), "yours": None}
         if os.path.isfile(cut("yours-test")):
-            r["yours"] = measure.kld(ll, ref, cut("yours-test"), files, work, tchunks, tctx, "yours")
+            r["yours"] = measure.kld(ll, exact, cut("yours-test"), files, work, tchunks, tctx, "yours")
         r["speed"] = measure.speed(ll, files, work)
         r["sane"] = {k: measure.sane(ll, f, W("logs", "ask-" + k)) for k, f in {"full": frame, **files}.items()}
         clear()

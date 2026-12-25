@@ -157,7 +157,7 @@ def python(script, *args):
 
 class Tools:
     def __init__(self, g, a):
-        self.g, self.ref, self.bin, self.reader, self.cut = g, a.ref, a.llama, a.reader, a.cut
+        self.g, self.ref, self.bin, self.reader, self.cut, self.exact = g, a.ref, a.llama, a.reader, a.cut, a.read_ref or a.ref
         for x in ("files", "scores"):
             os.makedirs(g.p(x), exist_ok=True)
         self.how = ["-c", a.ctx, "--chunks", a.chunks, *a.offload.split()]
@@ -172,7 +172,7 @@ class Tools:
         exe, base, log = program(self.bin, "llama-perplexity"), os.path.join(d, "base.kld"), os.path.join(d, f"kld-{name}.log")
         if not os.path.isfile(base):
             if cut:
-                do([self.reader, "--ref", self.ref, "--words", f"text={cut}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), self.env)
+                do([self.reader, "--ref", self.exact, "--words", f"text={cut}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), self.env)
             else:
                 do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(base + ".part", base)
@@ -294,7 +294,7 @@ def cmd_run(a):
     j["ours"] = tool.score("judge", judge, "PLAN", ours)
     for n, f in rivals.items():
         j["rivals"][n]["scores"] = tool.score("judge", judge, n, f)
-    g.keep(judge=j, judge_text=judge, judge_words=a.cut, reader=a.reader, file=ours, chunks=a.chunks, ctx=a.ctx)
+    g.keep(judge=j, judge_text=judge, judge_words=a.cut, reader=a.reader, read_ref=a.read_ref, file=ours, chunks=a.chunks, ctx=a.ctx)
     good, why = won(g.d)
     for w in why:
         say("  " + w)
@@ -323,7 +323,7 @@ def cmd_trial(a):
     g = Gate(a.out)
     if not won(g.d)[0]:
         sys.exit("plan_gate: the plan has not passed `run` yet")
-    a.chunks, a.ctx, a.cut, a.reader = g.d["chunks"], g.d["ctx"], g.d.get("judge_words", {}), g.d.get("reader")
+    a.chunks, a.ctx, a.cut, a.reader, a.read_ref = g.d["chunks"], g.d["ctx"], g.d.get("judge_words", {}), g.d.get("reader"), g.d.get("read_ref")
     tool, judge, types = Tools(g, a), texts(f"{k}={v}" for k, v in g.d["judge_text"].items()), read_lines(g.p("plan.lines"))
     L = trial_layers(types)
     rx = r"^blk\.(" + "|".join(map(str, L)) + r")\..*weight$"
@@ -401,6 +401,7 @@ def main():
     r.add_argument("--judge-text", nargs="+", required=True, metavar="NAME=FILE")
     r.add_argument("--judge-words", nargs="*", default=[], metavar="NAME=FILE.words", help="the judge texts as words.py cut them, for a model that reads text inside a chat turn")
     r.add_argument("--reader", help="part_sweep, built: it writes the full model's odds on --judge-words")
+    r.add_argument("--read-ref", help="the same full model in 32 bits, for --reader on a processor")
     r.add_argument("--seen-text", nargs="+", required=True, metavar="NAME=FILE", help="every text that was priced, planned, calibrated or rounded on")
     r.add_argument("--threads", type=int, default=os.cpu_count() or 4)
     r.add_argument("--extra", default="", help="more llama-quantize options, e.g. '--output-tensor-type q5_k'")
