@@ -209,6 +209,7 @@ def make(a, say=print, tell=None):
     ref, frame = W("full.gguf"), W("q8.gguf")
     exact = ref if mem else W("full-32.gguf")
     eye, exact_eye = (W("eye.gguf"), W("eye-32.gguf")) if sees else (None, None)   # the picture reader is a file of its own: llama.cpp calls it mmproj
+    stock_eye = W("eye-q8.gguf") if sees else None   # goes with llama.cpp's own files: nearly as good as 16 bits at half the size, so the harder one to beat
     pair = lambda f, e: os.path.getsize(f) + (os.path.getsize(e) if sees else 0)   # what a file weighs: the model and its picture reader
 
     def convert():
@@ -236,7 +237,11 @@ def make(a, say=print, tell=None):
     for e in a.beat_eye or []:
         if why := not_of(tensors(eye), tensors(e), r"v\.blk\.\d+\."):
             raise SystemExit(f"wicktrim: {e} is not a picture reader of this model: {why}")
-    step("8-bit copy", [], [frame], lambda: quant(ref, frame, "Q8_0", log="q8"))
+    def eighth():
+        quant(ref, frame, "Q8_0", log="q8")
+        if sees:
+            quant(eye, stock_eye, "Q8_0", log="q8-eye")
+    step("8-bit copy", [], [frame] + [stock_eye] * sees, eighth)
 
     # the text
     kinds = text.every(a.text or W("text"))
@@ -352,12 +357,12 @@ def make(a, say=print, tell=None):
 
     # a size that can't be made is said before the long part
     if limit:
-        room = limit - (os.path.getsize(eye) if sees else 0)
+        room = limit - (os.path.getsize(stock_eye) if sees else 0)
         if room <= 0:
-            raise SystemExit(f"wicktrim: the picture reader alone is {os.path.getsize(eye) / 1e9:.2f} GB in 16 bits, more than the {limit / 1e9:.2f} GB asked for")
+            raise SystemExit(f"wicktrim: the picture reader alone is {os.path.getsize(stock_eye) / 1e9:.2f} GB in 8 bits, more than the {limit / 1e9:.2f} GB asked for")
         want = pick_stock(lambda t: dry_size(ll, [*G, "--imatrix", im], ref, t, W("logs", f"size-{t}.log")), room)
     if not a.beat:
-        say(f"size: the bytes of llama.cpp's own {want} file" + " with its picture reader in 16 bits" * sees)
+        say(f"size: the bytes of llama.cpp's own {want} file" + " with its picture reader in 8 bits" * sees)
 
     # every part of the model, alone, at every size it can be written in. There is no shorter way: scripts/part_sweep.py counts the tests again before
     # anything is planned or rounded
@@ -476,13 +481,13 @@ def make(a, say=print, tell=None):
     goal = [want, limit] if a.beat else [want]
     step("stock file", goal, [stock], lambda: quant("--imatrix", im, *G, ref, stock, want, log="stock"))
     files = {f"stock {want}": stock}
-    eyes = {f"stock {want}": eye}   # the picture reader that goes with each file
+    eyes = {f"stock {want}": stock_eye}   # the picture reader that goes with each file
     # the bytes there are for weights: those of the file to beat or of the stock file, without the header
     their_eye = dict(zip(a.beat or [], a.beat_eye or [eye] * len(a.beat or [])))
     target = min(a.beat, key=lambda f: pair(f, their_eye[f])) if a.beat else stock
-    goal_bytes = pair(target, their_eye.get(target, eye))
-    weights = sum(b for f in [stock] + [eye] * sees for _, b, _ in tensors(f).values())
-    budget = weights if not a.beat else limit - (pair(stock, eye) - weights)
+    goal_bytes = pair(target, their_eye.get(target, stock_eye))
+    weights = sum(b for f in [stock] + [stock_eye] * sees for _, b, _ in tensors(f).values())
+    budget = weights if not a.beat else limit - (pair(stock, stock_eye) - weights)
 
     # do the parts add up? Whole mixed layouts, squeezed as hard as this size and harder, against the sum of their parts
     def add_up():
@@ -505,11 +510,11 @@ def make(a, say=print, tell=None):
 
     def rival():
         f = W("llamacpp-plan.gguf")
-        core.run([ll["llama-quantize"], "--imatrix", im, *G, "--state-file", W("llamacpp.bpw_state"), "--target-size", os.path.getsize(target), ref, f, jobs], W("logs", "llamacpp-plan.log"), ll.env())
+        core.run([ll["llama-quantize"], "--imatrix", im, *G, "--state-file", W("llamacpp.bpw_state"), "--target-size", goal_bytes - (os.path.getsize(stock_eye) if sees else 0), ref, f, jobs], W("logs", "llamacpp-plan.log"), ll.env())
         return True
     if ll.has_planner():
         step("llama.cpp's own planner at the same size", [], [W("llamacpp-plan.gguf")], rival)
-        files["llama.cpp planner"], eyes["llama.cpp planner"] = W("llamacpp-plan.gguf"), eye
+        files["llama.cpp planner"], eyes["llama.cpp planner"] = W("llamacpp-plan.gguf"), stock_eye
     for f in a.beat or []:
         eyes[n := beat_name(f, files)] = their_eye[f] and os.path.abspath(their_eye[f])
         files[n] = os.path.abspath(f)

@@ -34,7 +34,7 @@ def write(folder, i):
         L += ["", "Only llama.cpp's own files were tested against. Whether it is closer than other makers' files is not known: name one with `--beat`."]
     L += ["", "Nothing below was read before the test: not for the importance matrix, not for the prices, not for the rounding.", "", "## Test: Wikipedia (wikitext-2)", "", *table(i["results"]["test"], i)]
     if i.get("eye"):
-        L += ["", f"This model can see. Its picture reader is `{i['eye']}`, planned together with the model: sizes here are of both files. " + ("The other files were read with their own makers' picture readers." if i["rival_eyes"] else "The other files were read with the full 16-bit picture reader.") + " The picture reader itself has llama.cpp's ordinary rounding."]
+        L += ["", f"This model can see. Its picture reader is `{i['eye']}`, planned together with the model: sizes here are of both files. " + ("Other makers' files were read with their own picture readers, llama.cpp's with an 8-bit one." if i["rival_eyes"] else "llama.cpp's own files were read with an 8-bit picture reader, any other maker's with the full 16-bit one.") + " The picture reader itself has llama.cpp's ordinary rounding."]
     for n, said in KINDS.items():
         if i["results"].get(n):
             L += ["", f"## Test: {said}", "", *table(i["results"][n], i)]
