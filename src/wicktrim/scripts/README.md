@@ -30,6 +30,8 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `plan_speed.py` | a plan that counts writing speed |
 | `plan_guard.py` | names the weights that were squeezed without a plan |
 | `quant_many.py`, `gguf_mix.py` | writes several files without doing the same work twice; swaps parts between files |
+| `rival_gguf.py` | reads a finished GGUF a matrix at a time, from disk or a link, without fetching the whole file |
+| `write_gguf.py` | writes a GGUF from finished matrices, one at a time, without ever making the full-size file. Same bytes as llama-quantize: checked on a 0.6 GB stand-in of Hy4.1 flash with four types (llama.cpp d5805a31), identical once `--file-type` names the type it was asked for |
 | `goal_chats.py`, `ultra_jobs.py`, `calib_text.py` | has the model answer jobs, and turns the chats into a text with its own words marked |
 | `plain_probe.sh` | the layer check as a step for a shell script |
 | `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
