@@ -1,5 +1,7 @@
 # News
 
+- **25 December 2026.** The program's first whole model since every part is tested: Qwen3 0.6B at 346 MB, 9,456 readings. The finished file drifts 39% less than llama.cpp's own planner's on Wikipedia and 42% less on code, and beats six files from other makers by more. It writes 10% slower than the fastest
+  of them. Two texts, one small model ([study 49](studies.md#49-the-program-start-to-finish-on-a-whole-small-model)).
 - **25 December 2026.** The planner no longer goes by the mean of the texts alone. In a trial on a tiny model its plan was 51% to 94% closer than three rivals on six texts, and lost to one of them on pictures, which it still does there ([limits](limits.md)). It now reads the rivals' layouts as whole models too and plans for a lead on every text
   ([method](method.md)).
 - **25 December 2026.** Models that can see. Their picture reader (llama.cpp's `mmproj` file) used to be left out. Now every part of it is tested at every size too, every part of the model is also tested on questions about pictures, one plan covers both files, and it has to beat the rivals' files on pictures

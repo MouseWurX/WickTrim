@@ -58,6 +58,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 46 | [New plans and a bigger importance matrix for Glimmer](#46-new-plans-and-a-bigger-importance-matrix-for-glimmer) | Muse Glimmer 1.5 30B | 24 Dec | **better** than Unsloth's and Xylolabs' files on average at 10.7 and 11.5 GB, with ordinary rounding; at 14.1 GB no better than the file we had. All three sizes released; the two smaller ones since replaced |
 | 47 | [Rows stretched back to full length](#47-rows-stretched-back-to-full-length) | Glimmer 1.5 30B, NemoChonk Nano 95B-A7B, Qwen 4 35B-A3B, Cascade 3 30B-A3B | 24 Dec | **mixed**: 12% less drift on one old Glimmer file and 1% on three NemoChonk files; 4% to 37% **worse** on four Qwen 4 and four Cascade files; level on six. None released |
 | 48 | [Glimmer with our rounding and half the stretch](#48-glimmer-with-our-rounding-and-half-the-stretch) | Muse Glimmer 1.5 30B | 24 Dec | **better**: 11% and 12% less drift on average at 11.5 and 10.7 GB, all of it on code; Wikipedia level. **Worse** on Wikipedia without the stretch. Both released |
+| 49 | [The program, start to finish, on a whole small model](#49-the-program-start-to-finish-on-a-whole-small-model) | Qwen3 0.6B | 25 Dec | **better**: 39% and 42% less drift than llama.cpp's own planner at 346 MB, 13% and 16% before our rounding. 10% **slower** than the fastest file of that size. Not published |
 
 ## 1. Better rounding on trellis codes
 
@@ -1152,6 +1153,33 @@ no stretch, half and full. Half and full came out level (0.0741 and 0.0742 on av
 - **Speed was not timed again.** The files of study 46 have the same sizes and types. Neither new file has run on a 12 or 16 GB card yet.
 - **Names.** They kept the names of the files they replaced, so they have no R although they use our learned rounding.
 - The plans are those of study 46 and can be [looked up](reproduce.md#1-the-published-plans). The scaling script and scores: [`runs/glimmer-two`](../runs/glimmer-two), [`glimmer-two`](../runs/scores/glimmer-two-wiki-new.tsv).
+
+## 49. The program, start to finish, on a whole small model
+
+*25 December 2026.* The first run of `wicktrim make` on a whole model since every part is tested: Qwen3 0.6B at 346 MB, against six files of that size from other makers and llama.cpp's own planner. All 197 parts were tested alone at 24 types on Wikipedia
+and code, 9,456 readings, on a home graphics card in 22 minutes. The rest ran on four processor cores. KL divergence from the full model on 32 pieces of 2,048 tokens of each text, inside the model's own chat turn. Lower is closer. No price, plan or rounding was made on these pieces, but the check before the rounding read the same ones, as pass or fail.
+
+| File | Size | Wikipedia | Code |
+|---|---|---|---|
+| **Ours, with our rounding** | 345.9 MB | **0.0492 ± 0.0004** | **0.0339 ± 0.0005** |
+| Ours, ordinary rounding | 345.9 MB | 0.0705 ± 0.0006 | 0.0496 ± 0.0007 |
+| llama.cpp's own planner | 345.8 MB | 0.0809 ± 0.0007 | 0.0587 ± 0.0008 |
+| Unsloth Q3_K_M | 347.1 MB | 0.2283 ± 0.0018 | 0.1775 ± 0.0019 |
+| llama.cpp's stock IQ3_M | 336.0 MB | 0.2520 ± 0.0018 | 0.1740 ± 0.0019 |
+| bartowski IQ3_XXS | 345.9 MB | 0.6941 ± 0.0045 | 0.5807 ± 0.0053 |
+| mradermacher i1-IQ3_XXS | 345.9 MB | 0.6985 ± 0.0046 | 0.5921 ± 0.0054 |
+| bartowski Q2_K | 347.3 MB | 0.8787 ± 0.0057 | 0.8214 ± 0.0067 |
+| mradermacher i1-Q2_K | 347.3 MB | 0.8852 ± 0.0057 | 0.8369 ± 0.0068 |
+| mradermacher Q2_K | 347.3 MB | 3.1067 ± 0.0134 | 2.7815 ± 0.0158 |
+
+- **It won on both texts before any rounding**, which is what the rule asks: 13% and 16% less drift than llama.cpp's planner, 69% and 72% less than Unsloth's file.
+- **Our rounding took off another 30% and 32%**, so the finished file drifts 39% and 42% less than llama.cpp's planner. That planner's file has ordinary rounding, so only the first lead is the plan's.
+- **llama.cpp's planner and Unsloth's file are the fair rivals.** The other five hold the word table twice, once more as the output layer, which takes 107 to 128 MB of their 346 and leaves less for the rest.
+- **The parts added up.** Four whole layouts came out at 0.97 to 1.03 times the sum of their parts, and the plan's own whole model at 0.99.
+- **Three layers foretold the rounding roughly:** 36% on both texts there.
+- Plan, scores and report: [`runs/qwen06-program`](../runs/qwen06-program).
+- **It isn't the fastest.** On four processor cores it writes 41.9 tokens a second: 95% of llama.cpp's planner's file, 96% of Unsloth's and 90% of bartowski's Q2_K, a hair under our own bar of 90% of every file, so the program's verdict was "slower". Timed twice more, it was at 88% and 91% of that Q2_K.
+- **What it doesn't show.** One small model at one size, on Wikipedia and code only. The five newer texts were added after it had started. This is closeness, not jobs, and speed was timed on one processor only. The planner has changed since: it now reads the rivals' layouts first and plans for a lead on every text.
 
 ## Tried, with no result
 
