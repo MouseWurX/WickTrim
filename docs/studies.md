@@ -2,8 +2,8 @@
 
 All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
-names the result file behind it. Studies 14 and 25 were made with the program in this repository; the others used the same
-method, or an earlier form of it, on rented cards.
+names the result file behind it. Studies 14, 25 and 36 were made with the program in this repository, study 49 with its next version ([a draft](https://github.com/MouseWurX/WickTrim/pull/24)), and
+studies 50 to 52 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
 
 KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
 Compare numbers only inside one table: the texts and lengths differ between studies.
@@ -59,6 +59,9 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 47 | [Rows stretched back to full length](#47-rows-stretched-back-to-full-length) | Glimmer 1.5 30B, NemoChonk Nano 95B-A7B, Qwen 4 35B-A3B, Cascade 3 30B-A3B | 24 Dec | **mixed**: 12% less drift on one old Glimmer file and 1% on three NemoChonk files; 4% to 37% **worse** on four Qwen 4 and four Cascade files; level on six. None released |
 | 48 | [Glimmer with our rounding and half the stretch](#48-glimmer-with-our-rounding-and-half-the-stretch) | Muse Glimmer 1.5 30B | 24 Dec | **better**: 11% and 12% less drift on average at 11.5 and 10.7 GB, all of it on code; Wikipedia level. **Worse** on Wikipedia without the stretch. Both released |
 | 49 | [The program, start to finish, on a whole small model](#49-the-program-start-to-finish-on-a-whole-small-model) | Qwen3 0.6B | 25 Dec | **better**: 39% and 42% less drift than llama.cpp's own planner at 346 MB, 13% and 16% before our rounding. 10% **slower** than the fastest file of that size. Not published |
+| 50 | [Prices from real tests or from a calculation](#50-prices-from-real-tests-or-from-a-calculation) | Qwen3 0.6B | 25 Dec | **better**: with one test a part, 21% less drift than from a simple calculation, and 74% less than Unsloth's files |
+| 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
+| 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
 
 ## 1. Better rounding on trellis codes
 
@@ -174,8 +177,8 @@ We then squeezed six single layers for real. The price list had called the late 
 | 38 | 0.0125 | 0.026 |
 | 47 | 0.0143 | 0.010 |
 
-The ratio between the two columns varies 702 times. Why the estimate fails on this model is still open. Every run now makes
-this check before it plans.
+The ratio between the two columns varies 702 times. Why the estimate fails on this model is still open. New prices now have to pass
+this check first. Qwen 4's never did: its plans came before the check, and its later sizes reused the same prices.
 
 ## 10. Plain GGUF, awkward shapes
 
@@ -298,7 +301,7 @@ llama.cpp has no file of this size, so the yardstick is our own: the better of t
 ## 18. Qwen 4 at four sizes
 
 Qwen's own weights, not the Uncensored version of study 8. Each file has the bytes of the llama.cpp file beside it. The plan reused the prices
-measured on the Uncensored version: the two models differ in 78 of the 340 planned tensors, by about 5% in the ones we sampled.
+calculated on the Uncensored version, which we never checked by squeezing parts one at a time: the two models differ in 78 of the 340 planned tensors, by about 5% in the ones we sampled.
 
 | Size | File | KLD, wikitext-2 | Same top word | KLD, source code | Writing speed |
 |---|---|---|---|---|---|
@@ -1057,7 +1060,7 @@ and 35. They used their own 4-bit word table, which adds about 0.003 at most.
 - **At 12 and 13 GB, a little more room favours Unsloth on both texts.** UD-IQ2_XS takes 0.2 GB more than our smallest file and UD-IQ2_S 0.3 GB more than our second. Ours drift 16% and 10% more than them on wikitext, and 46% and 42% more on code.
 - **From 19 GB up, ours are the closest for their size on both texts.** At 19 GB ours drifts 8% less than Xylolabs' regular Q3_K_M on wikitext and is level on code. ISTA DASLab's Q4_K_S, 0.5 GB bigger, is slightly ahead of ours on both.
 - **Nobody has a file at our two biggest sizes.** The next ones up take 1.4 to 1.9 GB more and drift 5% to 15% less, except that Unsloth's Q4_K_M is level with ours on wikitext.
-- **We don't know why code lags.** The prices came from our own job text. Whether they, the types or the rounding cause it is unproven in our lab, as we have yet to test.
+- **We don't know why code lags.** The prices came from our own job text and wikitext-2, about half each. Whether they, the types or the rounding cause it is unproven in our lab, as we have yet to test.
 - Script and scores: [`runs/every-maker`](../runs/every-maker) (`qwen4.json`).
 
 ## 46. New plans and a bigger importance matrix for Glimmer
@@ -1180,6 +1183,57 @@ and code, 9,456 readings, on a home graphics card in 22 minutes. The rest ran on
 - Plan, scores and report: [`runs/qwen06-program`](../runs/qwen06-program).
 - **It isn't the fastest.** On four processor cores it writes 41.9 tokens a second: 95% of llama.cpp's planner's file, 96% of Unsloth's and 90% of bartowski's Q2_K, a hair under our own bar of 90% of every file, so the program's verdict was "slower". Timed twice more, it was at 88% and 91% of that Q2_K.
 - **What it doesn't show.** One small model at one size, on Wikipedia and code only. The five newer texts were added after it had started. This is closeness, not jobs, and speed was timed on one processor only. The planner has changed since: it now reads the rivals' layouts first and plans for a lead on every text.
+
+## 50. Prices from real tests or from a calculation
+
+What is a real test of a part worth? We planned a file at the exact size of each of six Unsloth files of Qwen3 0.6B, each time with the prices from another source, and scored them on 30 pieces of text that no plan had read: Wikipedia, code, medicine, science, math and tool calls.
+
+The calculation here is simpler than ours: the rounding error of each part, weighed by the importance matrix. It leaves out the output side ([the formula we use](method.md) has it), so **this says nothing direct about our own formula**, which we have not put through this comparison.
+
+| Size | Unsloth's file | Every part tested at every type | One test a part | Calculated, no tests |
+|---|---|---|---|---|
+| 215 MB | 6.32 | **0.672** | 0.703 | 0.795 |
+| 234 MB | 2.15 | **0.434** | 0.446 | 0.475 |
+| 282 MB | 0.518 | **0.178** | 0.181 | 0.207 |
+| 302 MB | 0.592 | 0.125 | **0.123** | 0.156 |
+| 357 MB | 0.149 | **0.049** | 0.050 | 0.071 |
+| 405 MB | 0.0445 | **0.0228** | 0.0233 | 0.0383 |
+
+The numbers are the mean KL divergence over the pieces and the six kinds of text (geometric mean, so that one hard piece doesn't decide).
+
+- **One real test of each part is most of the gain.** It costs 1.9% more drift than testing everything (0.9% to 2.9%). 28 parts and the word embeddings were tested at every type, every other part once, and the missing types were filled in from the pattern of those 28. The simple calculation costs 28.9% more (27.3% to 30.5%).
+- **Testing four layers and assuming the rest costs 7.4%** (6.3% to 8.4%). That is the nearest thing here to how our large models were corrected, though their prices started from our own formula.
+- **Read more than one kind of text.** Plans read only on Wikipedia drift 5% more on code. Plans read only on code drift 5% more on Wikipedia.
+- **The lead is the plan, not the rounding.** All our files here have ordinary rounding. Unsloth's types with that rounding land within 2% of their files on average.
+- **"Every type" means 13 of the 24.** We dropped the others after seeing this model's tests.
+- **Scored by our own reader, not llama.cpp.** We also wrote four of these files out as GGUF, at 234 and 282 MB, and scored them in our engine. They came out in the same order.
+- Scores for every piece, the plans, and a script that prints this table: [`runs/plan-method`](../runs/plan-method).
+
+## 51. Planned expert types against one type for all
+
+The same question on a model with experts, Granite 1B. Only its 72 expert matrices could change, the rest stayed at full size. There were four types to choose from and four budgets from 2.06 to 3.6 bits a weight, scored on 16 pieces of the same six kinds of text.
+At two of the budgets a plain file fits, with every expert matrix at one type.
+
+| How the file was planned | Against the plain IQ2_XXS file, 2.06 bits | Against the plain IQ3_XXS file, 3.06 bits |
+|---|---|---|
+| Every part tested at every type | **3.6% more** (1.6 to 5.4) | **2.0% more** (0.2 to 3.8) |
+| One test a part | 7.3% more (5.0 to 9.7) | 2.0% more (0.2 to 3.8) |
+| Every part tested, averaged with prices from a squeezed model | 1.1% less (2.9 less to 0.7 more) | 5.1% more (2.8 to 7.4) |
+
+- **The plan lost.** With every test made, it drifted 2.8% more than the plain file on average (1.9% to 3.6%). None of the other ways of planning we tried clearly beat the plain file at either size.
+- **Why, most likely:** with only the experts to change and four types to choose from, there was little to win. We have not tested that explanation.
+- **From now on a plain file belongs among the rivals** wherever one fits the budget.
+- These are scores from our own reader too. No file was written out. Scores and plans: [`runs/plan-method`](../runs/plan-method).
+
+## 52. Prices from a squeezed model, and from whole files
+
+Three ideas for better prices, on the models and texts of studies 50 and 51.
+
+- **Test each part in a model that is already squeezed.** The whole model starts at a low type and one part moves. Averaged into the prices, this did nothing on Qwen3 0.6B (0.1% less drift, within the error). On Granite it took off 3.8% at 2.06 and 2.5 bits and added 2.1% at 3.06 and 3.6 bits.
+- **Learn from whole files.** On Qwen3 0.6B the forecasts of 16 files kept aside missed by about 8%. One shared correction for size cut that to about 4%. Correcting each part on its own made it worse, about 5%.
+- **Make eight files and keep the best.** On 8 short pieces of text the pick looked up to 8% better. On 30 fresh ones it was 0.3% better, within the error.
+
+One dense model and one model with experts, both small. Whether any of this carries over to a large model is unproven in our lab, as we have yet to test. Scores and plans: [`runs/plan-method`](../runs/plan-method).
 
 ## Tried, with no result
 

@@ -1,0 +1,63 @@
+"""The tables of studies 50 to 52, from the raw scores beside this file: python runs/plan-method/compare.py
+
+Each score is the KL divergence of one file from the full model on one piece of text. Pieces are averaged as a geometric mean inside a kind of
+text, then over the kinds, so a hard piece doesn't decide alone. The range is the middle 95% of 1,000 redraws of the pieces."""
+
+import os
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EVERY = "every part at every type"
+
+
+def read(name):
+    """({(size, plan): log of each piece's score}, {kind of text: which pieces})"""
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        head, *rows = [line.rstrip("\n").split("\t") for line in f]
+    kinds = np.array(head[2:])
+    return {(r[0], r[1]): np.log(np.array(r[2:], float)) for r in rows}, {k: np.flatnonzero(kinds == k) for k in dict.fromkeys(head[2:])}
+
+
+def mean(v, kinds):
+    return np.mean([v[i].mean() for i in kinds.values()])
+
+
+def drift(name, size, plan):
+    z, kinds = read(name)
+    return float(np.exp(mean(z[size, plan], kinds)))
+
+
+def against(name, plan, base, sizes):
+    """(how much more `plan` drifts than `base`, the low end, the high end), as fractions, averaged over the sizes"""
+    z, kinds = read(name)
+    d = np.mean([z[s, plan] - z[s, base] for s in sizes], 0)
+    r = np.random.default_rng(0)
+    again = [mean(d, {k: r.choice(i, len(i)) for k, i in kinds.items()}) for _ in range(1000)]
+    return tuple(float(np.expm1(x)) for x in (mean(d, kinds), *np.percentile(again, [2.5, 97.5])))
+
+
+def main():
+    for name in ("qwen3-0.6b.tsv", "granite-1b.tsv"):
+        z, _ = read(name)
+        sizes = [s for s in dict.fromkeys(s for s, _ in z) if s != "other"]
+        print(f"\n{name}\n{'':55}" + "".join(f"{s:>12}" for s in sizes) + f"   against {EVERY}, all sizes")
+        for plan in dict.fromkeys(p for s, p in z if s != "other"):
+            have = [s for s in sizes if (s, plan) in z]
+            line = "".join(f"{drift(name, s, plan):12.4f}" if s in have else " " * 12 for s in sizes)
+            if have == sizes and plan != EVERY:
+                line += "   {:+.1%} ({:+.1%} to {:+.1%})".format(*against(name, plan, EVERY, sizes))
+            print(f"{plan:55}{line}")
+        for plan in [p for s, p in z if s == "other"]:
+            print(f"{plan:55}{drift(name, 'other', plan):12.4f}")
+    print("\nGranite 1B, against the plain file with every expert matrix at one type")
+    for plan in (EVERY, "one test a part", "every part, averaged with tests on a squeezed model"):
+        for sizes in (["2.0625"], ["3.0625"], ["2.0625", "3.0625"]):
+            print(f"{plan:55}{' and '.join(sizes):>18}" + "   {:+.1%} ({:+.1%} to {:+.1%})".format(*against("granite-1b.tsv", plan, "plain file, one type", sizes)))
+    print("\nGranite 1B, averaged with tests on a squeezed model, against every part at every type")
+    for sizes in (["2.0625", "2.5"], ["3.0625", "3.6"]):
+        print(f"{' and '.join(sizes):>18}" + "   {:+.1%} ({:+.1%} to {:+.1%})".format(*against("granite-1b.tsv", "every part, averaged with tests on a squeezed model", EVERY, sizes)))
+
+
+if __name__ == "__main__":
+    main()

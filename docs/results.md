@@ -40,6 +40,7 @@ same weights with an importance matrix.
 | NemoChonk Nano 95B-A7B Preview | 45.92 GB (IQ3_M) | **0.016** | none of this size | see the rivals below |
 | Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
 | Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
+| Qwen3 0.6B, every part tested. Read inside a chat turn, so don't compare it with the other rows | 0.35 GB | **0.049** | 0.081 from llama.cpp's planner | closer, but slower: just under 90% of the fastest rival's speed ([study 49](studies.md#49-the-program-start-to-finish-on-a-whole-small-model)) |
 | Qwen3 0.6B, with the stop check, planned for code too | 0.35 GB (IQ3_XXS) | **0.270** | 0.801 | better than this file; slower than the one from llama.cpp's planner |
 
 llama.cpp's Qwen 4 files gain from the same small matrices too. With them, and at our files' bytes, they score 0.235, 0.087 and 0.041 at IQ3_XXS, IQ4_XS and

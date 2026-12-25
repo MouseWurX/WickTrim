@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 
 import pytest
 
@@ -594,3 +595,26 @@ def test_a_model_that_reads_less_far_gets_shorter_pieces(tmp_path):
 def test_chats_of_two_kinds_take_turns_by_their_length():
     a, b = [[("", "x" * 10)] for _ in range(4)], [[("", "y" * 30)] for _ in range(2)]
     assert "".join(c[0][1][0] for c in text.in_turn(a, b)) == "xyxxxy"
+
+
+def test_the_planning_studies_come_out_of_their_scores():
+    pytest.importorskip("numpy")
+    sys.path.insert(0, os.path.join(HERE, "runs", "plan-method"))
+    try:
+        import compare as c
+    finally:
+        sys.path.pop(0)
+    q, g, every = "qwen3-0.6b.tsv", "granite-1b.tsv", c.EVERY
+    sizes = [s for s in dict.fromkeys(s for s, _ in c.read(q)[0]) if s != "other"]
+    assert len(sizes) == 6
+    assert [f"{100 * c.against(q, p, every, sizes)[0]:.1f}" for p in ("one test a part", "calculated, no tests", "four layers tested, the rest assumed")] == ["1.9", "28.9", "7.4"]
+    assert f"{100 * c.against(q, 'one test a part', 'calculated, no tests', sizes)[0]:.0f}" == "-21"
+    assert [f"{100 * c.against(g, every, 'plain file, one type', s)[0]:.1f}" for s in (["2.0625"], ["3.0625"], ["2.0625", "3.0625"])] == ["3.6", "2.0", "2.8"]
+
+
+def test_no_test_of_a_part_is_missing_in_study_49():
+    folder = os.path.join(HERE, "runs", "qwen06-program")
+    with open(os.path.join(folder, "tests.tsv"), encoding="utf-8") as f:
+        done = {tuple(line.split("\t")[:2]) for line in f}
+    parts, types, texts = ({k[0].split("|")[1] for k in done}, {k[0].split("|")[2] for k in done}, {k[1] for k in done})
+    assert (len(parts), len(types), texts, len(done)) == (197, 24, {"wiki", "code"}, 197 * 24 * 2)
