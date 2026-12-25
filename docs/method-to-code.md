@@ -22,7 +22,7 @@ finished file is rounded again). Together they are about 170 lines.
 This is the Masked Job Fisher (MJF). The labels are drawn from the model's own odds, not taken from the text, which makes $`H_{out}`$ the
 curvature of the KL divergence at the full model.
 
-## Price: every weight at every type
+## Price: an estimate for every weight at every type
 
 | In the method | Script | Function |
 |---|---|---|
@@ -33,7 +33,7 @@ curvature of the KL divergence at the full model.
 | the word embeddings: from the gradient at each word read | `parts_drift.py` | `emb_cost` |
 | weights the importance matrix never saw | `imatrix_gaps.py` | the whole script |
 
-## Check: a few layers for real
+## Check: some parts for real
 
 | In the method | Script | Function |
 |---|---|---|

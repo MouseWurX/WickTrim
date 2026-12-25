@@ -6,7 +6,7 @@ names the function behind each step.
 ```mermaid
 flowchart LR
     A[Read<br/>what each weight sees<br/>and what it affects] --> B[Price<br/>every weight at<br/>every type]
-    B --> C[Check<br/>six layers<br/>for real]
+    B --> C[Check<br/>some parts<br/>for real]
     C --> D[Plan<br/>least drift for<br/>the exact bytes]
     D --> G[Gate<br/>would it win?<br/>if not, stop]
     G --> E[Round<br/>better codes,<br/>same bytes]
@@ -23,10 +23,13 @@ for, so the model reads text once and records both sides for every weight matrix
 H_{in} = \mathbb{E}\,[x x^\top] \qquad\qquad H_{out} = \mathbb{E}\,[g g^\top]
 ```
 
-Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, only the words the model wrote itself
-count: not the prompt, and not the chat template. The paper calls this the Masked Job Fisher.
+Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, $`H_{out}`$ skips the words the model only
+reads: the prompt and the chat template. Plain text is mixed in and counted in full, and $`H_{in}`$ counts every word. The paper calls this the Masked Job Fisher.
 
-**Price.** llama.cpp writes every weight matrix at every candidate type, from about 2 to 8 bits. The two records turn each rounding error into an
+For our large models about half of the text was job chats and half wikitext-2. A chat is partly prompt, so most of the words that counted were Wikipedia text, not job replies. For NemoChonk we kept only the diagonal of $`H_{out}`$, because the full
+matrices were too big. An expert seen on fewer than 128 words uses its layer's average.
+
+**Price.** A price is a calculation, not a test. llama.cpp writes every weight matrix at every candidate type, from about 2 to 8 bits. The two records turn each rounding error into an
 estimate of drift, with $`n`$ the words that reached the layer:
 
 ```math
@@ -36,8 +39,25 @@ estimate of drift, with $`n`$ the words that reached the layer:
 The output head and the word embeddings sit outside the layers. The head's price is the real KL divergence with only the head squeezed, and an embedding's
 comes from the gradient at each word read.
 
-**Check.** The estimate prices each layer alone, and on one model it ranked the layers wrongly by up to 702 times. So six single layers are squeezed
+So the rounding errors come from real files, but the drift is estimated. Most of our published files then got our own rounding, which changes the error, and Qwen 4's prices come from its Uncensored version.
+
+**Check.** The estimate prices each layer alone, and on one model it ranked the layers wrongly by up to 702 times. So the program squeezes six single layers
 for real. If the estimates and the measurements disagree by more than 8 times, the prices are put on the measured scale first.
+
+We added this check after Glimmer's first plan failed, and our published files didn't all have it:
+
+| Files | Squeezed for real before the plan |
+|---|---|
+| Qwen 4, all eight | nothing |
+| Glimmer 15.26, 16.94 and 19.81 GB | 6 of 52 layers, one at a time |
+| Glimmer 10.67, 11.50 and 14.10 GB | the same 6 layers, and 12 groups of matrices |
+| Cascade 14.31 GB, and the 15.19, 16.00 and 17.00 GB mixes | all 23 expert layers, one at a time. How space is split inside a layer is calculated |
+| Cascade 17.98, 18.90 and 22.57 GB | no plan: every expert has one type |
+| NemoChonk 29.83, 33.99 and 45.92 GB | 8 of 28 expert layers |
+| NemoChonk 27.32 GB | the same 8 for its experts, and the other parts in groups |
+| NemoChonk 39.99 GB | no plan: every expert has one type |
+
+None of these runs squeezed every part. [Studies 49 to 52](studies.md#49-the-program-start-to-finish-on-a-whole-small-model) show what that is worth on small models.
 
 **Plan.** Each matrix has a ladder of types, each with its bytes and its drift. The planner starts everyone at the bottom, buys the upgrade that saves the most
 drift per byte until the budget is spent, and then tries swaps. The budget is the bytes llama.cpp's own recipe spends on the same matrices.
@@ -54,6 +74,10 @@ If the second check fails, the run stops and says why. The judging texts are one
 
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
+
+This is a search for a better rounding, not proof of the best one. It lowers the error on the inputs each matrix sees, which is not the same as the model's own drift: on one Glimmer file it helped code and hurt Wikipedia
+([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). It is not weighted by jobs. For our large models it read wikitext-2's train part and our own source code. NemoChonk's also read the text behind the prices, and
+the newest Glimmer files read code in 14 languages.
 
 At 2 and 3 bits this rounding leaves each row a little too short. [`stretch.py`](../runs/glimmer-two/stretch.py) can put some or all of that length back by changing only the scales. It helped our 10.67 and 11.50 GB Glimmer files and
 harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so it is not part of the program. Always score a file both ways.
@@ -73,7 +97,7 @@ harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so
 | | Chooses types | Scores a choice by | Rounding | Runs in stock llama.cpp |
 |---|---|---|---|---|
 | llama.cpp recipes | by a fixed recipe | nothing | importance matrix | yes |
-| **WickTrim** | per tensor, exact bytes | two-sided drift, checked on real layers | importance matrix, then our learned rounding | yes |
+| **WickTrim** | per tensor, exact bytes | two-sided estimate of drift, corrected by real tests of some parts | importance matrix, then our learned rounding | yes |
 | [NariQ](https://arxiv.org/abs/2611.26157) | per tensor, exact bytes | masked loss | YAQA on trellis codes | no |
 | [RCO](https://arxiv.org/abs/2605.00649) with [GSQ](https://arxiv.org/abs/2604.18556) | by its planner, for a target of bits | its own score | learned, by gradient | yes |
 

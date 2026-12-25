@@ -15,7 +15,7 @@
 </div>
 
 WickTrim makes a language model small enough to run at home. You pick the model and the file size. Shrinking a model always makes its answers a little
-different from the original's. At most sizes we've tried, WickTrim keeps them closer to the original than llama.cpp's standard way of shrinking does. The result
+different from the original's. On our tests, at most sizes we've tried, WickTrim keeps them closer to the original than llama.cpp's standard way of shrinking does. The result
 is a plain GGUF file that runs in any app built on llama.cpp that supports the model and the file's types.
 
 ## How much closer?
@@ -132,7 +132,7 @@ want to keep.
 
 > [!NOTE]
 > This is an early release. The program has made whole files of small models only so far. We made the big files above with
-> [our own run scripts](runs/README.md), which use the same method.
+> [our own run scripts](runs/README.md). They follow the same steps, but not every file had every step: see [how it works](#how-does-it-work).
 
 ### What if the file would lose?
 
@@ -155,7 +155,7 @@ If it can't find `wicktrim`, set the `WICKTRIM` variable to the command's full p
 <details>
 <summary><b>Fit it to your own work</b></summary>
 
-Give it a file with your own prompts, and the space goes where those answers need it:
+Give it a file with your own prompts, and the model's answers to them count when it works out which parts matter:
 
 ```bash
 wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --prompts my-prompts.txt --llama llama.cpp
@@ -226,33 +226,46 @@ ISTA DASLab have also tested theirs on real tasks, and we haven't yet. The code 
 
 Yes. Everything our published files were made with is here:
 
-- **[Repeat it](docs/reproduce.md)**: rebuild nineteen of our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores.
+- **[Repeat it](docs/reproduce.md)**: rebuild our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores. We planned 21 of the files you can download: 19 plans come out exactly, and the other two differ in one or two parts.
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
-- **[See all 48 studies](docs/studies.md)**: what worked, what tied and what failed.
+- **[See all 52 studies](docs/studies.md)**: what worked, what tied and what failed.
 
-One part can't be repeated. Some of the text we used to measure which parts matter is private, so you can use those measurements but not make them again.
+One part can't be repeated. Some of the text behind our estimate of which parts matter is private, so you can use those numbers but not calculate them again.
 [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).
 
 ## How does it work?
 
-Some parts of a model matter more than others. WickTrim measures which ones, gives them more space, and takes it from the parts that matter less. Then it
-works out the best way to round the numbers. Nothing is cut out and nothing is retrained.
+Some parts of a model matter more than others. WickTrim estimates which ones, gives them more space, and takes it from the parts that matter less. Then it
+searches for a better way to round the numbers. Nothing is cut out and nothing is retrained.
 
 ```mermaid
 flowchart LR
     A[Read<br/>what each part sees<br/>and what it affects] --> B[Price<br/>every part at<br/>every type]
-    B --> C[Check<br/>six layers<br/>for real]
+    B --> C[Check<br/>some parts<br/>for real]
     C --> D[Plan<br/>least error for<br/>the exact size]
     D --> E[Round<br/>better numbers,<br/>same size]
     E --> F[Test<br/>against llama.cpp's<br/>own files]
 ```
+
+The estimate is a calculation. Really squeezing a part and scoring the model is the way to check it, and how much of that we did differs by model:
+
+| model | how we checked the estimate |
+|---|---|
+| Qwen 4 | not at all. We calculated it on the Uncensored version of the model, and never squeezed parts one at a time |
+| Glimmer | 6 of the 52 layers for the three biggest files, and 12 groups of parts as well for the three smallest |
+| Cascade | each of the 23 expert layers alone, for the 14.3 to 17 GB files. From 18 GB up there is no plan: every expert is stored the same way, so the gain is from the rounding |
+| NemoChonk | 8 of the 28 expert layers. The 40 GB file has no plan either |
+
+We did score every finished file. No file you can download comes from a run that tested every part. We've tried that on two small models since: on one it beat plans from a simple calculation
+([study 50](docs/studies.md#50-prices-from-real-tests-or-from-a-calculation)), and on the other the plan lost to a plain file ([study 51](docs/studies.md#51-planned-expert-types-against-one-type-for-all)).
 
 [How WickTrim works](docs/method.md) has the maths, and the [paper](https://huggingface.co/spaces/MouseWurX/WickTrim-paper) has the rest.
 
 ## What can't it do yet?
 
 - **We don't know if closer means better at real tasks.** We measured how close the files are, not how many jobs they get right.
+- **None of our files had every part tested for real.** What that would gain on a large model is unproven in our lab, as we have yet to test.
 - **It doesn't win every time.** Some of our files tied, lost or broke. The report tells you when llama.cpp's file is the better one.
 - **The program hasn't made a full-size model yet**, or run on a graphics card. Both are unproven in our lab, as we have yet to test.
 - **Speed on home graphics cards** is unproven in our lab, as we have yet to test. On rented cards, most of our files write as fast as llama.cpp's, and the slowest one 8% slower.

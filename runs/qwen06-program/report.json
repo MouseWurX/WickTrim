@@ -1,0 +1,360 @@
+{
+ "model": "Qwen/Qwen3-0.6B",
+ "size": "IQ3_M",
+ "beat": "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS, bartowski-Qwen_Qwen3-0.6B-Q2_K, mradermacher-Qwen3-0.6B.Q2_K, mradermacher-Qwen3-0.6B.i1-IQ3_XXS, mradermacher-Qwen3-0.6B.i1-Q2_K, unsloth-Qwen3-0.6B-Q3_K_M",
+ "file": "Qwen3-0.6B-WickTrim-IQ3_M.gguf",
+ "bytes": {
+  "WickTrim": 345858080,
+  "stock IQ3_M": 336026656,
+  "llama.cpp planner": 345845792,
+  "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": 345867680,
+  "bartowski-Qwen_Qwen3-0.6B-Q2_K": 347288992,
+  "mradermacher-Qwen3-0.6B.Q2_K": 347289120,
+  "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": 345868032,
+  "mradermacher-Qwen3-0.6B.i1-Q2_K": 347289344,
+  "unsloth-Qwen3-0.6B-Q3_K_M": 347127488
+ },
+ "verdict": "slower",
+ "why": [
+  "closer to the full model than stock IQ3_M on Wikipedia (KLD 0.0492 against 0.2520)",
+  "closer to the full model than stock IQ3_M on code (KLD 0.0339 against 0.1740)",
+  "closer to the full model than llama.cpp planner on Wikipedia (KLD 0.0492 against 0.0809)",
+  "closer to the full model than llama.cpp planner on code (KLD 0.0339 against 0.0587)",
+  "closer to the full model than bartowski-Qwen_Qwen3-0.6B-IQ3_XXS on Wikipedia (KLD 0.0492 against 0.6941)",
+  "closer to the full model than bartowski-Qwen_Qwen3-0.6B-IQ3_XXS on code (KLD 0.0339 against 0.5807)",
+  "closer to the full model than bartowski-Qwen_Qwen3-0.6B-Q2_K on Wikipedia (KLD 0.0492 against 0.8787)",
+  "closer to the full model than bartowski-Qwen_Qwen3-0.6B-Q2_K on code (KLD 0.0339 against 0.8214)",
+  "closer to the full model than mradermacher-Qwen3-0.6B.Q2_K on Wikipedia (KLD 0.0492 against 3.1067)",
+  "closer to the full model than mradermacher-Qwen3-0.6B.Q2_K on code (KLD 0.0339 against 2.7815)",
+  "closer to the full model than mradermacher-Qwen3-0.6B.i1-IQ3_XXS on Wikipedia (KLD 0.0492 against 0.6985)",
+  "closer to the full model than mradermacher-Qwen3-0.6B.i1-IQ3_XXS on code (KLD 0.0339 against 0.5921)",
+  "closer to the full model than mradermacher-Qwen3-0.6B.i1-Q2_K on Wikipedia (KLD 0.0492 against 0.8852)",
+  "closer to the full model than mradermacher-Qwen3-0.6B.i1-Q2_K on code (KLD 0.0339 against 0.8369)",
+  "closer to the full model than unsloth-Qwen3-0.6B-Q3_K_M on Wikipedia (KLD 0.0492 against 0.2283)",
+  "closer to the full model than unsloth-Qwen3-0.6B-Q3_K_M on code (KLD 0.0339 against 0.1775)",
+  "writes at 90% of bartowski-Qwen_Qwen3-0.6B-Q2_K's speed"
+ ],
+ "results": {
+  "test": {
+   "WickTrim": {
+    "kld": 0.049213,
+    "pm": 0.000411,
+    "same_top": 88.505
+   },
+   "stock IQ3_M": {
+    "kld": 0.25201,
+    "pm": 0.001829,
+    "same_top": 74.982
+   },
+   "llama.cpp planner": {
+    "kld": 0.08088,
+    "pm": 0.000728,
+    "same_top": 85.438
+   },
+   "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": {
+    "kld": 0.694136,
+    "pm": 0.004541,
+    "same_top": 62.961
+   },
+   "bartowski-Qwen_Qwen3-0.6B-Q2_K": {
+    "kld": 0.878701,
+    "pm": 0.005698,
+    "same_top": 58.715
+   },
+   "mradermacher-Qwen3-0.6B.Q2_K": {
+    "kld": 3.106693,
+    "pm": 0.013431,
+    "same_top": 31.458
+   },
+   "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": {
+    "kld": 0.69853,
+    "pm": 0.00455,
+    "same_top": 62.809
+   },
+   "mradermacher-Qwen3-0.6B.i1-Q2_K": {
+    "kld": 0.885248,
+    "pm": 0.005728,
+    "same_top": 58.657
+   },
+   "unsloth-Qwen3-0.6B-Q3_K_M": {
+    "kld": 0.228329,
+    "pm": 0.001795,
+    "same_top": 77.465
+   }
+  },
+  "code": {
+   "WickTrim": {
+    "kld": 0.033918,
+    "pm": 0.000511,
+    "same_top": 93.145
+   },
+   "stock IQ3_M": {
+    "kld": 0.173965,
+    "pm": 0.001865,
+    "same_top": 84.952
+   },
+   "llama.cpp planner": {
+    "kld": 0.058662,
+    "pm": 0.000803,
+    "same_top": 91.062
+   },
+   "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": {
+    "kld": 0.580673,
+    "pm": 0.00534,
+    "same_top": 73.576
+   },
+   "bartowski-Qwen_Qwen3-0.6B-Q2_K": {
+    "kld": 0.821408,
+    "pm": 0.006679,
+    "same_top": 68.173
+   },
+   "mradermacher-Qwen3-0.6B.Q2_K": {
+    "kld": 2.78154,
+    "pm": 0.015765,
+    "same_top": 42.436
+   },
+   "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": {
+    "kld": 0.592088,
+    "pm": 0.005425,
+    "same_top": 73.439
+   },
+   "mradermacher-Qwen3-0.6B.i1-Q2_K": {
+    "kld": 0.836864,
+    "pm": 0.006753,
+    "same_top": 68.167
+   },
+   "unsloth-Qwen3-0.6B-Q3_K_M": {
+    "kld": 0.177507,
+    "pm": 0.001942,
+    "same_top": 85.249
+   }
+  },
+  "yours": null,
+  "speed": {
+   "WickTrim": 41.884040666666664,
+   "stock IQ3_M": 30.571107,
+   "llama.cpp planner": 44.05861266666667,
+   "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": 28.93853233333333,
+   "bartowski-Qwen_Qwen3-0.6B-Q2_K": 46.753183666666665,
+   "mradermacher-Qwen3-0.6B.Q2_K": 45.76496566666666,
+   "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": 28.11026366666667,
+   "mradermacher-Qwen3-0.6B.i1-Q2_K": 44.59279033333333,
+   "unsloth-Qwen3-0.6B-Q3_K_M": 43.48224033333333
+  },
+  "sane": {
+   "full": [
+    true,
+    false
+   ],
+   "WickTrim": [
+    true,
+    false
+   ],
+   "stock IQ3_M": [
+    true,
+    false
+   ],
+   "llama.cpp planner": [
+    true,
+    false
+   ],
+   "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": [
+    true,
+    false
+   ],
+   "bartowski-Qwen_Qwen3-0.6B-Q2_K": [
+    true,
+    false
+   ],
+   "mradermacher-Qwen3-0.6B.Q2_K": [
+    false,
+    false
+   ],
+   "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": [
+    false,
+    false
+   ],
+   "mradermacher-Qwen3-0.6B.i1-Q2_K": [
+    false,
+    false
+   ],
+   "unsloth-Qwen3-0.6B-Q3_K_M": [
+    true,
+    false
+   ]
+  }
+ },
+ "types": {
+  "Q5_K": 68,
+  "F32": 113,
+  "Q6_K": 2,
+  "Q4_K": 41,
+  "IQ4_XS": 83,
+  "IQ3_S": 2,
+  "Q5_1": 1
+ },
+ "planned": 310,
+ "count": [
+  "PARTS CHECK, from the files",
+  "In the model's own list: 310 tensors",
+  "Kept at full size: 113, 0.01% of the weights (one row of numbers)",
+  "To test: 197 parts, each alone at every size = 4,728 tests, on code, wiki",
+  "Tested at every size: 197 of 197 parts (4,728 of 4,728 tests)",
+  "RESULT: every part was tested alone at every size"
+ ],
+ "perplexity": {
+  "wiki": 24.4,
+  "code": 4.5
+ },
+ "warnings": [],
+ "forecast": [
+  "plan-1, all texts: foretold 0.07418, the whole model measures 0.07349, 0.99 times",
+  "plan-1, wiki: foretold 0.07242, the whole model measures 0.06986, 0.96 times",
+  "plan-1, code: foretold 0.07528, the whole model measures 0.07626, 1.01 times",
+  "plan-1 is taken"
+ ],
+ "apart": 0.0733749109413504,
+ "gate": {
+  "state": "won",
+  "against": "llama.cpp planner, bartowski-Qwen_Qwen3-0.6B-IQ3_XXS, bartowski-Qwen_Qwen3-0.6B-Q2_K, mradermacher-Qwen3-0.6B.Q2_K, mradermacher-Qwen3-0.6B.i1-IQ3_XXS, mradermacher-Qwen3-0.6B.i1-Q2_K, unsloth-Qwen3-0.6B-Q3_K_M",
+  "why": [],
+  "round": true,
+  "round_why": [],
+  "scores": {
+   "wiki": {
+    "PLAN": {
+     "kld": 0.070508,
+     "pm": 0.000561,
+     "same_top": 86.428
+    },
+    "llama.cpp planner": {
+     "kld": 0.08088,
+     "pm": 0.000728,
+     "same_top": 85.438
+    },
+    "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": {
+     "kld": 0.694136,
+     "pm": 0.004541,
+     "same_top": 62.961
+    },
+    "bartowski-Qwen_Qwen3-0.6B-Q2_K": {
+     "kld": 0.878701,
+     "pm": 0.005698,
+     "same_top": 58.715
+    },
+    "mradermacher-Qwen3-0.6B.Q2_K": {
+     "kld": 3.106693,
+     "pm": 0.013431,
+     "same_top": 31.458
+    },
+    "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": {
+     "kld": 0.69853,
+     "pm": 0.00455,
+     "same_top": 62.809
+    },
+    "mradermacher-Qwen3-0.6B.i1-Q2_K": {
+     "kld": 0.885248,
+     "pm": 0.005728,
+     "same_top": 58.657
+    },
+    "unsloth-Qwen3-0.6B-Q3_K_M": {
+     "kld": 0.228329,
+     "pm": 0.001795,
+     "same_top": 77.465
+    }
+   },
+   "code": {
+    "PLAN": {
+     "kld": 0.049556,
+     "pm": 0.000664,
+     "same_top": 91.978
+    },
+    "llama.cpp planner": {
+     "kld": 0.058662,
+     "pm": 0.000803,
+     "same_top": 91.062
+    },
+    "bartowski-Qwen_Qwen3-0.6B-IQ3_XXS": {
+     "kld": 0.580673,
+     "pm": 0.00534,
+     "same_top": 73.576
+    },
+    "bartowski-Qwen_Qwen3-0.6B-Q2_K": {
+     "kld": 0.821408,
+     "pm": 0.006679,
+     "same_top": 68.173
+    },
+    "mradermacher-Qwen3-0.6B.Q2_K": {
+     "kld": 2.78154,
+     "pm": 0.015765,
+     "same_top": 42.436
+    },
+    "mradermacher-Qwen3-0.6B.i1-IQ3_XXS": {
+     "kld": 0.592088,
+     "pm": 0.005425,
+     "same_top": 73.439
+    },
+    "mradermacher-Qwen3-0.6B.i1-Q2_K": {
+     "kld": 0.836864,
+     "pm": 0.006753,
+     "same_top": 68.167
+    },
+    "unsloth-Qwen3-0.6B-Q3_K_M": {
+     "kld": 0.177507,
+     "pm": 0.001942,
+     "same_top": 85.249
+    }
+   }
+  }
+ },
+ "rounding": {
+  "used": true,
+  "plan": {
+   "kld": 0.073549,
+   "pm": 0.000815,
+   "same_top": 85.673
+  },
+  "rounded": {
+   "kld": 0.050567,
+   "pm": 0.000595,
+   "same_top": 88.044
+  },
+  "code": {
+   "plan": {
+    "kld": 0.05401,
+    "pm": 0.000815,
+    "same_top": 90.506
+   },
+   "rounded": {
+    "kld": 0.036728,
+    "pm": 0.000553,
+    "same_top": 92.009
+   }
+  }
+ },
+ "text": {
+  "answers": 0,
+  "holdback": 0,
+  "turn": true
+ },
+ "llama_cpp": "unknown",
+ "sha256": "581a3c0a54407cfcf61f7afe3aabf6ac0e0526f95082c1981614fe73ee8cc139",
+ "seconds": {
+  "get the model": 5.6,
+  "convert to GGUF": 49.3,
+  "8-bit copy": 2.4,
+  "text to read": 68.9,
+  "measure what matters": 2388.4,
+  "importance matrix": 980.6,
+  "check the importance matrix": 6.4,
+  "test every part at every size": 314.1,
+  "stock file": 72.7,
+  "check that the tests add up": 530.4,
+  "llama.cpp's own planner at the same size": 430.3,
+  "plan and write": 490.9,
+  "check that the plan wins": 7667.2,
+  "better rounding": 1805.2,
+  "finish the file": 0.1,
+  "test against the others": 1965.1
+ }
+}
