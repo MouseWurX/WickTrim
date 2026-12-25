@@ -115,6 +115,7 @@ def main(argv=None):
     m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and those answers count as much as each public text when every part is tested and priced. The rounding is fitted to them too")
     m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt, the same three for code, medicine, science and math, and tools-train.json and so on, to use other text or work offline")
     m.add_argument("--beat", metavar="FILE.gguf", nargs="+", help="other makers' files of this model, all of one size, that yours has to beat, besides llama.cpp's own. Yours gets the same size. The run stops before the rounding if its plan does not beat it")
+    m.add_argument("--beat-eye", metavar="MMPROJ.gguf", nargs="+", help="for a model that can see: the picture reader (mmproj) that goes with each file in --beat, in the same order. They count for the size. Without this, those files are read with the full 16-bit one")
     m.add_argument("--llama", **llama); m.set_defaults(fn=make)
     k = s.add_parser("compare", help="measure how close GGUF files are to the full model")
     k.add_argument("full", help="the full model as a GGUF (BF16 or F16)"); k.add_argument("files", nargs="+")
@@ -125,6 +126,8 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.fn is make and not (a.size or a.beat):
         m.error("give the file's --size, or a file to --beat")
+    if a.fn is make and a.beat_eye and not a.beat:
+        m.error("--beat-eye goes with --beat")
     if a.fn is make and a.size and a.beat:
         m.error("give --size or --beat, not both: the file to beat sets the size")
     from . import core

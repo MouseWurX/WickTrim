@@ -41,6 +41,10 @@ model is clearly better at it. Each part is tested on six pieces of 384 words of
 project, article, book or function: one for the importance matrix and the rounding, one for the prices, one for the check against the rivals and the last test. In a chat with functions, the model's own template writes the list of functions, the calls and the answers, and only what the
 assistant says or calls is scored. Those pieces are 768 words long, because much of them is the list.
 
+**Pictures.** A model that can see has a second file, its picture reader, which llama.cpp calls `mmproj`. Whether a model can see is read from its own config and the names of its weights, and then nothing can be left out: `make` stops without a picture reader to test. Each of its matrices is
+squeezed alone at every size like the rest, and every matrix of the model is tested once more on questions about pictures ([`pictures.py`](../src/wicktrim/pictures.py)). There are 48 pictures: 24 that we drew (charts, forms, tables, screens, diagrams) and 24 photos. Twelve are for the picture reader's importance matrix, twelve for the prices and for checking the rounding, and
+24 for the check against the rivals and the last test. The full model answers first, and its own answers are what every test reads. A price counts pictures as one more text, as heavy as each of the others. A size is always both files together.
+
 **The reader.** Squeezing a matrix of layer 20 changes nothing before layer 20, so a test starts at the layer it changes ([`part_read.py`](../src/wicktrim/scripts/part_read.py)). It runs in PyTorch, squeezes with llama.cpp's own library, and
 uses 32-bit arithmetic: in 16 bits the reading alone added more error than many parts do. On Qwen3 0.6B and four processor cores a test takes about 7 seconds. It took 80 when llama.cpp read four times as many words from the
 start. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
@@ -86,7 +90,7 @@ drift per byte until the budget is spent, and then tries swaps. The budget is th
 another maker's file of its size. Three checks, in this order:
 
 1. The tests are counted again from the files. One missing, or one plan entry at a size that was not tested, and the run stops.
-2. With ordinary rounding, the plan must drift at least 2% less than each rival's finished file, the file itself, at the same size (within 1%), on each of the six texts.
+2. With ordinary rounding, the plan must drift at least 2% less than each rival's finished file, the file itself, at the same size (within 1%), on each of the six texts, and on pictures if the model can see.
 3. Our rounding, on three layers alone, must take off at least 2% on every text. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script

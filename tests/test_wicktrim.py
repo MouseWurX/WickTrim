@@ -325,7 +325,7 @@ def test_a_rival_file_replaced_under_its_name_counts_as_another(tmp_path):
     f.write_bytes(b"one"); old = make.sha256(f), gate.digest([f])
     f.write_bytes(b"two")
     assert make.sha256(f) != old[0] and gate.digest([f]) != old[1]
-    assert "beaten = [sha256(f) for f in a.beat" in open(make.__file__, encoding="utf-8").read()
+    assert "beaten = [sha256(f) for f in (*(a.beat or []), *(a.beat_eye or []))]" in open(make.__file__, encoding="utf-8").read()
 
 
 PRIVATE = {"a key": r"hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w|\bsk-[A-Za-z0-9_-]{20,}|rpa_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE" + " KEY",

@@ -1,5 +1,7 @@
 # News
 
+- **25 December 2026.** Models that can see. Their picture reader (llama.cpp's `mmproj` file) used to be left out. Now every part of it is tested at every size too, every part of the model is also tested on questions about pictures, one plan covers both files, and it has to beat the rivals' files on pictures
+  as well ([method](method.md)). Tried on a tiny model only; no real one has been made with it yet.
 - **25 December 2026.** The last scripts that skipped a step are gone too: those that rebuilt our old plans from calculated prices, tested only some parts or sizes, joined files, stretched or tuned finished files, or decided what to publish. Their prices, plans and scores stay ([what's left](../runs/README.md)).
 - **25 December 2026.** Four more kinds of text: medicine, science and engineering, math, and chats with tool calls. Every part is tested on all six, and a plan has to beat the rivals' files on each of them before it is rounded ([method](method.md)). No file has been made with them yet.
 - **25 December 2026.** The program does more of the process by itself. Chat models read the test texts inside a chat turn. Every part is tested at 24 types, where it was 12. A faster reader starts each test at the changed layer, and llama.cpp repeats a few of the tests to check it. The run stops when early

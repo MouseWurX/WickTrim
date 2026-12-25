@@ -10,6 +10,8 @@ finished file is rounded again). Together they are about 150 lines.
 
 | In the method | Script | Function |
 |---|---|---|
+| the pictures and their questions | `src/wicktrim/pictures.py` | `every`; the model's answers: `words.py` `ask_about`, then `part_sweep.cpp` `answer_looks` |
+| can the model see, and what is in its picture reader | `part_sweep.py` | `sees`, `eye_of`, `all_tensors` |
 | the text and the words that count | `src/wicktrim/text.py` | `answers` asks the model, `blend` mixes its answers with plain text and notes which letters it wrote |
 | the mask: only the model's own words | `wick_mask.py` | `weights` for a chat, `token_weights` for each token |
 | the pass over the text | `hess_hf.py` | `main`, and in it `read_text`: one piece forward, labels drawn from the model's own odds, one backward |

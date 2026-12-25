@@ -6,7 +6,7 @@ import re
 import shutil
 
 from . import core
-from .text import KINDS
+from .pictures import ALL_KINDS as KINDS
 
 # the types iq_round.py works on
 ROUNDS = {"IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K"}
@@ -53,11 +53,13 @@ class Gate:
     def call(self, what, *args):
         return core.python("plan_gate.py", [what, "--out", self.dir, *args], os.path.join(self.logs, f"gate-{what}.log"), self.env, ok=(0, 3))
 
-    def plan(self, ref, im, plan, lines, sweep, prices, rivals, texts, reader, exact=None):
+    def plan(self, ref, im, plan, lines, sweep, prices, rivals, texts, reader, exact=None, sight=None):
         """every part tested, and the plan ahead of the rivals' finished files. texts: {"seen" | "judge" | "words": {name: file}}, where words are the judge texts
         as they are read (words.py). exact: the full model in 32 bits, to read its odds from. -> gate.json, where "stopped" is set
-        for a plan that would not win"""
-        now, old = digest([core.script("plan_gate.py"), lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values(), *texts["words"].values()]), self.p("inputs.txt")
+        for a plan that would not win. sight, for a model that can see: {"plan": the plan's picture reader, "full": the full one, "rivals": [each rival's],
+        "judge": questions about pictures, "seen": [those that were planned on]}"""
+        eyes = [*sight["rivals"], sight["plan"], sight["judge"], *sight["seen"]] if sight else []
+        now, old = digest([core.script("plan_gate.py"), lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values(), *texts["words"].values(), *eyes]), self.p("inputs.txt")
         before = None
         if os.path.isfile(old):
             with open(old, encoding="utf-8") as f:
@@ -68,9 +70,12 @@ class Gate:
         with open(old, "w", encoding="utf-8") as f:
             f.write(now)
         same_file(plan, self.p("files", "PLAN.gguf"))
+        if sight:
+            same_file(sight["plan"], self.p("files", "PLAN-eye.gguf"))
+        more = ["--rival-eye", *sight["rivals"], "--read-eye", sight["full"], "--judge-pictures", sight["judge"], "--seen-pictures", *sight["seen"]] if sight else []
         named = lambda k: [f"{n}={f}" for n, f in texts[k].items()]
         self.call("run", "--ref", ref, "--imatrix", im, "--llama", self.bin, "--offload", "", "--sweep", sweep, "--prices", prices, "--types", lines, "--rival-file", *rivals,
-                  "--seen-text", *named("seen"), "--judge-text", *named("judge"), "--judge-words", *named("words"), "--reader", reader, "--read-ref", exact or ref)
+                  "--seen-text", *named("seen"), "--judge-text", *named("judge"), "--judge-words", *named("words"), "--reader", reader, "--read-ref", exact or ref, *more)
         return self.read()
 
     def trial(self, ref, hess):

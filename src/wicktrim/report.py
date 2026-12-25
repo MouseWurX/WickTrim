@@ -2,7 +2,7 @@
 import json
 import os
 
-from .text import KINDS
+from .pictures import ALL_KINDS as KINDS
 
 WORDS = {"better": "Closer to the full model than every other file it was tested against.",
          "slower": "Closer to the full model than every other file it was tested against, but it writes at under 90% of the speed of one of them.",
@@ -33,6 +33,8 @@ def write(folder, i):
     if not i["beat"]:
         L += ["", "Only llama.cpp's own files were tested against. Whether it is closer than other makers' files is not known: name one with `--beat`."]
     L += ["", "Nothing below was read before the test: not for the importance matrix, not for the prices, not for the rounding.", "", "## Test: Wikipedia (wikitext-2)", "", *table(i["results"]["test"], i)]
+    if i.get("eye"):
+        L += ["", f"This model can see. Its picture reader is `{i['eye']}`, planned together with the model: sizes here are of both files. " + ("The other files were read with their own makers' picture readers." if i["rival_eyes"] else "The other files were read with the full 16-bit picture reader.") + " The picture reader itself has llama.cpp's ordinary rounding."]
     for n, said in KINDS.items():
         if i["results"].get(n):
             L += ["", f"## Test: {said}", "", *table(i["results"][n], i)]
@@ -40,7 +42,7 @@ def write(folder, i):
         L += ["", "## Test: the model's own answers to prompts that were held back", "", *table(i["results"]["yours"], i)]
     L += ["", "KLD is how far the file's next-word odds are from the full model's. It does not say how well the file does a job; test that on your own work.",
           "", "## What was done", "",
-          f"- Text read: {str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with ' if t['answers'] else ''}text on {', '.join(KINDS.values())}{", inside the model" + chr(39) + "s own chat turn, as is every text it was tested on" if t.get('turn') else ''}.",
+          f"- Text read: {str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with ' if t['answers'] else ''}text on {', '.join(said for n, said in KINDS.items() if n == 'wiki' or i['results'].get(n))}{", inside the model" + chr(39) + "s own chat turn, as is every text it was tested on" if t.get('turn') else ''}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
     L += ["- Before the plan, every part of the model was squeezed alone at every size and tested:", "", *(f"  - {x}" for x in i["count"]), "",
           f"- Before the rounding, the plan was held against these finished files on new text of every kind, and was closer: {i['gate']['against']}."]
@@ -53,7 +55,7 @@ def write(folder, i):
         L.append(f"- Better rounding was used: KLD before and after: " + ", ".join(f"{KINDS[n]} {x['plan']['kld']:.4f} and {x['rounded']['kld']:.4f}" for n, x in rd["texts"].items()) + ".")
     else:
         L.append(f"- Better rounding was not used: {rd.get('why', 'it did not lower the KLD')}.")
-    L += [f"- llama.cpp {i['llama_cpp']}.", f"- sha256 `{i['sha256']}`", "", "Credits: see CREDITS.md in the WickTrim repository. The model's own licence still applies to this file.", ""]
+    L += [f"- llama.cpp {i['llama_cpp']}.", f"- sha256 `{i['sha256']}`", *([f"- sha256 of the picture reader `{i['eye_sha256']}`"] if i.get("eye") else []), "", "Credits: see CREDITS.md in the WickTrim repository. The model's own licence still applies to this file.", ""]
     with open(os.path.join(folder, "report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
     with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as f:

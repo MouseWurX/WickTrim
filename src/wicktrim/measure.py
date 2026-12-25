@@ -8,7 +8,7 @@ import subprocess
 
 from . import core
 from .scripts import words
-from .text import KINDS
+from .pictures import ALL_KINDS
 
 PROMPTS = (("The capital of France is", r"\bParis\b"), ("Two plus two equals", r"\b(4|four)\b"))
 
@@ -60,6 +60,28 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
             out[label].update(kld=out[label]["kld"] * x, pm=out[label]["pm"] * x, same_top=min(100, out[label]["same_top"] * x) if out[label]["same_top"] is not None else None)
     words.make_room(base)
     return out
+
+
+def look(ll, ref, eye, looks, pairs, work, name, known=None):
+    """kld() on questions about pictures. pairs: {label: (file, its picture reader)}. ref, eye: the full ones"""
+    d, out = os.path.join(work, f"kld-{name}"), dict(known or {})
+    os.makedirs(d, exist_ok=True)
+    odds, go, env = os.path.join(d, "base.kld"), [ll.reader, "--pictures", f"pictures={looks}", "--threads", os.cpu_count() or 4], ll.env("llama-perplexity")
+    for i, (label, (f, e)) in enumerate(pairs.items()):
+        if label in out:
+            continue
+        if not os.path.isfile(odds):
+            core.run([*go, "--ref", ref, "--mmproj", eye, "--keep-odds", odds + ".part"], os.path.join(d, "base.log"), env)
+            os.replace(odds + ".part", odds)
+        one = os.path.join(d, f"{i}.tsv")
+        if os.path.exists(one):
+            os.remove(one)
+        core.run([*go, "--ref", f, "--mmproj", e, "--against", odds, "--as", "file", "--out", one], os.path.join(d, f"{i}.log"), env)
+        with open(one, encoding="utf-8") as h:
+            k, pm, top = map(float, h.read().split("\t")[2:5])
+        out[label] = {"kld": k, "pm": pm, "same_top": top}
+    words.make_room(odds)
+    return {k: out[k] for k in pairs}
 
 
 def write_speed(path):
@@ -119,7 +141,7 @@ def verdict(res, ours="WickTrim", floor=0.90):
     and not under 90% of any of those files' write speed. broken: it fails a question the full model answers"""
     t, why = res["test"], []
     rivals = [k for k in t if k != ours]
-    texts = {"Wikipedia": t, **{said: res[n] for n, said in KINDS.items() if res.get(n)}}
+    texts = {"Wikipedia": t, **{said: res[n] for n, said in ALL_KINDS.items() if res.get(n)}}
     c = {}
     for k in rivals:
         by = {n: compare(x[ours], x[k]) for n, x in texts.items()}

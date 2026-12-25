@@ -38,7 +38,8 @@ def sweep(tmp_path, monkeypatch):
     T = model()
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     monkeypatch.setattr(ps, "important", lambda p: {n for n in T if n != "token_embd.weight"} if p else set())
-    a = type("a", (), {"ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
+    (tmp_path / "config.json").write_text("{}")
+    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
                        "lines": str(tmp_path / "plan.lines"), "mix": []})
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
@@ -154,7 +155,7 @@ def test_whole_plans_need_every_text_too(sweep):
 def test_a_cheaper_sweep_can_not_be_asked_for(sweep, monkeypatch):
     _, a, tests, _ = sweep
     for more in (["--once"], ["--each"], ["--types", "Q4_K"], ["--cut", "1"]):
-        monkeypatch.setattr(sys, "argv", ["part_sweep.py", "arms", "--ref", "r", "--imatrix", "i", "--dir", a.dir, *more])
+        monkeypatch.setattr(sys, "argv", ["part_sweep.py", "arms", "--ref", "r", "--imatrix", "i", "--dir", a.dir, "--config", a.config, *more])
         with pytest.raises(SystemExit) as e:
             ps.main()
         assert e.value.code == 2

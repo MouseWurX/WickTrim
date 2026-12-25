@@ -15,6 +15,8 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
 - **Math**: Jiri Lebl's [Basic Analysis](https://github.com/jirilebl/ra) and [Notes on Diffy Qs](https://github.com/jirilebl/diffyqs) (CC BY-SA 4.0), the [Open Logic Project](https://openlogicproject.org) (CC BY 4.0), Jason Siefken's
   [IBL Linear Algebra](https://github.com/siefkenj/IBLLinearAlgebra) (CC BY-SA 3.0), Evan Chen's [Napkin](https://github.com/vEnhance/napkin) (CC BY-SA 4.0), and Robert Beezer's [A First Course in Linear Algebra](https://github.com/rbeezer/fcla) (GFDL).
 - **Tool calls**: Nous Research's [hermes-function-calling-v1](https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1) (Apache-2.0).
+- **Photos** for models that can see: 24 that their makers gave away for any use (CC0) on [pxhere](https://pxhere.com), from the collection [nyuuzyou/pxhere](https://huggingface.co/datasets/nyuuzyou/pxhere). Which ones is in [`pictures.py`](src/wicktrim/pictures.py). The 24 charts, forms and
+  screens beside them are our own drawings and are included.
 - **UltraTerminal** ([harness-hub/UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal)): `ultra_jobs.py` can
   take tasks from it, only those under permissive licences. Part of the text behind our large models' prices. Not included.
 - **NemoChonk's layers** in PyTorch: Hugging Face's draft by vasqu
