@@ -1,6 +1,6 @@
 # News
 
-- **25 December 2026.** The planner no longer goes by the mean of the texts alone. In a trial on a tiny model its plan was 51% to 94% closer than three rivals on six texts, and lost to one of them on pictures. It now foretells the rivals' drift too and plans for a lead on every text
+- **25 December 2026.** The planner no longer goes by the mean of the texts alone. In a trial on a tiny model its plan was 51% to 94% closer than three rivals on six texts, and lost to one of them on pictures, which it still does there ([limits](limits.md)). It now reads the rivals' layouts as whole models too and plans for a lead on every text
   ([method](method.md)).
 - **25 December 2026.** Models that can see. Their picture reader (llama.cpp's `mmproj` file) used to be left out. Now every part of it is tested at every size too, every part of the model is also tested on questions about pictures, one plan covers both files, and it has to beat the rivals' files on pictures
   as well ([method](method.md)). Tried on a tiny model only; no real one has been made with it yet.

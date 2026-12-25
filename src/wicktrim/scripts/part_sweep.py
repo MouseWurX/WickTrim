@@ -416,6 +416,20 @@ def cmd_mixes(a):
             f.writelines(f"{n}\t{t}\t@{ty}\n" for t, ty in L.items() if ty not in ("F32", "BF16", "F16"))
 
 
+def cmd_rivals(a):
+    """the layouts of the files that a plan has to beat, to be read as whole models like the plans. Rounded by us, so near to those files and not the same: they
+    only show the planner where it has to do better, and the files themselves are the judge (plan_gate.py)"""
+    T, tests, _, _ = layout_of(a)
+    known = {(n, t) for n, t in tests.values()}
+    with open(os.path.join(a.dir, "rivals.tsv"), "w", encoding="utf-8") as f:
+        for r in a.rival:
+            L = {n: t for x in r[1:] for n, (_, _, _, t) in tensors(x).items() if n in T and t not in ("F32", "F16", "BF16") and quant(t)}
+            if odd := [f"{n} at {t}" for n, t in L.items() if (n, t) not in known]:
+                say(f"part sweep: {r[0]} can't be read as a layout: {odd[0]} is not among the tests")
+                continue
+            f.writelines(f"{r[0]}\t{n}\t@{t}\n" for n, t in L.items())
+
+
 def foretold(P, L):
     s = 0.0
     for n, t in L.items():
@@ -637,7 +651,7 @@ def cmd_build(a):
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "check", "choose", "agree", "require", "cover")}
+    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "rivals", "check", "choose", "agree", "require", "cover")}
     for n in P:
         if n != "build":
             P[n].add_argument("--ref", required=n != "agree")
@@ -658,6 +672,7 @@ def main():
     P["arms"].add_argument("--texts", nargs="*", default=[], help="texts every test must be read on, besides wiki and code")
     P["prices"].add_argument("--out", required=True)
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
+    P["rivals"].add_argument("--rival", action="append", nargs="+", required=True, metavar="X", help="a name, the finished file, and its picture reader")
     P["cover"].add_argument("--lines", required=True)
     a = ap.parse_args()
     globals()["cmd_" + a.cmd](a)

@@ -2,7 +2,7 @@
 """Make the plan: one llama.cpp type per weight, the lowest summed price at an exact number of bytes.
 
   plain_plan.py --ref REF.gguf --imatrix IM.gguf --sweep SWEEP --prices prices.tsv --budget-bytes B --out types.txt [--report plan.json]
-                [--rival FILE.gguf [ITS-MMPROJ.gguf] ...]
+                [--rivals rivals-scores.tsv]
 
 prices.tsv is part_sweep.py's table. Before anything is planned, part_sweep.py counts again, from the model's own file and the raw scores, that
 every part was tested alone at every size, that the table is what those tests measured, and that it was held against real plans. If not, it exits 3
@@ -10,9 +10,9 @@ and there is no plan. bits_pick.pick() spends the budget, and the finished plan 
 llama-quantize reads with --tensor-type-file, one '^name$=type' a line, so llama-quantize writes the file itself and it runs in any llama.cpp that
 knows the types.
 
-A plan has to beat every rival's file on every text, and the lowest sum can lose one text while it is far ahead on the others. What a rival's file
-costs on each text is foretold from the same tests, by the types in it. If the plan is not foretold to lead by LEAD everywhere, the texts on which it leads
-least get more weight, until it does or gets no better."""
+A plan has to beat every rival's file on every text, and the lowest sum can lose one text while it is far ahead on the others. The rivals' layouts were read as
+whole models on the words the parts were tested on (part_sweep.py rivals). If the plan is not foretold to lead the closest one by LEAD everywhere, the texts on
+which it leads least get more weight, until it does or gets no better."""
 
 import argparse, json, os, re, sys
 
@@ -49,28 +49,24 @@ LEAD = 0.10  # whole plans came out up to 8% from their forecast on a single tex
 TRIES = 40
 
 
-def foretold_by_text(B, files):
-    """{text: drift} of a rival's file, summed from the tests of its types -> or the first weight that was never tested at the rival's type"""
-    L = {n: t for f in files for n, (_, _, _, t) in part_sweep.tensors(f).items()}
-    out = dict.fromkeys(B, 0.0)
-    for t, P in B.items():
-        for n in P:
-            if n in L and L[n] not in ("F32", "F16", "BF16"):
-                if L[n] not in P[n]:
-                    return f"{n} at {L[n]}"
-                out[t] += P[n][L[n]]
-    return out
+def closest(path, texts):
+    """{text: drift of the rival that is closest there}, as whole models"""
+    S = part_sweep.read_scores(path)
+    noise = S.pop("(again)", {})
+    if lost := [f"{n} on {t}" for n in S for t in texts if t not in S[n]]:
+        raise SystemExit(f"plain_plan: no score for {lost[0]} in {path}")
+    return {t: min(part_sweep.above(s, noise)[t] for s in S.values()) for t in texts} if S else {}
 
 
-def ahead_everywhere(err, budget, B, W, bar):
+def ahead_everywhere(err, budget, B, W, bar, f=1.0, once=0.0):
     """plan(), with the texts weighed so that the plan's smallest lead over `bar` ({text: the closest rival's drift}) is LEAD, or as big as it gets.
-    B: {text: {tensor: {TYPE: price}}}, W: {text: weight that makes them count the same}. -> (parts, used, {text: share of the bar})"""
+    B: {text: {tensor: {TYPE: price}}}, W: {text: weight that makes them count the same}. A whole model drifts f times the sum of its parts and `once` more. -> (parts, used, {text: share of the bar})"""
     m, best = dict.fromkeys(B, 1.0), None
     for k in range(TRIES):
         now = {n: {t: (b, sum(m[x] * W[x] * B[x][n][t] for x in B) / len(B) if n in B[next(iter(B))] else d) for t, (b, d) in o.items()} for n, o in err.items()}
         parts, used = plan(now, budget)
         L = {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts}
-        share = {x: sum(P[n][L[n]] for n in P) / bar[x] for x, P in B.items()}
+        share = {x: (f * sum(P[n][L[n]] for n in P) + once) / bar[x] for x, P in B.items()}
         if best is None or max(share.values()) < max(best[2].values()):
             best = parts, used, share
         if max(best[2].values()) <= 1 - LEAD or used > budget:
@@ -100,20 +96,14 @@ def main(argv=None):
         ap.add_argument("--" + x, required=True)
     ap.add_argument("--budget-bytes", type=int, required=True)
     ap.add_argument("--report", default=None)
-    ap.add_argument("--rival", action="append", nargs="+", default=[], metavar="GGUF", help="a finished file that the plan has to beat, and its picture reader")
+    ap.add_argument("--rivals", help="what the files that the plan has to beat drift as whole models (part_sweep.py rivals)")
     a = ap.parse_args(argv)
     a.dir, a.lines = a.sweep, a.out + ".part"
-    P = part_sweep.checked(a)[1]
-    err, share, bar = read_err([a.prices]), None, {}
-    B = part_sweep.by_text(a, P)
-    for r in a.rival:
-        x = foretold_by_text(B, r)
-        if isinstance(x, str):
-            print(f"plan: what {os.path.basename(r[0])} costs can't be foretold: {x} was not tested")
-        else:
-            bar = {t: min(v, bar.get(t, v)) for t, v in x.items() if v > 0}
-    if set(bar) == set(B):
-        parts, used, share = ahead_everywhere(err, a.budget_bytes, B, a.weights, bar)
+    _, P, _, d = part_sweep.checked(a)
+    err, share = read_err([a.prices]), None
+    bar = closest(a.rivals, a.weights) if a.rivals else {}
+    if bar and min(bar.values()) > 0:
+        parts, used, share = ahead_everywhere(err, a.budget_bytes, part_sweep.by_text(a, P), a.weights, bar, d["factors"][d["prices"].index(part_sweep.sha(a.prices))], d["once"])
         print("plan: foretold drift against the closest rival's: " + ", ".join(f"{t} {v:.2f} times" for t, v in share.items()))
     else:
         parts, used = plan(err, a.budget_bytes)

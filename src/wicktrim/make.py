@@ -549,9 +549,16 @@ def make(a, say=print, tell=None):
         # from both tables, if there are two. Then every plan is read as a whole model, and the one that costs least there is taken, if it bears out its forecast
         tables = [x for x in (prices, prices + ".righted") if os.path.isfile(x)]
         lines = [W(f"types-{i}.txt") for i in range(1, len(tables) + 1)]
+        # how far the files to beat drift on the words the parts were tested on. The planner has to stay under that on every text
+        theirs, bars = os.path.join(sweep, "rivals.tsv"), os.path.join(sweep, "rivals-scores.tsv")
+        part("rivals", *given, *(x for k, f in same.items() for x in ("--rival", k.replace("\t", " "), f, *([eyes[k]] if sees else []))))
+        if os.path.isfile(bars):
+            os.remove(bars)
+        if os.path.getsize(theirs):
+            read_plans(theirs, bars, "sweep-rivals.log", "plan and write")
         for i, (t, l) in enumerate(zip(tables, lines), 1):
             core.python("plain_plan.py", ["--ref", ref, "--imatrix", im, "--sweep", sweep, "--prices", t, "--budget-bytes", budget, "--out", l, "--report", W(f"plan-{i}.json"),
-                                             *(x for k, f in same.items() for x in ("--rival", f, *([eyes[k]] if sees else [])))], W("logs", f"plan-{i}.log"), ll.env())
+                                             *(["--rivals", bars] if os.path.isfile(bars) else [])], W("logs", f"plan-{i}.log"), ll.env())
         named = [x for i, l in enumerate(lines, 1) for x in ("--mix", f"plan-{i}={l}")]
         part("mixes", "--ref", ref, "--dir", sweep, "--arms", "plans.tsv", *named)
         scores = os.path.join(sweep, "plans-scores.tsv")
@@ -575,7 +582,7 @@ def make(a, say=print, tell=None):
         check_file([plan] + [plan_eye] * sees, goal_bytes, W("plan.json"))
         with open(W("logs", "sweep-choose.log"), encoding="utf-8") as f:
             return {"prices": got["prices"], "tables": len(tables), "forecast": re.findall(r"part sweep: (plan-.*)", f.read())}
-    chosen = step("plan and write", [goal, sorted((k, pair(f, eyes[k])) for k, f in same.items())], [tf, plan] + [plan_eye] * sees, do_plan)
+    chosen = step("plan and write", [goal, sha256(core.script("plain_plan.py"))[:12], sorted((k, pair(f, eyes[k])) for k, f in same.items())], [tf, plan] + [plan_eye] * sees, do_plan)
     say("\n".join("  " + x for x in chosen["forecast"]))
     with open(W("plan.json"), encoding="utf-8") as f:
         p = json.load(f)

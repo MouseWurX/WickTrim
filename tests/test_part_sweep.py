@@ -358,9 +358,21 @@ def test_a_plan_that_would_lose_one_text_gives_that_text_more_bytes():
     assert picked(parts) == {"a": "Q8_0", "b": "Q4_K"}
 
 
-def test_a_rival_is_foretold_from_the_tests_of_its_types(monkeypatch):
-    B = {"wiki": {"a": {"Q4_K": 1.0, "Q8_0": 0.1}, "b": {"Q4_K": 0.3}}}
-    held = {"r": {"a": (32, 2, 2, "Q8_0"), "norm": (32, 1, 1, "F32")}, "eye": {"b": (32, 2, 2, "Q4_K")}, "odd": {"b": (32, 2, 2, "Q8_0")}}
-    monkeypatch.setattr(ps, "tensors", held.get)
-    assert plain_plan.foretold_by_text(B, ["r", "eye"]) == {"wiki": pytest.approx(0.4)}
-    assert plain_plan.foretold_by_text(B, ["r", "odd"]) == "b at Q8_0"
+def test_a_rival_is_read_as_a_layout_if_its_types_were_tested(sweep, monkeypatch, capsys):
+    T, a, *_ = sweep
+    held = {n: (w, r, d, "Q4_K" if d > 1 and not n.startswith(("mtp", "odd")) else "BF16") for n, (w, r, d, _) in T.items()}
+    real_tensors = ps.tensors
+    monkeypatch.setattr(ps, "tensors", lambda p: {"good": held, "odd": {**held, "blk.1.ffn_down.weight": (*held["blk.1.ffn_down.weight"][:3], "NVFP4")}}.get(p) or real_tensors(p))
+    a.rival = [["theirs", "good"], ["other", "odd"]]
+    ps.cmd_rivals(a)
+    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(a.dir, "rivals.tsv"))]
+    assert {r[0] for r in rows} == {"theirs"} and ["theirs", "blk.1.ffn_down.weight", "@Q4_K"] in rows
+    assert "blk.1.ffn_down.weight at NVFP4 is not among the tests" in capsys.readouterr().out
+
+
+def test_the_bar_is_the_closest_rival_on_each_text(tmp_path):
+    p = tmp_path / "rivals-scores.tsv"
+    p.write_text("(again)\twiki\t0.1\t0\n(again)\tcode\t0\t0\n" + "".join(f"{n}\t{t}\t{v}\t0\n" for n, t, v in [("a", "wiki", 0.5), ("a", "code", 0.9), ("b", "wiki", 0.7), ("b", "code", 0.3)]))
+    assert plain_plan.closest(str(p), ["wiki", "code"]) == {"wiki": pytest.approx(0.4), "code": pytest.approx(0.3)}
+    with pytest.raises(SystemExit, match="no score for a on math"):
+        plain_plan.closest(str(p), ["math"])
