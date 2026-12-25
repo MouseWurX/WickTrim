@@ -119,6 +119,23 @@ def test_the_last_test_uses_the_checks_scores(tmp_path, monkeypatch):
     assert measure.kld(ll, "ref", "text", {"a": "x"}, str(tmp_path), 1, 512, "u", {"a": {"kld": 1}}) == {"a": {"kld": 1}} and not read
 
 
+def test_a_killed_reader_goes_on_after_its_last_test(tmp_path):
+    f, tries, said = tmp_path / "sweep.tsv", [], []
+
+    def read(until):
+        tries.append(1)
+        with open(f, "a") as o:
+            o.write("a test\n" if len(tries) <= until else "")
+        if len(tries) < 3:
+            raise core.StepFailed("killed")
+        return True
+    assert make.keep_going(lambda: read(3), str(f), said.append) and len(tries) == 3 and len(said) == 2
+    tries.clear()
+    with pytest.raises(core.StepFailed):
+        make.keep_going(lambda: read(0), str(f), said.append)
+    assert len(tries) == 1
+
+
 def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):
     def run(cmd, log, env=None):
         with open(log, "w") as f:

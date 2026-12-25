@@ -204,6 +204,12 @@ class Reader:
         self.tied, embed = id(self.words.weight), self.words.forward
         self.words.forward = lambda ids: embed(ids) if self.e is None else embed(ids) + self.e[ids].to(embed(ids).dtype)
 
+    def forget(self):
+        """let go of what the full model made of the last text, before the next text's takes its place: the two don't fit side by side"""
+        self.kept, self.out, self.logits = {}, None, None
+        for x in self.users.values():
+            x.x = x.y = None
+
     def matrix(self, x):
         return lambda h: x.full(h) if self.write and x.small else x(h)
 
@@ -352,6 +358,7 @@ def main():
             if now:
                 ends(now)
                 now.h = now.p = None
+                R.forget()
             now = x
             x.full(R)
             ends(x)
@@ -371,10 +378,12 @@ def main():
     if now:
         ends(now)
         now.h = now.p = None
+        R.forget()
     for x in T:
         if all(x is not y for _, (_, y) in todo):   # nothing left to test on it, but its own perplexity belongs in this log
             x.full(R)
             x.h = x.p = None
+            R.forget()
     say(f"done, {len(todo)} readings in {time.time() - t0:.0f} s")
 
 

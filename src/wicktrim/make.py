@@ -62,8 +62,21 @@ class Steps:
         return r
 
 
-# Linux gives a test's big buffers back after every test and fetches them again for the next; keeping them saves about a sixth
-KEEP_MEMORY = {"MALLOC_MMAP_THRESHOLD_": str(8 << 30), "MALLOC_TRIM_THRESHOLD_": str(16 << 30), "MALLOC_TOP_PAD_": str(256 << 20)}
+def keep_going(read, scores, say):
+    """a reader that was killed, mostly for want of memory, starts again behind the tests it finished. One that finishes none is not tried again"""
+    def finished():
+        if not os.path.isfile(scores):
+            return 0
+        with open(scores, encoding="utf-8") as f:
+            return sum(1 for _ in f)
+    while True:
+        n = finished()
+        try:
+            return read()
+        except core.StepFailed:
+            if finished() <= n:
+                raise
+            say("  the reader was stopped, by the computer or a fault. It goes on after the tests that are done")
 
 
 def cards():
@@ -276,7 +289,7 @@ def make(a, say=print, tell=None):
                     say(f"  {done:,} of {of:,} tests, about {hours(left)} left")
         if fast:
             return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
-                             "--threads", jobs, *texts_in], W("logs", log), {**ll.env(), **KEEP_MEMORY}, ok=(0, 4), look=look) == 0
+                             "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
         core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs, *texts_in],
                  W("logs", log), ll.env("llama-perplexity"), look=look)
 
@@ -286,7 +299,7 @@ def make(a, say=print, tell=None):
         now = " ".join([*made_by, *(sha256(f) for f in parted.values())])
 
         def fast(which):
-            if read_arms(which, scores, "sweep.log", name, fast=True):
+            if keep_going(lambda: read_arms(which, scores, "sweep.log", name, fast=True), scores, say):
                 return True
             with open(W("logs", "sweep.log"), encoding="utf-8") as f:
                 say("  " + f.read().strip().split("\n")[-1])
