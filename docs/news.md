@@ -1,5 +1,10 @@
 # News
 
+- **25 December 2026.** We corrected how we describe the method, here, on the model pages and in the paper. We had written that WickTrim "measures" which parts matter. It calculates that, and we checked it by really squeezing parts on three of our four large models, never all of them. Qwen 4 was calculated only.
+  The scores of the files don't change ([what each run did](method.md)).
+- **25 December 2026.** Four studies on small models of what real tests are worth. The program's next version tested all 197 parts of Qwen3 0.6B at 24 types, and its finished file drifts 39% less than llama.cpp's planner's on Wikipedia and 42% less on code, but writes just under 90% as fast as the fastest rival
+  ([study 49](studies.md#49-the-program-start-to-finish-on-a-whole-small-model)). At six sizes, plans from testing the parts drift 48% to 89% less than Unsloth's files of the same size, and plans from a simple calculation 14% to 87% less ([study 50](studies.md#50-prices-from-real-tests-or-from-a-calculation)).
+  On the experts of Granite 1B our plan lost to a plain file ([study 51](studies.md#51-planned-expert-types-against-one-type-for-all)). No published file was made this way yet.
 - **24 December 2026.** The 10.67 and 11.50 GB files of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) were replaced under the same names. The new ones have the same plans with our learned rounding, scaled half-way back to length. They drift 11% to 19% less on code and are
   about level on Wikipedia. They are now the closest of their size that we've scored, though at 11.50 GB Unsloth's is level with ours on Wikipedia ([study 48](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch)). The same step does not help every model, and on Cascade it did harm ([study 47](studies.md#47-rows-stretched-back-to-full-length)).
 - **24 December 2026.** Three new files of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF): 10.67, 11.50 and 14.10 GB. The first two have new plans, a bigger importance matrix and llama.cpp's ordinary rounding, and are the closest of their size

@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 
 import pytest
 
@@ -434,3 +435,26 @@ def test_the_graphs_match_their_numbers_and_the_readme_says_them_in_words():
     for name, svg in drawn.items():
         with open(os.path.join(folder, name), encoding="utf-8") as f:
             assert f.read() == svg, f"{name}: run python tools/figure.py"
+
+
+def test_the_planning_studies_come_out_of_their_scores():
+    pytest.importorskip("numpy")
+    sys.path.insert(0, os.path.join(HERE, "runs", "plan-method"))
+    try:
+        import compare as c
+    finally:
+        sys.path.pop(0)
+    q, g, every = "qwen3-0.6b.tsv", "granite-1b.tsv", c.EVERY
+    sizes = [s for s in dict.fromkeys(s for s, _ in c.read(q)[0]) if s != "other"]
+    assert len(sizes) == 6
+    assert [f"{100 * c.against(q, p, every, sizes)[0]:.1f}" for p in ("one test a part", "calculated, no tests", "four layers tested, the rest assumed")] == ["1.9", "28.9", "7.4"]
+    assert f"{100 * c.against(q, 'one test a part', 'calculated, no tests', sizes)[0]:.0f}" == "-21"
+    assert [f"{100 * c.against(g, every, 'plain file, one type', s)[0]:.1f}" for s in (["2.0625"], ["3.0625"], ["2.0625", "3.0625"])] == ["3.6", "2.0", "2.8"]
+
+
+def test_no_test_of_a_part_is_missing_in_study_49():
+    folder = os.path.join(HERE, "runs", "qwen06-program")
+    with open(os.path.join(folder, "tests.tsv"), encoding="utf-8") as f:
+        done = {tuple(line.split("\t")[:2]) for line in f}
+    parts, types, texts = ({k[0].split("|")[1] for k in done}, {k[0].split("|")[2] for k in done}, {k[1] for k in done})
+    assert (len(parts), len(types), texts, len(done)) == (197, 24, {"wiki", "code"}, 197 * 24 * 2)
