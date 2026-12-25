@@ -54,12 +54,12 @@ class Gate:
     def plan(self, ref, im, plan, lines, sweep, prices, rivals, texts):
         """every part tested, and the plan ahead of the rivals' finished files. texts: {"seen" | "judge": {name: file}}. -> gate.json, where "stopped" is set
         for a plan that would not win"""
-        now, old = digest([lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values()]), self.p("inputs.txt")
+        now, old = digest([core.script("plan_gate.py"), lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values()]), self.p("inputs.txt")
         before = None
         if os.path.isfile(old):
             with open(old, encoding="utf-8") as f:
                 before = f.read()
-        if before != now:   # another plan's answers say nothing about this one
+        if before != now:   # another plan's answers, or an older script's, say nothing about this one
             shutil.rmtree(self.dir, ignore_errors=True)
         os.makedirs(self.dir, exist_ok=True)
         with open(old, "w", encoding="utf-8") as f:

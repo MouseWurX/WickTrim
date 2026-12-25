@@ -160,6 +160,16 @@ def test_the_gate_starts_over_for_another_rival(program):
     assert not os.path.exists(kept) and os.path.exists(g.p("files", "PLAN.gguf"))
 
 
+def test_the_gate_starts_over_after_an_upgrade(program, monkeypatch):
+    from wicktrim import core
+    g, ask, ran, says, P = program
+    says["run"] = {"judge": {}}
+    ask(); kept = g.p("kept.txt"); open(kept, "w").close()
+    monkeypatch.setattr(core, "script", lambda n: P("a"))   # a newer plan_gate.py refuses an older one's folder
+    ask()
+    assert not os.path.exists(kept)
+
+
 def test_a_stop_says_why_and_what_to_do():
     from wicktrim import gate
     said = gate.reasons({"stopped": {"check": "plan", "why": ["wiki: 0.2000 against 0.1000, 100.0% MORE drift"]}}, "other.gguf")
