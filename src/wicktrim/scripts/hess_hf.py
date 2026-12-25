@@ -1178,6 +1178,11 @@ def main():
         cfg = getattr(m.config, "text_config", None) or m.config
         return {"ple_input_ids": x} if getattr(cfg, "ple_layer_ids", None) else {}
 
+    import inspect
+
+    # without the backward pass nobody reads the odds, and on a small model they are a quarter of the work
+    last_only = {"logits_to_keep": 1} if "logits_to_keep" in inspect.signature(m.forward).parameters else {}
+
     def read_text(tag):
         for c in range(n):
             if a.half and c % 2 != (a.half == "B"):
@@ -1185,7 +1190,7 @@ def main():
             x = ids[c * a.ctx : (c + 1) * a.ctx][None].to(dev0)
             if a.no_out:
                 with torch.no_grad():
-                    m(input_ids=x)
+                    m(input_ids=x, **last_only)
             else:
                 # set before the forward: the experts pick their rows' types while it runs
                 if tkind is not None:
