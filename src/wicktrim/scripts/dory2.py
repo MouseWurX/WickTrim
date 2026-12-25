@@ -232,10 +232,22 @@ class Dory2(nn.Module):
 
 
 def tokenizer(path):
-    """AutoTokenizer reads config.json first, and Transformers refuses this model's layer names. The tokenizer file needs neither."""
+    """AutoTokenizer reads config.json first, and Transformers refuses this model's layer names. The tokenizer file needs neither.
+    The chat template is a file of its own: without it, texts would be read outside the model's turn and tool calls in a foreign format"""
     from transformers import PreTrainedTokenizerFast
 
-    return PreTrainedTokenizerFast(tokenizer_file=os.path.join(path, "tokenizer.json"))
+    with open(os.path.join(path, "tokenizer_config.json"), encoding="utf-8") as f:
+        c = json.load(f)
+    tok = PreTrainedTokenizerFast(tokenizer_file=os.path.join(path, "tokenizer.json"), **{k: c[k] for k in ("bos_token", "eos_token", "unk_token", "pad_token") if c.get(k)})
+    own = os.path.join(path, "chat_template.jinja")
+    if os.path.isfile(own):
+        with open(own, encoding="utf-8") as f:
+            tok.chat_template = f.read()
+    else:
+        tok.chat_template = c.get("chat_template")
+    if not tok.chat_template:
+        raise SystemExit(f"dory2: no chat template in {path} (chat_template.jinja)")
+    return tok
 
 
 def load(path, dev="cpu", dtype=None):

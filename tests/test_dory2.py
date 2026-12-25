@@ -115,3 +115,19 @@ def test_stops_on_a_missing_weight_or_a_wrong_loop_count(folder, monkeypatch):
     st.save_file(w, p)
     with pytest.raises(SystemExit, match="lm_head"):
         dory2.load(folder)
+
+
+def test_the_tokenizer_brings_the_models_own_chat_template(folder):
+    tokenizers = pytest.importorskip("tokenizers")
+    pytest.importorskip("transformers")
+    words = {"<unk>": 0, "<s>": 1, "<|im_end|>": 2, "hello": 3}
+    tokenizers.Tokenizer(tokenizers.models.WordLevel(words, unk_token="<unk>")).save(os.path.join(folder, "tokenizer.json"))
+    with open(os.path.join(folder, "tokenizer_config.json"), "w", encoding="utf-8") as f:
+        json.dump({"bos_token": "<s>", "eos_token": "<|im_end|>", "unk_token": "<unk>"}, f)
+    with pytest.raises(SystemExit, match="no chat template"):
+        dory2.tokenizer(folder)
+    with open(os.path.join(folder, "chat_template.jinja"), "w", encoding="utf-8") as f:
+        f.write("{% for m in messages %}[{{ m.role }}] {{ m.content }}{% endfor %}")
+    tok = dory2.tokenizer(folder)
+    assert tok.apply_chat_template([{"role": "user", "content": "hello"}], tokenize=False) == "[user] hello"
+    assert (tok.bos_token, tok.eos_token) == ("<s>", "<|im_end|>")
