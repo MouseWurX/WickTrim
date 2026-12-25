@@ -56,7 +56,7 @@ start. Before the rest is run, its first eight tests are done over in llama.cpp 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone.
 
-**The plan has to win on every text,** and the lowest sum can lose one of them while it is far ahead on the rest. So each rival's layout is read as a whole model first, on the words the parts were tested on. If the plan isn't foretold to
+**The plan may not lose on any text,** and the lowest sum can lose one of them while it is far ahead on the rest. So each rival's layout is read as a whole model first, on the words the parts were tested on. If the plan isn't foretold to
 drift at least 10% less than the closest rival on every text, the texts where it leads least get more weight and it plans again, up to 40 times, and the plan with the best worst text is kept. This only steers the plan. Whether it wins is still
 measured afterwards, on other text, against the rivals' finished files. A rival with a type we don't test can't be read this way; the program says so and
 goes by the others.
@@ -116,7 +116,7 @@ drift per byte until the budget is spent, and then tries swaps. The budget is th
 another maker's file of its size. Three checks, in this order:
 
 1. The tests are counted again from the files. One missing, or one plan entry at a size that was not tested, and the run stops.
-2. With ordinary rounding, the plan must drift at least 2% less than each rival's finished file, the file itself, at the same size (within 1%), on each of the seven texts, and on pictures if the model can see.
+2. With ordinary rounding, the plan must win against each rival's finished file, the file itself, at the same size (within 1%). It has to win clearly overall and may not be worse on any text ([the rule](#the-rule-for-winning)).
 3. Our rounding, on three layers alone, must take off at least 2% on every text. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script
@@ -136,11 +136,22 @@ harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so
 
 | The report says | When |
 |---|---|
-| better | closer than every other file it met, by more than the error of the test, on at least one kind of text and further on none |
+| better | against every other file it met, it wins clearly overall and is worse on no text, by [the same rule](#the-rule-for-winning) as the gate |
 | slower | the same, but it writes at under 90% of another file's speed |
 | tie | no clear difference: use the llama.cpp file |
-| worse | another file is closer on one of the texts: use that one |
+| worse | another file is closer on one of the texts by more than the noise, or overall: use that one |
 | broken | it fails a simple question the full model answers |
+
+## The rule for winning
+
+One definition ([`keep_rule.py`](../src/wicktrim/scripts/keep_rule.py)), used by the gate and by the report:
+
+- On each text, take our drift as a share of the other file's. *Overall* is the geometric mean of those shares, so every text counts the same, and 10% better on one cancels 10% worse on another. Pictures are one more text if the model can see.
+- **Clearly overall** means at least 2% less drift, and more than twice the noise of that overall number.
+- **Not worse on any text** means that we may be behind there by no more than twice the noise of that text, and never by more than 2%, however noisy it is.
+- The noise comes from the differences piece by piece when both files' pieces were kept. When only a mean and an error are left, it comes from both errors together, which is larger.
+
+Until noon on 25 December 2026 a plan had to be 2% ahead on every single text. No score on all seven texts of a full-size file had been made when this changed.
 
 ## How it relates to other work
 

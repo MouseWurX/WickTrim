@@ -12,6 +12,7 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Sweep | `part_sweep.py`, `part_read.py`, `part_sweep.cpp` | the full GGUF, its importance matrix, the cut texts | the measured cost of every part alone at every size, a count of what is tested, and prices; or a stop |
 | Plan | `plain_plan.py` | the complete sweep and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
 | Gate | `plan_gate.py` | the sweep, the plan, the rivals' finished files, text nothing was planned on | leave to round, or a stop before the expensive part |
+| Win or lose | `keep_rule.py` | two files' drift on each text | the one rule: it wins clearly overall and is not worse on any text. The gate and the report ask it |
 | Round | `iq_round.py` | the gate's folder, the full GGUF, the planned GGUF, the statistics | the same file with better codes |
 
 `bits_pick.py` (spending the bytes) and `wick_mask.py` (which words count) are used by these.

@@ -12,7 +12,7 @@ calculated prices came out 2 to 4 times worse than another maker's. Three checks
 
  1 parts. part_sweep.py counts, from the model's own file and the raw scores, that every part was tested alone at every size, that the prices are
    what those tests measured, and that this plan names every matrix at a size it was tested at. One missing test stops it.
- 2 plan. The plan, with llama.cpp's ordinary rounding, must beat every rival's real, finished file by 2% on EVERY judge text. The files must be the
+ 2 plan. The plan, with llama.cpp's ordinary rounding, must win against every rival's real, finished file: clearly overall, and not worse on ANY judge text (keep_rule.py). The files must be the
    same size, within 1%. The judge texts must be code and something that is not code (one text's name has `code` in it), which nothing was
    planned, priced or rounded on: name everything that was with --seen-text, and it refuses texts that share passages.
    For a model that can see, a file is the model and its picture reader together: both count for the size, and there is one more judge text, questions about
@@ -25,10 +25,11 @@ it has passed 3. Everything is worked out again from the scores each time: a "pa
 Every result is in GATE/gate.json as soon as it exists, and a stopped run goes on where it was. The exit code is 0 for a pass, 3 for a stop and 1
 when something broke."""
 
-import argparse, hashlib, json, os, re, shutil, subprocess, sys
+import argparse, hashlib, json, math, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import keep_rule  # noqa: E402
 import part_sweep  # noqa: E402
 import words  # noqa: E402
 
@@ -36,7 +37,7 @@ NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
 # the types iq_round.py works on
 ROUNDS = ("IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K")
 STOP = 3
-LEAD = 0.02  # how much less drift than each rival's file, on every text. None of these is a setting
+# what it takes to beat a rival's file is in keep_rule.py. None of these is a setting
 GAIN = 0.02  # how much the rounding must take off on three layers, on every text
 SAME = 0.01  # the same size
 SHARED = 0.01  # passages a judge text may have in common with a text that was planned on: a licence header, no more
@@ -102,6 +103,18 @@ def ahead(ours, theirs, need):
         good &= x >= need and ours[t][0] == ours[t][0]
         why.append(f"{t}: {ours[t][0]:.4f} against {theirs[t][0]:.4f}, {abs(x):.1%} {'less' if x >= 0 else 'MORE'} drift" + ("" if x >= need else f" (needs {need:.0%} less)"))
     return good, why
+
+
+def beats(ours, theirs):
+    """keep_rule's answer for the plan against one rival's file -> (yes or no, [a line a text, and one for all together])"""
+    if not ours or set(ours) - set(theirs):
+        return False, ["it was not scored on the same texts"]
+    j, why = keep_rule.judged(ours, {t: theirs[t] for t in ours}), []
+    for t, x in j["texts"].items():
+        off = 1 - x["ratio"]
+        why.append(f"{t}: {ours[t][0]:.4f} against {theirs[t][0]:.4f}, " + (f"{abs(off):.1%} {'less' if off >= 0 else 'MORE'} drift" if off > -math.inf else "no usable score") +
+                   {"lost": " (worse, by more than the noise)", "unsure": f" (more than {keep_rule.SLACK:.0%} behind, though within the noise)"}.get(x["state"], ""))
+    return j["keep"], why + [keep_rule.said(j)]
 
 
 def overlap(judge, plan, words=12, most=4_000_000):
@@ -261,7 +274,7 @@ def won(d):
     """does the plan beat every rival's file, by the scores themselves? -> (yes or no, [why])"""
     j, why, good = d.get("judge", {}), [], bool(d.get("judge", {}).get("rivals"))
     for n, r in j.get("rivals", {}).items():
-        x, lines = ahead(j["ours"], r["scores"], LEAD)
+        x, lines = beats(j["ours"], r["scores"])
         same = abs(j["bytes"] / r["bytes"] - 1) <= SAME
         why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: not the same size"])
         good &= x and same

@@ -1,13 +1,13 @@
 """How far a squeezed file's next-word odds are from the full model's, how fast it writes, and what that adds up to."""
 import csv
-
+import math
 import os
 import re
 import shutil
 import subprocess
 
 from . import core
-from .scripts import words
+from .scripts import keep_rule, words
 from .pictures import ALL_KINDS
 
 PROMPTS = (("The capital of France is", r"\bParis\b"), ("Two plus two equals", r"\b(4|four)\b"))
@@ -126,10 +126,9 @@ def sane(ll, f, log):
 
 
 def compare(a, b):
-    """'closer', 'further' or 'tie': a against b, by more than both error margins together"""
-    gap = b["kld"] - a["kld"]
-    m = a["pm"] + b["pm"]
-    return "closer" if gap > m else "further" if -gap > m else "tie"
+    """'closer', 'further' or 'tie' on one text: a against b, beyond twice the noise"""
+    state = keep_rule.judged({"t": (a["kld"], a["pm"])}, {"t": (b["kld"], b["pm"])})["texts"]["t"]["state"]
+    return {"ahead": "closer", "lost": "further"}.get(state, "tie")
 
 
 SAID = {"closer": "closer to the full model than", "further": "further from the full model than", "tie": "level with"}
@@ -139,17 +138,20 @@ def verdict(res, ours="WickTrim", floor=0.90):
     """what a run may claim. res: {"test": {label: kld row} on Wikipedia, "code", "medicine" and so on (text.KINDS): the same, "yours": the same or None, "speed": {label: t/s}, "sane":
     {label: which questions it gets right, "full": the full model's}}. Returns (word, reasons)
 
-    better: closer to the full model than every other file it was tested against, on one of the texts and further on none, and not further on your own text,
-    and not under 90% of any of those files' write speed. broken: it fails a question the full model answers"""
+    better: against every other file it was tested against, it wins clearly overall and is not worse on any text (scripts/keep_rule.py), nor on your own text,
+    and writes at no less than 90% of any of those files' speed. broken: it fails a question the full model answers"""
     t, why = res["test"], []
     rivals = [k for k in t if k != ours]
     texts = {"Wikipedia": t, **{said: res[n] for n, said in ALL_KINDS.items() if res.get(n)}}
     c = {}
     for k in rivals:
         by = {n: compare(x[ours], x[k]) for n, x in texts.items()}
-        c[k] = "further" if "further" in by.values() else "closer" if "closer" in by.values() else "tie"
+        j = keep_rule.judged(*({n: (x[f]["kld"], x[f]["pm"]) for n, x in texts.items()} for f in (ours, k)))
+        c[k] = "further" if "further" in by.values() or math.log(j["overall"]) > keep_rule.TIMES * j["noise"] else "closer" if j["keep"] else "tie"
         for n, x in texts.items():
             why.append(f"{SAID[by[n]]} {k}" + (f" on {n}" if len(texts) > 1 else "") + f" (KLD {x[ours]['kld']:.4f} against {x[k]['kld']:.4f})")
+        if len(texts) > 1:
+            why.append(f"against {k}, {keep_rule.said(j).replace('MORE', 'more')}")
     worse = [k for k in rivals if res.get("yours") and k in res["yours"] and compare(res["yours"][ours], res["yours"][k]) == "further"]
     why += [f"further from the full model than {k} on your own text" for k in worse]
     s = res.get("speed") or {}

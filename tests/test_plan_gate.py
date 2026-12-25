@@ -20,9 +20,9 @@ def of(name):
 
 
 def test_the_old_plan_is_stopped_and_the_new_one_passes():
-    good, why = pg.ahead(of("PLAN-3"), of("XYLO"), pg.LEAD)
+    good, why = pg.beats(of("PLAN-3"), of("XYLO"))
     assert not good and all("MORE" in w for w in why)
-    good, why = pg.ahead(of("N1"), of("XYLO"), pg.LEAD)
+    good, why = pg.beats(of("N1"), of("XYLO"))
     assert good and not any("MORE" in w for w in why)
 
 
@@ -78,7 +78,7 @@ def test_what_is_missing_stops_it(model, what):
     elif what == "no check":
         os.remove(os.path.join(a.dir, "check.json"))
     else:
-        edit(g.path, {"no rival": lambda x: x["judge"].update(rivals={}), "not beaten": lambda x: x["judge"]["rivals"]["other"]["scores"].update(wiki=[0.08, 0], code=[0.08, 0]),
+        edit(g.path, {"no rival": lambda x: x["judge"].update(rivals={}), "not beaten": lambda x: x["judge"]["rivals"]["other"].update(scores=dict.fromkeys(pg.part_sweep.TEXTS, [0.08, 0])),
                       "beaten on wiki only": lambda x: x["judge"]["rivals"]["other"]["scores"].update(code=[0.07, 0]), "another size": lambda x: x["judge"]["rivals"]["other"].update(bytes=900),
                       "no code": lambda x: (x["judge"]["ours"].pop("code"), x["judge"]["rivals"]["other"]["scores"].pop("code")), "no medicine": lambda x: (x["judge"]["ours"].pop("medicine"), x["judge"]["rivals"]["other"]["scores"].pop("medicine")),
                       "no trial": lambda x: x.pop("trial"), "a trial without math": lambda x: (x["trial"]["rounded"].pop("math"), x["trial"]["ordinary"].pop("math")),

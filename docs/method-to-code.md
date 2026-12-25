@@ -59,7 +59,8 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 | In the method | Script | Function |
 |---|---|---|
 | were all parts tested, and does the plan use only what was tested | `plan_gate.py` | `cmd_run`, `sweep_of` |
-| does the plan beat the rivals' finished files at the same size, on every text | `plan_gate.py` | `cmd_run`, `ahead`, `won` |
+| does the plan win against the rivals' finished files at the same size | `plan_gate.py` | `cmd_run`, `beats`, `won` |
+| what winning means: clearly overall, not worse on any text | `keep_rule.py` | `judged`, `paired` |
 | does the rounding help on three layers alone, on every text | `plan_gate.py` | `cmd_trial`, `trial_layers` |
 | is the judging text really unseen | `plan_gate.py` | `overlap` |
 | only the plan that passed may be rounded | `plan_gate.py` | `allow`: the rounding script asks it before it writes anything |
