@@ -173,7 +173,8 @@ class Matrix:
 
     def __call__(self, x):
         if not self.small:
-            return self.f(x, self.w if self.e is None else self.w + self.e, self.b)
+            w = self.w.float()   # in 16 bits where the processor reads another text by differences
+            return self.f(x, w if self.e is None else w + self.e, self.b)
         half = self.t.bfloat16
         y = self.y if x is self.x or self.t.equal(x, self.x) else self.y + self.f((x - self.x).to(half), self.w)
         return y if self.e is None else y + self.f(x.to(half), self.e.to(half))
@@ -204,6 +205,14 @@ class Reader:
                     self.head, m.forward = x, self.last
         self.tied, embed = id(self.words.weight), self.words.forward
         self.words.forward = lambda ids: embed(ids) if self.e is None else embed(ids) + self.e[ids].to(embed(ids).dtype)
+
+    def room(self, tokens, free):
+        """reading by differences keeps what went in and out of every matrix. A text that this doesn't fit for is read in full, in 32 bits, which takes longer"""
+        M = [x for x in self.users.values() if x is not self.head]
+        need = 4 * tokens * sum(sum(x.w.shape) for x in M)
+        for x in M:
+            x.small = need < 0.6 * free
+        return M[0].small, need
 
     def forget(self):
         """let go of what the full model made of the last text, before the next text's takes its place: the two don't fit side by side"""
@@ -292,6 +301,15 @@ class Text:
         return torch.cat(kl), same
 
 
+def free_memory():
+    """bytes that can be had. Without an answer: none, and the reader takes the way that needs little"""
+    try:
+        with open("/proc/meminfo") as f:
+            return next(int(l.split()[1]) << 10 for l in f if l.startswith("MemAvailable:"))
+    except (OSError, StopIteration):
+        return 0
+
+
 def amx():
     try:
         with open("/proc/cpuinfo") as f:
@@ -366,6 +384,10 @@ def main():
                 now.h = now.p = None
                 R.forget()
             now = x
+            if small:
+                fits, need = R.room(x.ids.numel(), free_memory())
+                if not fits:
+                    say(f"{x.name} would need {need / 1e9:.1f} GB to be read by differences: read in full instead")
             x.full(R)
             ends(x)
             t0 += 0 if i else time.time() - t0
@@ -387,6 +409,8 @@ def main():
         R.forget()
     for x in T:
         if all(x is not y for _, (_, y) in todo):   # nothing left to test on it, but its own perplexity belongs in this log
+            if small:
+                R.room(x.ids.numel(), 0)
             x.full(R)
             x.h = x.p = None
             R.forget()

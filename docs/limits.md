@@ -29,6 +29,8 @@
   say little.
 - **What our published files were scored on was raw text.** Scores that `make` prints for a chat model are made inside a turn and can't be held against the ones on our model pages.
 - **The program doesn't look for rivals.** Unless you name another maker's file, it tests against llama.cpp's own files only.
+- **A level text can fail a good plan by luck.** A plan may be at most 2% behind on any text ([the rule](method.md#the-rule-for-winning)). On saved scores of 32 pieces a text, two different plans of one size have a noise of about 2% on
+  one text, so a text that is truly level comes out over 2% behind about one time in six. The plan is then turned down, never let through. More judging text would cure it. The program doesn't read more by itself yet, and says when this is why it stopped.
 - **The price tests read little text**: about 2,300 tokens of each kind, some 2,000 of them scored, and about 1,100 in chats with tool calls. Parts that matter little can't be told apart by it.
 - **Five of the seven kinds of text are new** since 25 December 2026: medicine, science and engineering, math, tool calls and long chats. No file has been made or scored with them yet, so what they change is unproven in our lab, as we have yet to test. Every kind takes about as long as the first, and long chats about three times as long: on Qwen3 0.6B
   and four processor cores about four and a half hours each. The chats with tool calls were written by another model and checked by nobody we know of. The text is English, apart from the code.

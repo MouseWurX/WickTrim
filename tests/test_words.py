@@ -104,6 +104,23 @@ def test_differences_in_16_bits_give_the_32_bit_answer():
     assert (whole - want).abs().max() > (m(x) - want).abs().max() * 5   # which 16 bits all the way would not
 
 
+def test_a_long_text_is_read_in_full_where_differences_would_not_fit():
+    torch = pytest.importorskip("torch")
+    import part_read as pr
+    torch.manual_seed(3)
+    lin = torch.nn.Linear(64, 48, bias=False)
+    lin.weight = torch.nn.Parameter(lin.weight.data.to(torch.bfloat16).float())
+    w, e, x = lin.weight.data.clone(), 1e-3 * torch.randn(48, 64), torch.randn(4, 9, 64)
+    m = pr.Matrix(lin, True)
+    R = type("R", (), {"users": {1: m}, "head": None})()
+    need = 4 * 36 * (48 + 64)
+    assert pr.Reader.room(R, 36, 2 * need) == (True, need) and m.small
+    assert pr.Reader.room(R, 36, need) == (False, need) and not m.small
+    assert torch.equal(m(x), torch.nn.functional.linear(x, w))      # in 32 bits, though the weight is kept in 16
+    m.e = e
+    assert torch.equal(m(x), torch.nn.functional.linear(x, w + e))
+
+
 def test_the_divergence_from_changes_alone_is_the_divergence():
     torch = pytest.importorskip("torch")
     import part_read as pr
