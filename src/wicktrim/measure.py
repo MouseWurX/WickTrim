@@ -20,12 +20,16 @@ def parse_kld(log):
 
 def kld(ll, ref, text, files, work, chunks, ctx, name):
     """{file label: {kld, pm, same_top}} against the full model on one text. The full model's odds are saved once, and a
-    score is used again only while it is newer than the file it is about"""
+    score is used again only while it is newer than the file it is about. text: a text file, or .words that are cut already: ll.reader (part_sweep) then
+    saves the odds, and llama-perplexity reads the words from there"""
     d = os.path.join(work, f"kld-{name}-{ctx}x{chunks}")
     os.makedirs(d, exist_ok=True)
     base, exe, env, out = os.path.join(d, "base.kld"), ll["llama-perplexity"], ll.env("llama-perplexity"), {}
     if not os.path.isfile(base):
-        core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
+        if str(text).endswith(".words"):
+            core.run([ll.reader, "--ref", ref, "--words", f"text={text}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), env)
+        else:
+            core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
         os.replace(base + ".part", base)
     for label, f in files.items():
         log = os.path.join(d, label + ".log")

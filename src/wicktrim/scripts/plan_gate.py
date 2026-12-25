@@ -27,6 +27,7 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import part_sweep  # noqa: E402
+import words  # noqa: E402
 
 NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
 # the types iq_round.py works on
@@ -156,7 +157,7 @@ def python(script, *args):
 
 class Tools:
     def __init__(self, g, a):
-        self.g, self.ref, self.bin = g, a.ref, a.llama
+        self.g, self.ref, self.bin, self.reader, self.cut = g, a.ref, a.llama, a.reader, a.cut
         for x in ("files", "scores"):
             os.makedirs(g.p(x), exist_ok=True)
         self.how = ["-c", a.ctx, "--chunks", a.chunks, *a.offload.split()]
@@ -164,12 +165,16 @@ class Tools:
         if os.name != "nt":
             self.env["LD_LIBRARY_PATH"] = a.llama + ":" + os.environ.get("LD_LIBRARY_PATH", "")
 
-    def measure(self, d, text, name, file):
-        """one file on one text, as kld_check.sh does it, but without a shell. The full model's odds are saved once"""
+    def measure(self, d, text, name, file, cut=None):
+        """one file on one text. The full model's odds are saved once: by llama-perplexity from the plain text, or by our reader for words that are cut
+        already (words.py: a chat model's own turn). llama-perplexity scores the finished files either way, and reads the words from the saved odds"""
         os.makedirs(d, exist_ok=True)
         exe, base, log = program(self.bin, "llama-perplexity"), os.path.join(d, "base.kld"), os.path.join(d, f"kld-{name}.log")
         if not os.path.isfile(base):
-            do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
+            if cut:
+                do([self.reader, "--ref", self.ref, "--words", f"text={cut}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), self.env)
+            else:
+                do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(base + ".part", base)
         for _ in range(2):  # llama-perplexity can end before its log thread has written the last lines
             if os.path.exists(log):
@@ -189,7 +194,7 @@ class Tools:
         for t, f in texts.items():
             d = self.g.p("scores", f"{role}-{t}")
             if name not in read_kld(os.path.join(d, "kld.tsv")):
-                self.measure(d, f, name, file)
+                self.measure(d, f, name, file, self.cut.get(t))
             r = read_kld(os.path.join(d, "kld.tsv"))
             if name not in r:
                 os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
@@ -246,12 +251,18 @@ def cmd_run(a):
         sys.exit("plan_gate: judge on code (a text with `code` in its name) and on something that is not code")
     if a.chunks * a.ctx < WORDS:
         sys.exit(f"plan_gate: judge on {WORDS} word pieces a text or more")
+    a.cut = texts(a.judge_words)
+    if a.cut and (set(a.cut) != set(judge) or not a.reader):
+        sys.exit("plan_gate: --judge-words wants every judge text, and --reader")
+    for t, f in a.cut.items():
+        if (n := words.load(f)[0].shape) != (a.chunks, a.ctx):
+            sys.exit(f"plan_gate: {f} holds {n[0]} pieces of {n[1]} words, not {a.chunks} of {a.ctx}")
     rivals = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in a.rival_file}
     if lost := [f for f in rivals.values() if not (os.path.isfile(f) and f.endswith(".gguf"))]:
         sys.exit(f"plan_gate: no finished rival file {lost[0]}")
     given = {"ref": os.path.abspath(a.ref), "imatrix": os.path.abspath(a.imatrix), "sweep": os.path.abspath(a.sweep), "prices": os.path.abspath(a.prices)}
     key = hashlib.sha256(json.dumps([key_of(plan), {n: contents(f) for n, f in rivals.items()}, a.chunks, a.ctx, sorted(judge),
-                                     *[hashlib.sha256(open(f, "rb").read()).hexdigest() for f in [a.prices, *judge.values(), *seen.values()]]]).encode()).hexdigest()[:16]  # fmt: skip
+                                     *[hashlib.sha256(open(f, "rb").read()).hexdigest() for f in [a.prices, *judge.values(), *seen.values(), *a.cut.values()]]]).encode()).hexdigest()[:16]  # fmt: skip
     if g.d.get("key", key) != key:
         sys.exit(f"plan_gate: {g.dir} holds the gate of another plan, rival, table or text. Use a new --out")
     g.d.pop("stopped", None)
@@ -283,7 +294,7 @@ def cmd_run(a):
     j["ours"] = tool.score("judge", judge, "PLAN", ours)
     for n, f in rivals.items():
         j["rivals"][n]["scores"] = tool.score("judge", judge, n, f)
-    g.keep(judge=j, judge_text=judge, file=ours, chunks=a.chunks, ctx=a.ctx)
+    g.keep(judge=j, judge_text=judge, judge_words=a.cut, reader=a.reader, file=ours, chunks=a.chunks, ctx=a.ctx)
     good, why = won(g.d)
     for w in why:
         say("  " + w)
@@ -312,7 +323,7 @@ def cmd_trial(a):
     g = Gate(a.out)
     if not won(g.d)[0]:
         sys.exit("plan_gate: the plan has not passed `run` yet")
-    a.chunks, a.ctx = g.d["chunks"], g.d["ctx"]
+    a.chunks, a.ctx, a.cut, a.reader = g.d["chunks"], g.d["ctx"], g.d.get("judge_words", {}), g.d.get("reader")
     tool, judge, types = Tools(g, a), texts(f"{k}={v}" for k, v in g.d["judge_text"].items()), read_lines(g.p("plan.lines"))
     L = trial_layers(types)
     rx = r"^blk\.(" + "|".join(map(str, L)) + r")\..*weight$"
@@ -388,6 +399,8 @@ def main():
     r.add_argument("--prices", required=True, help="part_sweep.py's price table")
     r.add_argument("--rival-file", nargs="+", required=True, help="the best files others made at this size, as they were published")
     r.add_argument("--judge-text", nargs="+", required=True, metavar="NAME=FILE")
+    r.add_argument("--judge-words", nargs="*", default=[], metavar="NAME=FILE.words", help="the judge texts as words.py cut them, for a model that reads text inside a chat turn")
+    r.add_argument("--reader", help="part_sweep, built: it writes the full model's odds on --judge-words")
     r.add_argument("--seen-text", nargs="+", required=True, metavar="NAME=FILE", help="every text that was priced, planned, calibrated or rounded on")
     r.add_argument("--threads", type=int, default=os.cpu_count() or 4)
     r.add_argument("--extra", default="", help="more llama-quantize options, e.g. '--output-tensor-type q5_k'")

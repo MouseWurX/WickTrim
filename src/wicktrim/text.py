@@ -167,9 +167,10 @@ def answers(server, prompts, limit=1024, say=print):
     return out
 
 
-def blend(pairs, plain, chars, piece=4000):
+def blend(pairs, plain, chars, piece=4000, turn=None):
     """(text, spans): the answers and plain prose in turn, about `chars` characters. spans are [start, end, weight]: a
-    prompt weighs 0 (the model never has to guess it), an answer and the prose 1"""
+    prompt weighs 0 (the model never has to guess it), an answer and the prose 1. turn: {"before", "after"}, what the chat template writes around an answer:
+    the prose then stands in turns of its own, which weigh 0"""
     text, spans, at, k = [], [], 0, 0
     def add(s, w):
         nonlocal at
@@ -178,9 +179,13 @@ def blend(pairs, plain, chars, piece=4000):
     i = 0
     while at < chars and (i < len(pairs) or k < len(plain)):
         if i < len(pairs):
-            add(pairs[i][0], 0.0); add(pairs[i][1] + "\n\n", 1.0)
+            add(pairs[i][0], 0.0); add(pairs[i][1] + ("" if turn else "\n\n"), 1.0); add(turn["after"] if turn else "", 0.0)
             size = len(pairs[i][0]) + len(pairs[i][1]); i += 1
         else:
             size = piece
-        add(plain[k:k + size], 1.0); k += size
+        if turn and k < len(plain):
+            add(turn["before"], 0.0); add(plain[k:k + size], 1.0); add(turn["after"], 0.0)
+        else:
+            add(plain[k:k + size], 1.0)
+        k += size
     return "".join(text), spans

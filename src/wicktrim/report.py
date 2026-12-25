@@ -37,11 +37,14 @@ def write(folder, i):
         L += ["", "## Test: the model's own answers to prompts that were held back", "", *table(i["results"]["yours"], i)]
     L += ["", "KLD is how far the file's next-word odds are from the full model's. It does not say how well the file does a job; test that on your own work.",
           "", "## What was done", "",
-          f"- Text read: {'wikitext-2 and source code' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2 and source code'}.",
+          f"- Text read: {'wikitext-2 and source code' if not t['answers'] else str(t['answers']) + ' of the model' + chr(39) + 's own answers, mixed with wikitext-2 and source code'}{", inside the model" + chr(39) + "s own chat turn, as is every text it was tested on" if t.get('turn') else ''}.",
           f"- {i['planned']} weights were planned: " + ", ".join(f"{n} at {k}" for k, n in sorted(i["types"].items(), key=lambda x: -x[1])) + "."]
     L += ["- Before the plan, every part of the model was squeezed alone at every size and tested:", "", *(f"  - {x}" for x in i["count"]), "",
           f"- Before the rounding, the plan was held against these finished files on text that nothing was planned on, code included, and was closer: {i['gate']['against']}."]
-    L.append("- The full model's own perplexity on the texts behind the prices: " + ", ".join(f"{n} {p:.1f}" for n, p in i["perplexity"].items()) + ". Over 25 means that it reads plain text badly, and that these scores say little.")
+    L += [f"- The plan as a whole model, against what its parts foretold: {x}." for x in i.get("forecast", [])]
+    if i.get("apart") is not None:
+        L.append(f"- Planned from half of the test text, it would be {i['apart']:.1%} worse on the other half than a plan made for that.")
+    L.append("- The full model's own perplexity on the texts behind the prices: " + ", ".join(f"{n} {p:.1f}" for n, p in i["perplexity"].items()) + ". Over 25 means that it reads them badly, as small models do.")
     L += [f"- Warning: {w}." for w in i["warnings"]]
     if rd["used"]:
         L.append(f"- Better rounding was used: KLD {rd['plan']['kld']:.4f} before, {rd['rounded']['kld']:.4f} after on Wikipedia text, {rd['code']['plan']['kld']:.4f} before, {rd['code']['rounded']['kld']:.4f} after on code.")

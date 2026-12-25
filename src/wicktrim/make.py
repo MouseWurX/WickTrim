@@ -11,6 +11,7 @@ import time
 
 from . import core, measure, report, text
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
+from .scripts import part_sweep
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -21,6 +22,10 @@ STEPS = ("get the model", "convert to GGUF", "8-bit copy", "text to read", "meas
 
 
 FOREIGN = 25   # perplexity. Hy4.1 flash reads raw Wikipedia at 32, and 6 inside a chat turn: every small change moved its odds there, and the parts didn't add up
+APART = 0.25   # how much worse a plan from half of the test text may be on the other half before the report warns
+# (words a piece, pieces) of the texts every part is tested on: many short pieces, because one odd passage can hold most of a text's error. Answers to
+# prompts need room for the prompt. Then what plans and finished files are scored on
+PIECE, TALK, JUDGE, PROBE = (384, 6), (768, 3), (2048, 32), (2048, 16)
 
 
 class Steps:
@@ -105,7 +110,7 @@ def make(a, say=print, tell=None):
     prompts = text.read_prompts(a.prompts) if a.prompts else []
     if prompts:
         ll["llama-server"]
-    ctx, chunks, tctx, tchunks, pchunks = 2048, 128, 2048, 32, 16
+    ctx, chunks, (tctx, tchunks), (_, pchunks) = 2048, 128, JUDGE, PROBE
     step, jobs = Steps(work, say, tell), os.cpu_count() or 4
     tell_all, warnings = step.tell, []
 
@@ -130,19 +135,54 @@ def make(a, say=print, tell=None):
         warn(f"a run needs about {5 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
     ref, frame = W("full.gguf"), W("q8.gguf")
-    step("convert to GGUF", [], [ref], lambda: core.run([sys.executable, ll.converter, hf, "--outtype", "bf16", "--outfile", ref], W("logs", "convert.log"), ll.env()))
+
+    def convert():
+        first = W("converted.gguf")
+        core.run([sys.executable, ll.converter, hf, "--outtype", "bf16", "--outfile", first], W("logs", "convert.log"), ll.env())
+        if core.python("gguf_mix.py", [first, ref, "--one-output"], W("logs", "one-output.log"), ll.env(), ok=(0, 4)):
+            os.replace(first, ref)
+            return
+        os.remove(first)
+        say("  its output layer is a copy of its word embeddings: the file holds them once")
+    step("convert to GGUF", ["one output"], [ref], convert)
     if a.beat:
-        say(f"size: that of {os.path.basename(a.beat)}, {limit / 1e9:.2f} GB")
-        if why := not_of(tensors(ref), tensors(a.beat)):
-            raise SystemExit(f"wicktrim: {a.beat} is not a file of this model: {why}")
+        say(f"size: that of {', '.join(map(os.path.basename, a.beat))}, {limit / 1e9:.3g} GB")
+        for f in a.beat:
+            if why := not_of(tensors(ref), tensors(f)):
+                raise SystemExit(f"wicktrim: {f} is not a file of this model: {why}")
     step("8-bit copy", [], [frame], lambda: quant(ref, frame, "Q8_0", log="q8"))
 
     # the text
     wiki, code = text.wikitext(a.text or W("text")), text.code(a.text or W("text"))
-    read, spans, held = W("read.txt"), W("read.spans.json"), W("held-back.txt")
+    read, spans, held, cut = W("read.txt"), W("read.spans.json"), W("held-back.json"), lambda n: W("words", n + ".words")
+    made_by = [sha256(core.script(x))[:12] for x in ("part_sweep.cpp", "part_sweep.py", "part_read.py", "words.py")]   # a newer WickTrim builds its own reader and prices; finished tests are kept
+    reader = ll.reader = W("part_sweep-" + made_by[0])
+    part = lambda what, *x, ok=(0,): core.python("part_sweep.py", [what, *x], W("logs", f"sweep-{what}.log"), ll.env(), ok=ok)
+
+    def perplexity(log):
+        with open(W("logs", log), encoding="utf-8") as f:
+            return {n: float(p) for n, p in re.findall(r"own perplexity on ([\w-]+): ([\d.]+)", f.read())}
+
+    def chat_turn():
+        """the turn that the texts are read in, or None: a chat model's own, unless it reads plain text better outside of it"""
+        core.python("words.py", ["turn", "--model", hf, "--out", W("turn.json")], W("logs", "turn.log"), ll.env())
+        with open(W("turn.json"), encoding="utf-8") as f:
+            turn = json.load(f)
+        if turn:
+            for how, x in (("raw", []), ("turn", ["--turn", W("turn.json")])):
+                core.python("words.py", ["cut", "--model", hf, "--out", W("words", how), *x, *(f"{n}={t['valid']}:{PIECE[0]}:{PIECE[1]}" for n, t in (("wiki", wiki), ("code", code)))], W("logs", f"words-{how}.log"), ll.env())
+            core.run([reader, "--ref", ref, "--threads", jobs, *(x for how in ("raw", "turn") for n in ("wiki", "code") for x in ("--words", f"{n}-{how}={W('words', how, n + '.words')}"))], W("logs", "turn-or-raw.log"), ll.env("llama-perplexity"))
+            p = perplexity("turn-or-raw.log")
+            say("  the full model's perplexity on plain text, and inside its own chat turn: " + ", ".join(f"{n} {p[n + '-raw']} and {p[n + '-turn']}" for n in ("wiki", "code")))
+            if p["wiki-turn"] * p["code-turn"] > 1.2 * p["wiki-raw"] * p["code-raw"]:
+                turn = None
+        return turn
 
     def make_text():
-        both = []
+        if not os.path.isfile(reader):
+            part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader)
+        shutil.rmtree(W("words"), ignore_errors=True)
+        turn, both = chat_turn(), []
         for t in (wiki, code):
             with open(t["train"], encoding="utf-8") as f:
                 both.append(f.read())
@@ -152,16 +192,26 @@ def make(a, say=print, tell=None):
         if prompts:
             with text.Server(ll["llama-server"], frame, W("logs", "server.log"), ll.env("llama-server")) as s:
                 pairs, kept = text.answers(s, use, say=say), text.answers(s, back, say=say)
-        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6)
+        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn)
         with open(read, "w", encoding="utf-8", newline="") as f:
             f.write(t)
         with open(spans, "w", encoding="utf-8") as f:
             json.dump({"spans": sp}, f)
-        with open(held, "w", encoding="utf-8", newline="") as f:
-            f.write("\n\n".join(x for _, x in kept))
-        return {"answers": len(pairs), "holdback": len(kept)}
+        after = turn["after"] if turn else "\n\n"
+        for path, p in ((W("yours.json"), pairs), (held, kept)):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump([[q, x + after] for q, x in p], f)
+        # the words that every score is made on, cut once: the parts, the whole plans and the finished files see the same ones
+        at = lambda name, path, size: f"{name}={path}:{size[0]}:{size[1]}"
+        long = lambda p: sum(len(q) + len(x) for q, x in p) // 3   # about 3 to 4 letters a word piece
+        core.python("words.py", ["cut", "--model", hf, "--out", W("words"), *(["--turn", W("turn.json")] if turn else []),
+                                 *(at(f"{n}-{s}", t[s if s == "test" else "valid"], size) for n, t in (("wiki", wiki), ("code", code)) for s, size in (("parts", PIECE), ("probe", PROBE), ("test", JUDGE))),
+                                 *([at("yours-parts", W("yours.json"), TALK)] if long(pairs) > 2 * TALK[0] else []),
+                                 *([at("yours-test", held, JUDGE)] if long(kept) > 5 * tctx else [])], W("logs", "words.log"), ll.env())
+        return {"answers": len(pairs), "holdback": len(kept), "turn": bool(turn)}
 
-    told = step("text to read", [prompts, "with code"], [read, spans, held], make_text)
+    told = step("text to read", [prompts, "with code", made_by[0], made_by[3]], [read, spans, held, cut("wiki-test")], make_text)
+    parted = {n: cut(n + "-parts") for n in ("wiki", "code", "yours") if os.path.isfile(cut(n + "-parts"))}
 
     # the statistics: what goes into each weight, for the rounding. Prices come from the tests below, not from these
     frame_t = tensors(frame)
@@ -201,12 +251,10 @@ def make(a, say=print, tell=None):
     # every part of the model, alone, at every size it can be written in. There is no shorter way: scripts/part_sweep.py counts the tests again before
     # anything is planned or rounded
     sweep, prices = W("sweep"), W("prices.tsv")
-    part = lambda what, *x, ok=(0,): core.python("part_sweep.py", [what, *x], W("logs", f"sweep-{what}.log"), ll.env(), ok=ok)
     given = ["--ref", ref, "--imatrix", im, "--dir", sweep]
-    made_by = [sha256(core.script(x))[:12] for x in ("part_sweep.cpp", "part_sweep.py")]   # a newer WickTrim builds its own reader and prices; finished tests are kept
-    reader = W("part_sweep-" + made_by[0])
+    texts_in = [x for n, f in parted.items() for x in ("--words", f"{n}={f}")]
 
-    def read_arms(arms, to, log, step_name):
+    def read_arms(arms, to, log, step_name, fast=False):
         told = [0]
 
         def look():
@@ -216,24 +264,57 @@ def make(a, say=print, tell=None):
                 if done * 10 // of > told[0]:
                     told[0] = done * 10 // of
                     say(f"  {done:,} of {of:,} tests, about {hours(left)} left")
-        core.run([reader, "--ref", ref, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs,
-                  "--text", f"wiki={wiki['valid']}", "--text", f"code={code['valid']}"], W("logs", log), ll.env("llama-perplexity"), look=look)
+        if fast:
+            return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
+                             "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
+        core.run([reader, "--ref", ref, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs, *texts_in],
+                 W("logs", log), ll.env("llama-perplexity"), look=look)
+
+    def quickly(arms, scores, name):
+        """the fast reader, and a few of its tests done over by llama.cpp itself. False: this model needs the other reader for all of them"""
+        try:
+            if not read_arms(arms, scores, "sweep.log", name, fast=True):
+                with open(W("logs", "sweep.log"), encoding="utf-8") as f:
+                    say("  " + f.read().strip().split("\n")[-1])
+                return False
+            few, again = os.path.join(sweep, "agree-arms.tsv"), os.path.join(sweep, "agree.tsv")
+            with open(arms, encoding="utf-8") as f, open(few, "w", encoding="utf-8") as g:
+                g.writelines(f.readlines()[:8])   # the list is in a mixed order
+            if os.path.isfile(again):
+                os.remove(again)
+            read_arms(few, again, "sweep-agree.log", name)
+            if part("agree", "--dir", sweep, ok=(0, 3)) == 0:
+                return True
+            why = "its scores are not llama.cpp's"
+        except core.StepFailed as e:
+            why = str(e)
+        warn(f"the fast reader could not be used ({why}). llama.cpp's own reads every test instead, which takes longer")
+        for f in glob.glob(glob.escape(scores) + "*"):
+            os.replace(f, f.replace("sweep.tsv", "sweep-fast.tsv"))
+        return False
 
     def test_parts():
-        if not os.path.isfile(reader):
-            part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader)
         part("arms", *given)
-        read_arms(os.path.join(sweep, "arms.tsv"), os.path.join(sweep, "sweep.tsv"), "sweep.log", "test every part at every size")
+        arms, scores, name = os.path.join(sweep, "arms.tsv"), os.path.join(sweep, "sweep.tsv"), "test every part at every size"
+        words_now = "".join(sha256(f) for f in parted.values())
+        kept_for = os.path.join(sweep, "words.txt")
+        if os.path.isfile(scores) and not (os.path.isfile(kept_for) and open(kept_for).read() == words_now):   # tests on other words say nothing about these
+            for f in glob.glob(glob.escape(scores) + "*"):
+                os.remove(f)
+        with open(kept_for, "w") as f:
+            f.write(words_now)
+        fast = quickly(arms, scores, name)
+        if not fast:
+            read_arms(arms, scores, "sweep.log", name)
         part("prices", *given, "--out", prices)
         with open(W("logs", "sweep-prices.log"), encoding="utf-8") as f:
             count = [x for x in f.read().split("\n")[1:] if x and not x.startswith("part sweep")]
-        with open(W("logs", "sweep.log"), encoding="utf-8") as f:
-            return {"count": count, "perplexity": {n: float(p) for n, p in re.findall(r"own perplexity on (\w+): ([\d.]+)", f.read())}}
+        return {"count": count, "perplexity": perplexity("sweep.log"), "fast": fast}
     tested = step("test every part at every size", made_by, [prices], test_parts)
     say("\n".join(tested["count"]))
     foreign = [n for n, p in tested["perplexity"].items() if p > FOREIGN]
     if foreign:
-        warn(f"the full model itself reads the {' and '.join(foreign)} text badly (perplexity over {FOREIGN}). Some chat models do that with plain text. Their prices on it can't be trusted, and may not add up")
+        warn(f"the full model itself reads the {' and '.join(foreign)} text badly (perplexity over {FOREIGN}{', inside its own chat turn' if told['turn'] else ''}). Small models do. If its parts don't add up, the run stops before the plan")
 
     # the stock file of that size
     stock = os.path.join(out, f"{stem}-{want}.gguf")
@@ -241,7 +322,7 @@ def make(a, say=print, tell=None):
     step("stock file", goal, [stock], lambda: quant("--imatrix", im, *G, ref, stock, want, log="stock"))
     files = {f"stock {want}": stock}
     # the bytes there are for weights: those of the file to beat or of the stock file, without the header
-    target, weights = a.beat or stock, sum(b for _, b, _ in tensors(stock).values())
+    target, weights = min(a.beat, key=os.path.getsize) if a.beat else stock, sum(b for _, b, _ in tensors(stock).values())
     budget = weights if not a.beat else limit - (os.path.getsize(stock) - weights)
 
     # do the parts add up? Whole mixed layouts, squeezed as hard as this size and harder, against the sum of their parts
@@ -270,8 +351,8 @@ def make(a, say=print, tell=None):
     if ll.has_planner():
         step("llama.cpp's own planner at the same size", [], [W("llamacpp-plan.gguf")], rival)
         files["llama.cpp planner"] = W("llamacpp-plan.gguf")
-    if a.beat:
-        files[beat_name(a.beat, files)] = os.path.abspath(a.beat)
+    for f in a.beat or []:
+        files[beat_name(f, files)] = os.path.abspath(f)
     same = {k: f for k, f in files.items() if abs(os.path.getsize(f) / os.path.getsize(target) - 1) <= 0.01}   # with a file to beat, the stock file can be smaller
     against = ", ".join(same)
 
@@ -279,19 +360,43 @@ def make(a, say=print, tell=None):
     tf, plan, rounded = W("types.txt"), W("plan.gguf"), W("rounded.gguf")
 
     def do_plan():
-        core.python("plain_plan.py", ["--ref", ref, "--imatrix", im, "--sweep", sweep, "--prices", prices, "--budget-bytes", budget, "--out", tf, "--report", W("plan.json")], W("logs", "plan.log"), ll.env())
+        # from both tables, if there are two. Then every plan is read as a whole model, and the one that costs least there is taken, if it bears out its forecast
+        tables = [x for x in (prices, prices + ".righted") if os.path.isfile(x)]
+        lines = [W(f"types-{i}.txt") for i in range(1, len(tables) + 1)]
+        for i, (t, l) in enumerate(zip(tables, lines), 1):
+            core.python("plain_plan.py", ["--ref", ref, "--imatrix", im, "--sweep", sweep, "--prices", t, "--budget-bytes", budget, "--out", l, "--report", W(f"plan-{i}.json")], W("logs", f"plan-{i}.log"), ll.env())
+        named = [x for i, l in enumerate(lines, 1) for x in ("--mix", f"plan-{i}={l}")]
+        part("mixes", "--ref", ref, "--dir", sweep, "--arms", "plans.tsv", *named)
+        scores = os.path.join(sweep, "plans-scores.tsv")
+        if os.path.isfile(scores):
+            os.remove(scores)
+        read_arms(os.path.join(sweep, "plans.tsv"), scores, "sweep-plans.log", "plan and write")
+        if part("choose", *given, "--prices", *tables, *named, ok=(0, 3)):
+            with open(W("logs", "sweep-choose.log"), encoding="utf-8") as f:
+                raise Stopped("Stopped before the slow part: the whole model, squeezed as planned, costs more than its parts foretold, so the plan can't be trusted.\n" + f.read()[-1500:])
+        with open(os.path.join(sweep, "chosen.json"), encoding="utf-8") as f:
+            got = json.load(f)
+        shutil.copyfile(W(got["plan"].replace("plan", "types") + ".txt"), tf)
+        shutil.copyfile(W(got["plan"] + ".json"), W("plan.json"))
         quant("--imatrix", im, "--tensor-type-file", tf, ref, plan, "Q8_0", log="plan-file")
         check_file(plan, target, W("plan.json"))
-    step("plan and write", goal, [tf, plan], do_plan)
+        with open(W("logs", "sweep-choose.log"), encoding="utf-8") as f:
+            return {"prices": got["prices"], "tables": len(tables), "forecast": re.findall(r"part sweep: (plan-.*)", f.read())}
+    chosen = step("plan and write", goal, [tf, plan], do_plan)
+    say("\n".join("  " + x for x in chosen["forecast"]))
     with open(W("plan.json"), encoding="utf-8") as f:
         p = json.load(f)
+    if (p.get("apart") or 0) > APART:
+        warn(f"planned from half of the test text, this plan would be {p['apart']:.0%} worse on the other half. The check against the other files, on new text, is what counts")
 
     # does it win? Asked before the rounding, which is the slow part, against the finished files themselves
     gate = Gate(W("gate"), W("logs"), ll)
 
     def do_gate():
-        texts = {"seen": {"read": read, "sweep-wiki": wiki["valid"], "sweep-code": code["valid"]}, "judge": {"wiki": wiki["test"], "code": code["test"]}}
-        d = gate.plan(ref, im, plan, tf, sweep, prices, list(same.values()), texts)
+        texts = {"seen": {"read": read, "sweep-wiki": wiki["valid"], "sweep-code": code["valid"]}, "judge": {"wiki": wiki["test"], "code": code["test"]}, "words": {"wiki": cut("wiki-test"), "code": cut("code-test")}}
+        if "yours" in parted:
+            texts["seen"]["yours"] = W("yours.json")
+        d = gate.plan(ref, im, plan, tf, sweep, chosen["prices"], list(same.values()), texts, reader)
         if d.get("stopped"):
             raise Stopped(reasons(d, against))
         r = {"state": "won", "against": against, "why": [], "round": False, "round_why": ["the plan has no type this rounding works on"]}
@@ -302,7 +407,7 @@ def make(a, say=print, tell=None):
         gate.clean()
         return r
     # by content: another maker may put a new file under the same name, at the same size. The last test hangs on this too
-    beaten = sha256(a.beat) if a.beat else None
+    beaten = [sha256(f) for f in a.beat or []]
     won = step("check that the plan wins", [against, *[os.path.getsize(f) for f in same.values()], beaten], [plan], do_gate)
 
     def clear():   # the full model's odds, 5 to 10 GB a text. The scores are kept, these are not needed again
@@ -314,7 +419,7 @@ def make(a, say=print, tell=None):
             return {"used": False, "why": "it was not shown to help on every text (" + "; ".join(won["round_why"]) + ")"}
         core.python("iq_round.py", ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")], W("logs", "round.log"), ll.env())
         two = {"plan": plan, "rounded": rounded}
-        r, c = measure.kld(ll, ref, wiki["valid"], two, work, pchunks, tctx, "probe"), measure.kld(ll, ref, code["valid"], two, work, pchunks, tctx, "probe-code")
+        r, c = measure.kld(ll, ref, cut("wiki-probe"), two, work, pchunks, tctx, "probe"), measure.kld(ll, ref, cut("code-probe"), two, work, pchunks, tctx, "probe-code")
         clear()
         return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in (r, c)), **r, "code": c}
     rnd = step("better rounding", [], [], do_round)
@@ -326,19 +431,18 @@ def make(a, say=print, tell=None):
 
     def test():
         clear()
-        r = {"test": measure.kld(ll, ref, wiki["test"], files, work, tchunks, tctx, "test"),
-             "code": measure.kld(ll, ref, code["test"], files, work, tchunks, tctx, "test-code"), "yours": None}
-        n = os.path.getsize(held) // (4 * tctx)   # about 4 letters a word piece
-        if n >= 4:
-            r["yours"] = measure.kld(ll, ref, held, files, work, min(n, tchunks), tctx, "yours")
+        r = {"test": measure.kld(ll, ref, cut("wiki-test"), files, work, tchunks, tctx, "test"),
+             "code": measure.kld(ll, ref, cut("code-test"), files, work, tchunks, tctx, "test-code"), "yours": None}
+        if os.path.isfile(cut("yours-test")):
+            r["yours"] = measure.kld(ll, ref, cut("yours-test"), files, work, tchunks, tctx, "yours")
         r["speed"] = measure.speed(ll, files, work)
         r["sane"] = {k: measure.sane(ll, f, W("logs", "ask-" + k)) for k, f in {"full": frame, **files}.items()}
         clear()
         return r
     res = step("test against the others", [sorted(files)], [], test)
     word, why = measure.verdict(res)
-    info = {"model": a.model, "size": want, "beat": beat_name(a.beat, []) if a.beat else None, "file": os.path.basename(final), "bytes": {k: os.path.getsize(f) for k, f in files.items()}, "verdict": word, "why": why, "results": res,
-            "types": p["types"], "planned": len(p["tensors"]), "count": tested["count"], "perplexity": tested["perplexity"], "warnings": warnings, "gate": won, "rounding": rnd, "text": told, "llama_cpp": ll.version(),
+    info = {"model": a.model, "size": want, "beat": ", ".join(beat_name(f, []) for f in a.beat) if a.beat else None, "file": os.path.basename(final), "bytes": {k: os.path.getsize(f) for k, f in files.items()}, "verdict": word, "why": why, "results": res,
+            "types": p["types"], "planned": len(p["tensors"]), "count": tested["count"], "perplexity": tested["perplexity"], "warnings": warnings, "forecast": chosen["forecast"], "apart": p.get("apart"), "gate": won, "rounding": rnd, "text": told, "llama_cpp": ll.version(),
             "sha256": sha256(final), "seconds": {k: v["seconds"] for k, v in step.done.items()}}
     report.write(out, info)
     say("\n" + report.summary(info))
@@ -366,8 +470,15 @@ def beat_name(path, taken):
     return n if n not in taken and n not in ("WickTrim", "full") else n + " (to beat)"
 
 
-def to_beat(path):
-    """the size of the file to beat"""
+def to_beat(paths):
+    """the size of the files to beat: the smallest one's, and the others must be the same within 1%"""
+    sizes = [one_to_beat(p) for p in paths]
+    if max(sizes) > 1.01 * min(sizes):
+        raise SystemExit(f"wicktrim: the files to beat are not the same size ({min(sizes) / 1e6:.0f} to {max(sizes) / 1e6:.0f} MB). Name files within 1% of each other: a win over another size says nothing")
+    return min(sizes)
+
+
+def one_to_beat(path):
     if re.search(r"-\d{5}-of-\d{5}\.gguf$", path):
         raise SystemExit("wicktrim: --beat needs the file in one piece. Join its parts with llama-gguf-split --merge")
     if not (os.path.isfile(path) and path.lower().endswith(".gguf")):
@@ -402,8 +513,7 @@ def mixed(prices, budget):
     share = min(budget / full, 1.0)
     at = lambda x: {n: min(o, key=lambda t: abs(o[t][0] / max(o.values())[0] - x)) for n, o in prices.items()}
     flat, low, high = at(share), at(0.7 * share), at(1.4 * share)
-    names = sorted(prices, key=lambda n: int(n.split(".")[1]) if n.startswith("blk.") else -1)
-    first = set(names[: len(names) // 2])
+    first = part_sweep.front(prices)
     start = {"start": {n: max(o, key=lambda t: o[t][0]) for n, o in prices.items()}} if any("_exps." in n for n in prices) else {}
     return {**start, "flat": flat, "low": low, "front": {n: (low if n in first else high)[n] for n in prices}, "back": {n: (high if n in first else low)[n] for n in prices}}
 

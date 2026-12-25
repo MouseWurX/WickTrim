@@ -138,7 +138,7 @@ where it was when you start it again.
 
 Then WickTrim tells you before the slow part. Once it has a plan, it tests it on Wikipedia text and source code that it hasn't planned on, against
 llama.cpp's own best file of the same size, the finished file itself. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat another maker's
-file, name it with `--beat FILE.gguf` in place of `--size`: yours then gets the same size and has to win against the finished file. Without it, only llama.cpp's own files are
+file, name it with `--beat FILE.gguf` in place of `--size`: yours then gets the same size and has to win against the finished file. You can name several, if they are the same size. Without it, only llama.cpp's own files are
 tested against, and the report says so. There is no option to round it all the same.
 
 ### Is there an app?
@@ -156,7 +156,7 @@ If it can't find `wicktrim`, set the `WICKTRIM` variable to the command's full p
 <details>
 <summary><b>Fit it to your own work</b></summary>
 
-Give it a file with your own prompts, and the rounding is fitted to the model's answers to them. Which part gets how many bits is still decided on public text (Wikipedia and code):
+Give it a file with your own prompts. The model's answers to them then count as much as Wikipedia and code when every part is tested, and the rounding is fitted to them too:
 
 ```bash
 wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --prompts my-prompts.txt --llama llama.cpp

@@ -3,11 +3,13 @@
 
     part_sweep.py build  --llama LLAMA_CPP_SOURCE --bin BUILD/bin --out part_sweep
     part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP [--also IQ1_M]
-    part_sweep --ref REF.gguf --arms SWEEP/arms.tsv --out SWEEP/sweep.tsv --imatrix IM.gguf --cache SWEEP/cache --noise --text wiki=.. --text code=..
+    part_read.py or part_sweep --ref REF.gguf --arms SWEEP/arms.tsv --out SWEEP/sweep.tsv --imatrix IM.gguf --words wiki=.. --words code=.. ...
     part_sweep.py count  --ref REF.gguf --imatrix IM.gguf --dir SWEEP           what is tested and what is missing, from the files
     part_sweep.py prices --ref REF.gguf --imatrix IM.gguf --dir SWEEP --out prices.tsv
     part_sweep.py mixes  --dir SWEEP --ref REF.gguf --mix NAME=types.lines ...      then part_sweep again with SWEEP/mixes.tsv and mixes-scores.tsv
     part_sweep.py check  --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --mix NAME=types.lines ...
+    part_sweep.py choose --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv [...] --mix PLAN=types.lines [...]     which plan's whole model bears out what it was foretold
+    part_sweep.py agree  --dir SWEEP                                            the two readers on the same tests
     part_sweep.py require --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv        right before a plan is made
     part_sweep.py cover  --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --lines types.lines
 
@@ -23,7 +25,10 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
  - Models with experts: a part is tested with the experts that the full model picked. Free picks flip at any change, which is one start-up
    error a file, not one a part. Whole plans pick for themselves, and `check` holds the sum of the parts against those.
  - `check` holds the summed prices against real mixed plans. Off by more than 1.5 times, after one common factor, or two plans in the wrong
-   order, and the exit code is 3: no plan from these prices.
+   order, and the exit code is 3: no plan from these prices. It also looks at each half of the layers, on every text. If the first half is priced up to 2
+   times too high or too low against the last, there is a second table with that put right, and both get a plan. Past 2 times it stops.
+ - `choose` reads the whole model as each plan would make it, all matrices squeezed at once, and keeps the plan that costs least there. If that is more
+   than 1.5 times what was foretold, on any text, there is no plan.
 """
 
 import argparse, hashlib, json, math, os, re, subprocess, sys
@@ -40,6 +45,7 @@ SMALL_ROWS = "Q2_0 MXFP4 IQ4_NL Q4_0 Q5_0 Q8_0"  # for rows that no 256-wide typ
 NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses these without importance data
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
+TILT = 2.0  # how far the two halves of the layers may be priced apart and still be put right. Not a setting
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
@@ -253,9 +259,22 @@ def prices(tests, S):
     return P
 
 
-def table_of(T, tests, full, S):
+def front(names):
+    """the first half of the model's matrices, by layer"""
+    names = sorted(names, key=lambda n: int(m[1]) if (m := LAY.match(n)) else -1)
+    return set(names[: len(names) // 2])
+
+
+def righted(P, halves):
+    """the prices with each half of the layers by its own factor"""
+    first = front(P)
+    return {n: {t: v * halves[n not in first] for t, v in o.items()} for n, o in P.items()}
+
+
+def table_of(T, tests, full, S, halves=None):
     """the price table's lines. What is kept at full size is in the budget, not in the choice"""
     P, out = prices(tests, S), []
+    P = righted(P, halves) if halves else P
     for n, (w, r, d, ty) in T.items():
         if n in full and not quant(ty):
             continue
@@ -278,6 +297,21 @@ def cmd_prices(a):
         say("part sweep: reading the unchanged model in other batches: " + ", ".join(f"{t} {k:.2g}" for t, (k, _) in ag.items()))
 
 
+def halved(a, tests):
+    """the scores as the odd and the even pieces of the texts give them -> (S, S), or None"""
+    p, out = os.path.join(a.dir, "sweep.tsv.pieces"), (defaultdict(dict), defaultdict(dict))
+    if not os.path.exists(p):
+        return None
+    for l in open(p, encoding="utf-8"):
+        f = l.rstrip("\n").split("\t")
+        v = [float(x) for x in f[2].split()]
+        if len(v) < 2:
+            return None
+        for i in (0, 1):
+            out[i][f[0]][f[1]] = (sum(v[i::2]) * len(v) / len(v[i::2]), 0.0)
+    return out if all(k in out[0] for k in tests) else None
+
+
 # --- do they add up? ----------------------------------------------------------------------------------------------------
 
 
@@ -287,7 +321,7 @@ def mixes(items):
 
 def cmd_mixes(a):
     T = tensors(a.ref)
-    with open(os.path.join(a.dir, "mixes.tsv"), "w", encoding="utf-8") as f:
+    with open(os.path.join(a.dir, a.arms), "w", encoding="utf-8") as f:
         for n, L in mixes(a.mix).items():
             if lost := [t for t in L if t not in T]:
                 stop(f"{n}: {len(lost)} weights are not in the model, e.g. {lost[0]}")
@@ -327,9 +361,21 @@ def cmd_check(a):
         sys.exit("part_sweep: check wants three plans or more")
     if START not in L and any("_exps." in n for n in P):
         sys.exit(f"part_sweep: a model with experts also needs the mix `{START}`, every part at its biggest size")
+    texts = sorted(W)
     real = {n: cost(S[n], noise, W) for n in L if n in S}
     if set(real) != set(L):
         sys.exit(f"part_sweep: no score for {sorted(set(L) - set(real))}")
+    # the two halves of the layers, on every text by itself: the factor each half's prices need for `front` and `back` to come out as measured
+    tilt, by, why0 = 1.0, by_text(a, P), []
+    if {"front", "back"} <= set(L):
+        for t in texts:
+            x = {n: above(S[n], noise)[t] - (max(0.0, above(S[START], noise)[t] - foretold(by[t], L[START])) if START in L else 0) for n in ("front", "back")}
+            if not (fit := level(by[t], L, x)):
+                why0.append(f"on {t}, no price of the first layers and the last explains what whole plans measure")
+                continue
+            g = fit[0] / fit[1]
+            say(f"part sweep: {t}: the first half of the layers is priced {max(g, 1 / g):.2f} times too {'low' if g > 1 else 'high'} against the last")
+            tilt = max(tilt, g, 1 / g)
     pred, once = {n: foretold(P, x) for n, x in L.items()}, 0.0
     if START in pred:  # what a file with free expert picks costs before any part is squeezed hard: once a file, so it is in no price
         once = max(0.0, real.pop(START) - pred.pop(START))
@@ -341,19 +387,109 @@ def cmd_check(a):
     say(f"part sweep: summed prices against real mixed plans (common factor {f:.2f})")
     for n, p, r, x in rows:
         say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
-    json.dump({"factor": f, "rows": rows, "why": why, "once": once, "prices": sha(a.prices), "far": max(pred.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
+    tables, factors, halves, second = [sha(a.prices)], [f], None, a.prices + ".righted"
+    if os.path.exists(second):
+        os.remove(second)
+    why += why0
+    if why0:
+        pass
+    elif tilt > TILT:
+        why.append(f"the two halves of the layers are priced {tilt:.2f} times apart, and more than {TILT:g} can't be put right")
+    elif tilt > OFF or (why and tilt > 1.0):
+        halves = level(P, L, real)
+        new = {n: foretold(righted(P, halves), L[n]) for n in real} if halves else None
+        rows, why2, f2 = judge(new, real, OFF) if new else ([], ["the halves could not be put right"], f)
+        say(f"part sweep: with the first half times {halves[0]:.2f} and the last times {halves[1]:.2f}:" if halves else "part sweep: no factors fit")
+        for n, p, r, x in rows:
+            say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
+        why = why2
+        if not why:
+            T, tests, full, S1 = complete(a)
+            with open(second, "w", encoding="utf-8") as o:
+                o.writelines(table_of(T, tests, full, S1, halves))
+            tables.append(sha(second)), factors.append(f2)
+            say(f"part sweep: two plans will be made, from both tables, and the whole model decides ({os.path.basename(second)})")
+    json.dump({"factors": factors, "rows": rows, "why": why, "once": once, "prices": tables, "halves": halves, "tilt": tilt, "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
     if why:
         stop("The parts don't add up to what real plans score, so no plan from these prices:", *["\n  " + w for w in why])
     say("part sweep: the parts add up")
 
 
+def by_text(a, P):
+    """{text: {tensor: {TYPE: price}}}: what each text says by itself"""
+    S = read_scores(os.path.join(a.dir, "sweep.tsv"))
+    noise = S.get("(again)", {})
+    out = {t: {n: {k: above(S[f"one|{n}|{k}"], noise)[t] for k in o} for n, o in P.items()} for t in a.weights}
+    return {t: righted(x, a.halves) for t, x in out.items()} if a.halves else out
+
+
+def level(P, L, real):
+    """(factor of the first half, factor of the last) that make `front` and `back` come out as measured, or None"""
+    first = front(P)
+    part = lambda n, want: sum(P[m][t] for m, t in L[n].items() if (m in first) == want and m in P and t in P[m])
+    a, b, c, d = part("front", True), part("front", False), part("back", True), part("back", False)
+    det = a * d - b * c
+    if not det:
+        return None
+    x, y = (real["front"] * d - b * real["back"]) / det, (a * real["back"] - c * real["front"]) / det
+    return (x, y) if x > 0 and y > 0 else None
+
+
+def cmd_choose(a):
+    """every plan as a whole model: all its matrices squeezed at once and read. The one that costs least there is taken, if it bears out its forecast"""
+    L, S = mixes(a.mix), read_scores(os.path.join(a.dir, "plans-scores.tsv"))
+    best, said, tables = None, [], a.prices
+    for (n, x), a.prices in zip(L.items(), tables, strict=True):
+        P, d = checked(a)[1], json.load(open(os.path.join(a.dir, "check.json"), encoding="utf-8"))
+        noise = S.get("(again)", {})
+        if n not in S or set(S[n]) != set(a.weights):
+            sys.exit(f"part_sweep: no score for {n}")
+        real, why = cost(S[n], noise, a.weights), []
+        # one common factor, and what flipped expert picks cost once a file, were measured on the mixes
+        for t, one in {"all texts": None, **by_text(a, P)}.items():
+            m = real if one is None else above(S[n], noise)[t]
+            p = foretold(P if one is None else one, x) * d["factors"][d["prices"].index(sha(a.prices))] + (d["once"] if one is None else 0)
+            if one is None or not d["once"]:
+                say(f"part sweep: {n}, {t}: foretold {p:.5f}, the whole model measures {m:.5f}, {m / p:.2f} times")
+                if m > OFF * p:
+                    why.append(f"{n} was foretold {p:.4f} on {t}, and its whole model measures {m:.4f}")
+        said += why
+        if not why and (best is None or real < best[1]):
+            best = (n, real, a.prices)
+    with open(os.path.join(a.dir, "chosen.json"), "w", encoding="utf-8") as f:
+        json.dump({"plan": best and best[0], "prices": best and best[2], "why": said}, f)
+    if not best:
+        stop("The plan's whole model does not bear out what its parts foretold:", *["\n  " + w for w in said])
+    say(f"part sweep: {best[0]} is taken")
+
+
+def cmd_agree(a):
+    """some of the tests, done over by the other reader: llama.cpp's own arithmetic"""
+    S, A = (read_scores(os.path.join(a.dir, f)) for f in ("sweep.tsv", "agree.tsv"))
+    A.pop("(again)", None)
+    bad = 0
+    for k, v in A.items():
+        for t, (y, _) in v.items():
+            x = S[k][t][0]
+            ok = abs(x - y) <= max(0.1 * max(x, y), 1e-5)
+            bad += not ok
+            say(f"part sweep: {k} on {t}: {x:.6f}, and {y:.6f} in llama.cpp" + ("" if ok else "  APART"))
+    if bad or not A:
+        stop("the two readers don't agree")
+
+
 def own_prices(a):
     """the table must be the one these scores give: worked out again, so an edited or older table is found. -> (T, {tensor: {TYPE: price}}, kept)"""
     T, tests, full, S = complete(a)
-    if not os.path.exists(a.prices) or open(a.prices, encoding="utf-8").readlines() != table_of(T, tests, full, S):
-        stop(f"{a.prices} is not what the tests in {a.dir} measured")
-    a.weights = weights(tests, S)
-    return T, prices(tests, S), full
+    p, a.weights = os.path.join(a.dir, "check.json"), weights(tests, S)
+    halves = json.load(open(p, encoding="utf-8")).get("halves") if os.path.exists(p) else None
+    have, a.halves = open(a.prices, encoding="utf-8").readlines() if os.path.exists(a.prices) else None, None
+    if have == table_of(T, tests, full, S):
+        return T, prices(tests, S), full
+    if halves and have == table_of(T, tests, full, S, halves):
+        a.halves = halves
+        return T, righted(prices(tests, S), halves), full
+    stop(f"{a.prices} is not what the tests in {a.dir} measured")
 
 
 def checked(a):
@@ -362,7 +498,7 @@ def checked(a):
     d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
     if not d:
         stop("No plan from these prices: they were never held against real plans (check)")
-    if d["prices"] != sha(a.prices):
+    if sha(a.prices) not in d["prices"]:
         stop("No plan from these prices: another table was held against real plans")
     if d["why"]:
         stop("No plan from these prices:", *["\n  " + w for w in d["why"]])
@@ -408,21 +544,22 @@ def cmd_build(a):
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "check", "require", "cover")}
+    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "check", "choose", "agree", "require", "cover")}
     for n in P:
         if n != "build":
-            P[n].add_argument("--ref", required=True)
+            P[n].add_argument("--ref", required=n != "agree")
             P[n].add_argument("--dir", required=True)
-        if n not in ("build", "mixes"):
+        if n not in ("build", "mixes", "agree"):
             P[n].add_argument("--imatrix", required=True)
-        if n in ("check", "require", "cover"):
-            P[n].add_argument("--prices", required=True)
-        if n in ("mixes", "check"):
+        if n in ("check", "choose", "require", "cover"):
+            P[n].add_argument("--prices", required=True, nargs="+" if n == "choose" else None)
+        if n in ("mixes", "check", "choose"):
             P[n].add_argument("--mix", action="append", required=True)
     for x in ("--llama", "--bin", "--out"):
         P["build"].add_argument(x, required=True)
     P["arms"].add_argument("--also", default="", help="sizes to test besides the usual twelve, e.g. IQ1_M. None can be left out")
     P["prices"].add_argument("--out", required=True)
+    P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
     P["cover"].add_argument("--lines", required=True)
     a = ap.parse_args()
     globals()["cmd_" + a.cmd](a)

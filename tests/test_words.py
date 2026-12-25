@@ -1,0 +1,165 @@
+"""Cutting texts into pieces, and the fast reader's arithmetic. No model here: a made-up vocabulary of one word a letter"""
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "wicktrim", "scripts"))
+import words  # noqa: E402
+
+
+class Letters:
+    """a tokenizer: a letter is a word, and 1 starts a text"""
+    bos_token_id, chat_template = 1, "yes"
+
+    def __call__(self, s, add_special_tokens=True):
+        return type("T", (), {"input_ids": [1] * add_special_tokens + [ord(c) for c in s]})
+
+    def apply_chat_template(self, m, tokenize, enable_thinking, add_generation_prompt=False):
+        assert not tokenize and not enable_thinking
+        return "".join(f"[{x['role'][0]}]{x['content']}[/]" for x in m) + ("[a]" + self.opens if add_generation_prompt else "")
+    opens = ""
+
+
+LONG = "".join(f"line {i} of the text\n" for i in range(4000))
+
+
+def test_the_turn_is_what_the_template_writes():
+    t = Letters()
+    assert words.turn(t) == {"before": "[u]Say something.[/][a]", "after": "[/]"}
+    t.opens = "<think>\n"
+    assert words.turn(t)["before"].endswith("[a]<think>\n\n</think>\n\n")
+    t.chat_template = None
+    assert words.turn(t) is None
+
+
+@pytest.mark.parametrize("turn", [None, {"before": "[u]Say something.[/][a]", "after": "[/]"}])
+def test_pieces_are_spread_over_the_text(turn, tmp_path):
+    (tmp_path / "t.txt").write_text(LONG)
+    start = words.opening(Letters(), turn)
+    ids, count = words.cut(Letters(), str(tmp_path / "t.txt"), 200, 5, turn)
+    ids = np.array(ids)
+    assert ids.shape == count.shape == (5, 200) and all(list(r[: len(start)]) == start for r in ids)
+    says = ["".join(map(chr, r[len(start):])) for r in ids]
+    assert all(s.startswith("line ") and s in LONG for s in says)
+    at = [LONG.index(s) for s in says]
+    assert at == sorted(at) and at[-1] > 0.7 * len(LONG)
+    # the opening and the first words after it don't count, and the last word has no next one
+    assert not count[:, : len(start) + words.WARM - 1].any() and count[:, len(start) + words.WARM - 1 : -1].all() and not count[:, -1].any()
+
+
+def test_a_short_text_gives_fewer_pieces_never_the_same_words_twice(tmp_path):
+    (tmp_path / "t.txt").write_text(LONG[:700])
+    ids, _ = words.cut(Letters(), str(tmp_path / "t.txt"), 200, 9, None)
+    assert 1 <= len(ids) <= 3
+    (tmp_path / "t.txt").write_text(LONG[:100])
+    with pytest.raises(SystemExit):
+        words.cut(Letters(), str(tmp_path / "t.txt"), 200, 9, None)
+
+
+def test_only_the_answers_count(tmp_path):
+    pairs = [["[u]question[/][a]", "ANSWER" * 9 + "[/]"]] * 12
+    (tmp_path / "y.json").write_text(json.dumps(pairs))
+    ids, count = words.cut(Letters(), str(tmp_path / "y.json"), 150, 4, None)
+    line = "".join(q + a for q, a in pairs)
+    assert "".join(map(chr, ids.reshape(-1))) == line[: ids.size]
+    inside = [any(line.rfind("[a]", 0, i + 2) + 3 <= i + 1 < line.rfind("[a]", 0, i + 2) + 3 + 57 for _ in (0,)) for i in range(ids.size)]
+    want = np.array(inside).reshape(ids.shape)
+    want[:, : words.WARM] = want[:, -1] = False
+    assert (count == want).all() and count.any()
+
+
+def test_a_words_file_comes_back(tmp_path):
+    p = str(tmp_path / "x.words")
+    words.save(p, [[1, 2, 3], [4, 5, 70000]], [[0, 1, 0], [1, 1, 0]])
+    ids, count = words.load(p)
+    assert ids.tolist() == [[1, 2, 3], [4, 5, 70000]] and count.tolist() == [[False, True, False], [True, True, False]]
+    (tmp_path / "y.words").write_bytes(b"something else")
+    with pytest.raises(SystemExit):
+        words.load(str(tmp_path / "y.words"))
+
+
+# --- the fast reader ---------------------------------------------------------------------------------------------------------
+
+
+def test_differences_in_16_bits_give_the_32_bit_answer():
+    torch = pytest.importorskip("torch")
+    import part_read as pr
+    torch.manual_seed(0)
+    lin = torch.nn.Linear(64, 48, bias=True)
+    lin.weight = torch.nn.Parameter(lin.weight.data.to(torch.bfloat16).float())
+    x0, w = torch.randn(4, 9, 64), lin.weight.data.clone()
+    e = 1e-3 * torch.randn(48, 64)
+    m = pr.Matrix(lin, True)
+    m.full(x0)
+    assert torch.equal(m(x0.clone()), m.y)          # nothing changed, nothing added
+    x = x0 + 1e-3 * torch.randn_like(x0)
+    m.e = e
+    want = torch.nn.functional.linear(x, w + e, lin.bias)
+    change = (want - m.y).abs().max()
+    assert (m(x) - want).abs().max() < 0.02 * change
+    whole = torch.nn.functional.linear(x.to(torch.bfloat16), (w + e).to(torch.bfloat16), lin.bias.to(torch.bfloat16)).float()
+    assert (whole - want).abs().max() > (m(x) - want).abs().max() * 5   # which 16 bits all the way would not
+
+
+def test_the_divergence_from_changes_alone_is_the_divergence():
+    torch = pytest.importorskip("torch")
+    import part_read as pr
+    torch.manual_seed(1)
+    W, h, d = torch.randn(300, 16), torch.randn(11, 16), 0.3 * torch.randn(11, 16)
+    p = torch.log_softmax(h @ W.T, -1)
+    q = torch.log_softmax((h + d) @ W.T, -1)
+    t = pr.Text.__new__(pr.Text)
+    t.h, t.p, t.top = h, [p.exp()], [p.argmax(-1)]
+    head = type("H", (), {"w": W, "e": None})
+    kl, same = t.score(type("R", (), {"head": head, "read": lambda self, x: h + d})())
+    assert torch.allclose(kl.float(), (p.exp() * (p - q)).sum(-1), rtol=1e-3) and same == int((p.argmax(-1) == q.argmax(-1)).sum())
+
+
+def test_rows_are_found_in_another_order(monkeypatch):
+    torch = pytest.importorskip("torch")
+    gguf = pytest.importorskip("gguf")
+    import part_read as pr
+    torch.manual_seed(2)
+    m = torch.nn.Module(); m.layers = torch.nn.ModuleList([torch.nn.Linear(8, 6, bias=False) for _ in range(2)])
+    for l in m.layers:
+        l.weight.data = l.weight.data.to(torch.bfloat16).float()
+    order = torch.tensor([3, 1, 5, 0, 2, 4])
+    T = type("T", (), {"name": "blk.1.ffn_up.weight", "data": m.layers[1].weight.data[order].numpy(), "shape": [8, 6], "tensor_type": gguf.GGMLQuantizationType.F32})
+    monkeypatch.setattr(gguf, "GGUFReader", lambda p: type("R", (), {"tensors": [T]}))
+    values, p, rows = pr.match(m, "x", [T.name])[T.name]
+    assert p is m.layers[1].weight and torch.equal(p.data[rows], torch.from_numpy(values()))
+    m.layers[1].weight.data[0, 0] += 1
+    with pytest.raises(SystemExit) as e:
+        pr.match(m, "x", [T.name])
+    assert e.value.code == pr.CANT
+
+
+# --- a model that holds its word embeddings twice ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_a_copy_of_the_embeddings_is_left_out(tmp_path, same, monkeypatch, capsys):
+    gguf = pytest.importorskip("gguf")
+    import gguf_mix
+    a, b = str(tmp_path / "a.gguf"), str(tmp_path / "b.gguf")
+    w, rng = gguf.GGUFWriter(a, "llama"), np.random.default_rng(0)
+    w.add_uint32("llama.block_count", 1)
+    words_in, layer = rng.random((40, 32), np.float32), rng.random((32, 32), np.float32)
+    w.add_tensor("token_embd.weight", words_in)
+    w.add_tensor("output.weight", words_in if same else words_in + 1)
+    w.add_tensor("blk.0.ffn_up.weight", layer)
+    w.write_header_to_file(); w.write_kv_data_to_file(); w.write_tensors_to_file(); w.close()
+    monkeypatch.setattr(sys, "argv", ["gguf_mix.py", a, b, "--one-output"])
+    if not same:
+        with pytest.raises(SystemExit) as e:
+            gguf_mix.main()
+        assert e.value.code == 4 and not os.path.exists(b)
+        return
+    gguf_mix.main()
+    r = gguf.GGUFReader(b)
+    T = {t.name: np.array(t.data) for t in r.tensors}
+    assert set(T) == {"token_embd.weight", "blk.0.ffn_up.weight"} and np.array_equal(T["token_embd.weight"], words_in) and np.array_equal(T["blk.0.ffn_up.weight"], layer)
+    assert int(r.fields["GGUF.tensor_count"].parts[0][0]) == 2 and "llama.block_count" in r.fields

@@ -41,6 +41,20 @@ def plan(err, budget):
     return parts, used
 
 
+def halves_apart(a, budget):
+    """two plans, one from the odd pieces of the texts and one from the even: how much worse is each on the other's pieces than that one's own plan?
+    0.05 = 5%. None when the pieces were not kept"""
+    T, tests, full, _ = part_sweep.layout_of(a)
+    S = part_sweep.halved(a, tests)
+    if not S:
+        return None
+    fixed = sum(part_sweep.nbytes(T[n][0], T[n][1], T[n][3]) for n in full if part_sweep.quant(T[n][3]))
+    P = [part_sweep.prices(tests, s) for s in S]
+    pick_of = lambda p: {x["name"]: x["ladder"][x["pick"]]["type"] for x in plan({n: {t: (part_sweep.nbytes(T[n][0], T[n][1], t), v) for t, v in o.items()} for n, o in p.items()}, budget - fixed)[0]}
+    L = [pick_of(p) for p in P]
+    return max(part_sweep.foretold(P[i], L[1 - i]) / part_sweep.foretold(P[i], L[i]) - 1 for i in (0, 1))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for x in ("ref", "imatrix", "sweep", "prices", "out"):
@@ -68,9 +82,13 @@ def main(argv=None):
         f"plan: {len(parts)} tensors, {used} of {a.budget_bytes} bytes ({used / a.budget_bytes:.2%}), drift {drift:.4g}; types "
         + ", ".join(f"{t} {n}" for t, n in sorted(count.items(), key=lambda x: -x[1]))
     )
+    apart = halves_apart(a, a.budget_bytes)
+    if apart is not None:
+        print(f"plan: planned from half of the test text, it would be {apart:.1%} worse on the other half than a plan made for that")
     if a.report:
         json.dump(
             {
+                "apart": apart,
                 "budget": a.budget_bytes,
                 "used": used,
                 "drift": drift,

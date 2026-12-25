@@ -149,7 +149,92 @@ def test_the_summed_prices_are_held_against_real_plans(sweep, capsys):
     assert "foretold" in stops(ps.cmd_check, a, capsys)
     stops(ps.cmd_require, a)   # a failed check stays failed
     real(a); ps.cmd_check(a); ps.cmd_require(a)
-    assert json.load(open(os.path.join(a.dir, "check.json")))["factor"] == pytest.approx(0.7, rel=0.01)
+    assert json.load(open(os.path.join(a.dir, "check.json")))["factors"][0] == pytest.approx(0.7, rel=0.01)
+
+
+def tilted(a, tilt, code=None):
+    """whole plans in which the first half of the layers costs `tilt` times what its parts said"""
+    P = ps.own_prices(a)[1]
+    first, a.mix = ps.front(P), []
+    plans = {"flat": lambda n: "IQ3_XXS", "low": lambda n: "Q2_K", "front": lambda n: "Q2_K" if n in first else "IQ4_XS", "back": lambda n: "IQ4_XS" if n in first else "Q2_K"}
+    with open(os.path.join(a.dir, "mixes-scores.tsv"), "w") as f:
+        for k, t in plans.items():
+            for x in ("wiki", "code"):
+                by = code if x == "code" and code else tilt
+                f.write(f"{k}\t{x}\t{sum(true_cost(n, t(n)) * (by if n in first else 1) for n in P)}\t0\n")
+            p = os.path.join(a.dir, k + ".lines")
+            open(p, "w").write("".join(f"^{n}$={t(n)}\n" for n in P))
+            a.mix.append(f"{k}={p}")
+
+
+def test_layers_priced_too_far_apart(sweep, capsys):
+    """up to 1.5 times: fine. Up to 2: a second table with that put right, and two plans. Past 2, on any one text: no plan"""
+    _, a, *_ = sweep
+    ps.cmd_prices(a)
+    second = a.prices + ".righted"
+    tilted(a, 1.4); ps.cmd_check(a)
+    assert not os.path.exists(second)
+    tilted(a, 1.8); ps.cmd_check(a)
+    assert "two plans will be made" in capsys.readouterr().out and os.path.exists(second)
+    P, first = ps.own_prices(a)[1], ps.front(ps.own_prices(a)[1])
+    one, a.prices = a.prices, second
+    Q = ps.checked(a)[1]
+    r = lambda n: Q[n]["Q4_K"] / P[n]["Q4_K"]
+    assert all(r(n) == pytest.approx(1.8 if n in first else 1) for n in P)
+    s = open(second).read(); open(second, "w").write(s.replace("\tQ4_K\t", "\tQ4_0\t", 1))
+    stops(ps.cmd_require, a)
+    a.prices = one
+    tilted(a, 1.0, code=2.3)
+    assert "2.30 times apart" in stops(ps.cmd_check, a, capsys) and not os.path.exists(second)
+    stops(ps.cmd_require, a)
+
+
+def test_the_whole_model_decides_between_the_plans(sweep, capsys):
+    _, a, *_ = sweep
+    ps.cmd_prices(a); tilted(a, 1.8); ps.cmd_check(a)
+    P = ps.own_prices(a)[1]
+    kinds, a.mix, one = {"plan-1": "IQ3_XXS", "plan-2": "Q3_K"}, [], a.prices
+    for k, t in kinds.items():
+        p = os.path.join(a.dir, k + ".lines")
+        open(p, "w").write("".join(f"^{n}$={t}\n" for n in P))
+        a.mix.append(f"{k}={p}")
+
+    def measured(**factor):
+        with open(os.path.join(a.dir, "plans-scores.tsv"), "w") as f:
+            f.writelines(f"{k}\t{x}\t{factor[k[-1] and 'p' + k[-1]] * sum(true_cost(n, t) for n in P)}\t0\n" for k, t in kinds.items() for x in ("wiki", "code"))
+        a.prices = [one, one + ".righted"]
+    chosen = lambda: json.load(open(os.path.join(a.dir, "chosen.json")))
+    measured(p1=1.3, p2=1.3); ps.cmd_choose(a)
+    assert chosen()["plan"] == "plan-2" and chosen()["prices"].endswith(".righted")
+    measured(p1=1.3, p2=9); ps.cmd_choose(a)
+    assert chosen()["plan"] == "plan-1" and "plan-2 was foretold" in chosen()["why"][0]
+    measured(p1=9, p2=9)
+    assert "does not bear out" in stops(ps.cmd_choose, a, capsys) and chosen()["plan"] is None
+
+
+def test_the_two_readers_must_agree(sweep, capsys):
+    _, a, tests, _ = sweep
+    def again(f):
+        with open(os.path.join(a.dir, "agree.tsv"), "w") as o:
+            o.writelines(f"{k}\t{x}\t{true_cost(n, t[1:]) * f}\t0\n" for k, n, t in tests[:8] if not n.startswith("mtp") for x in ("wiki", "code"))
+    again(1.05); ps.cmd_agree(a)
+    again(1.3)
+    assert "APART" in stops(ps.cmd_agree, a, capsys)
+    again(1); open(os.path.join(a.dir, "agree.tsv"), "w").close()
+    stops(ps.cmd_agree, a)
+
+
+def test_a_plan_from_half_the_text_is_tried_on_the_other(sweep):
+    _, a, tests, _ = sweep
+    budget = 40_000_000
+    assert plain_plan.halves_apart(a, budget) is None
+    def pieces(f):
+        with open(os.path.join(a.dir, "sweep.tsv.pieces"), "w") as o:
+            o.writelines(f"{k}\t{x}\t" + " ".join(repr(true_cost(n, t[1:]) / 4 * f(n, i)) for i in range(4)) + "\t0.1\n" for k, n, t in tests for x in ("wiki", "code"))
+    pieces(lambda n, i: 1)
+    assert plain_plan.halves_apart(a, budget) == pytest.approx(0)
+    pieces(lambda n, i: 50 if i % 2 == ("attn" in n) else 1)
+    assert plain_plan.halves_apart(a, budget) > 0.2
 
 
 def test_an_error_counted_again_in_every_part_stops_it(sweep, capsys):
@@ -180,7 +265,7 @@ def test_a_model_with_experts_pays_for_flipped_picks_once(sweep, monkeypatch, ca
         o.writelines(f"start\t{x}\t{ps.foretold(P, top) + 5}\t0\n" for x in ("wiki", "code"))
     ps.cmd_check(a)
     d = json.load(open(os.path.join(a.dir, "check.json")))
-    assert d["once"] == pytest.approx(5) and d["factor"] == pytest.approx(0.7, rel=0.01)
+    assert d["once"] == pytest.approx(5) and d["factors"][0] == pytest.approx(0.7, rel=0.01)
 
 
 def test_the_planner_plans_from_a_complete_sweep(sweep):

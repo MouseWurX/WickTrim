@@ -194,7 +194,7 @@ def test_a_rival_file_replaced_under_its_name_counts_as_another(tmp_path):
     f.write_bytes(b"one"); old = make.sha256(f), gate.digest([f])
     f.write_bytes(b"two")
     assert make.sha256(f) != old[0] and gate.digest([f]) != old[1]
-    assert "beaten = sha256(a.beat)" in open(make.__file__, encoding="utf-8").read()
+    assert "beaten = [sha256(f) for f in a.beat" in open(make.__file__, encoding="utf-8").read()
 
 
 PRIVATE = {"a key": r"hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w|\bsk-[A-Za-z0-9_-]{20,}|rpa_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE" + " KEY",
@@ -282,7 +282,7 @@ def test_a_file_to_beat_must_be_of_this_model():
     assert make.not_of(ours, dict(list(ours.items())[1:])) is None   # another maker may leave a little out
     assert "no blk" in make.not_of(ours, dict(list(ours.items())[5:])) and "shape" in make.not_of(ours, {**ours, "blk.3.a.weight": ("Q4_K", 1, [64, 32])})
     with pytest.raises(SystemExit, match="one piece"):
-        make.to_beat("a-00001-of-00002.gguf")
+        make.to_beat(["a-00001-of-00002.gguf"])
 
 
 def test_how_far_the_tests_are(tmp_path):
@@ -401,6 +401,19 @@ def test_a_win_on_prose_does_not_hide_a_loss_on_code():
     assert measure.verdict({**res, "code": {"WickTrim": R(0.09), "stock IQ3_XXS": R(0.09)}})[0] == "better"
     word, why = measure.verdict({**res, "code": {"WickTrim": R(0.12), "stock IQ3_XXS": R(0.09)}})
     assert word == "worse" and any("on code" in w and "further" in w for w in why)
+
+
+def test_files_to_beat_are_of_one_size(tmp_path):
+    f = lambda n, k: ((tmp_path / n).write_bytes(b"0" * k), str(tmp_path / n))[1]
+    assert make.to_beat([f("a.gguf", 1008), f("b.gguf", 1000)]) == 1000
+    with pytest.raises(SystemExit, match="not the same size"):
+        make.to_beat([f("a.gguf", 1000), f("b.gguf", 1020)])
+
+
+def test_plain_text_stands_in_the_chat_turn():
+    t, spans = text.blend([("<u>q<a>", "answer")], "0123456789" * 3, 40, piece=10, turn={"before": "<u>say<a>", "after": "</a>"})
+    counted = "".join(t[a:b] for a, b, w in spans if w)
+    assert t.startswith("<u>q<a>answer</a><u>say<a>") and "<" not in counted and counted.startswith("answer0123") and spans[-1][1] == len(t)
 
 
 def test_the_file_to_beat_has_a_name_of_its_own():

@@ -145,7 +145,7 @@ def program(tmp_path, monkeypatch):
     (tmp_path / "logs").mkdir()
     P = lambda n: str(tmp_path / n)
     g = gate.Gate(P("gate"), P("logs"), FakeLlama())
-    ask = lambda: g.plan("ref", "im", P("plan.gguf"), P("types.txt"), "sweep", P("prices.tsv"), [P("rival.gguf")], {"seen": {"read": P("b")}, "judge": {"wiki": P("c"), "code": P("a")}})
+    ask = lambda: g.plan("ref", "im", P("plan.gguf"), P("types.txt"), "sweep", P("prices.tsv"), [P("rival.gguf")], {"seen": {"read": P("b")}, "judge": {"wiki": P("c"), "code": P("a")}, "words": {}}, "reader")
     return g, ask, ran, says, P
 
 

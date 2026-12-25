@@ -26,12 +26,23 @@ H_{in} = \mathbb{E}\,[x x^\top] \qquad\qquad H_{out} = \mathbb{E}\,[g g^\top]
 Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, only the words the model wrote itself
 count: not the prompt, and not the chat template. The paper calls this the Masked Job Fisher.
 
+**One output layer.** Some models are published with their word embeddings twice, once as the output layer. The file then holds them once, as llama.cpp allows.
+
 **Sweep.** Every part of the model is squeezed alone, at every size it can be written in, on the real model in llama.cpp, and the KL divergence is read
 ([`part_sweep.py`](../src/wicktrim/scripts/part_sweep.py)). The list of parts comes from the model's own file: every matrix of every layer, the word embeddings and the output head. A part's price is
 its own test. Nothing is calculated, scaled, shared out or read off between two sizes. If one test is missing there are no prices, and no option skips that. What can't be
 squeezed or can't be measured is listed with its reason and stays at full size.
 
-A price is the mean over two texts, Wikipedia and code, and both count the same. On some models one text's errors are ten times the other's, and a plain mean would let it
+**The words.** All texts are cut into pieces once ([`words.py`](../src/wicktrim/scripts/words.py)), and the single tests, the whole layouts and the finished files are scored on words that were cut the same way. A
+chat model reads every piece inside a turn of its own, as the answer to "Say something.", because some guess plain text badly outside of one. The program reads both ways first, and keeps plain text only if the
+model is clearly better at it. Each part is tested on six pieces of 384 words from Wikipedia and six from code, spread over the text. The opening of a piece and the 32 words after it are not scored.
+
+**The reader.** Squeezing a matrix of layer 20 changes nothing before layer 20, so a test starts at the layer it changes ([`part_read.py`](../src/wicktrim/scripts/part_read.py)). It runs in PyTorch, squeezes with llama.cpp's own library, and
+uses 32-bit arithmetic: in 16 bits the reading alone added more error than many parts do. On Qwen3 0.6B and four processor cores a test takes about 7 seconds. It took 80 when llama.cpp read four times as many words from the
+start. Before its scores are used, eight of the tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
+([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer.
+
+A price is the mean over two texts, Wikipedia and code, and both count the same. If you give your own prompts, the model's answers to them are a third text that counts as much as the other two. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone. The plan has to win on both.
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,
@@ -44,6 +55,12 @@ It takes long: about 12 tests for every matrix. A model with 300 matrices needs 
 **Check.** The summed prices are held against four whole layouts: every part squeezed about as hard as the file asked for, every part one step harder, and that harder step in only the front or only the back half.
 Here the model picks its experts itself, as a finished file does, and a fifth layout, all parts at 8 bits, shows what flipped picks cost once. If the sums are off by more than 1.5
 times after one common factor, or come to more than twice what the layouts measure, or put two layouts in the wrong order, no plan is made.
+
+The front and back layouts also show whether one half of the layers is priced too low against the other, on each text by itself. Up to 1.5 times is let through. Up to 2 times, there is a second price table with that put right, and both
+tables get a plan. Past 2 times the run stops.
+
+**The plan as a whole model.** Before a file is written, each plan is read as a whole: every matrix squeezed at once, on the words the parts were tested on. The plan that costs least is taken. If it costs more than 1.5 times what
+its parts foretold, on any text, the run stops.
 
 > **Why so strict.** Until 24 December 2026 we calculated the prices, from $`H_{in}`$ and $`H_{out}`$, and checked them on a few layers:
 >

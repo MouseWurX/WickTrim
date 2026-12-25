@@ -17,15 +17,17 @@
   than alone. The program holds the sum against whole layouts, and stops if it is off by more than 1.5 times.
 - **Models with experts are the least sure.** Holding the full model's expert picks while one part is tested is new here. It added up on six layers of a 1B model ([method](method.md)), at one size. No whole model with experts has gone through the program. A trial on a 220B model showed that it orders whole files well on code, but prices early layers
   about a third too low against late ones, and that its sums don't hold on Wikipedia text there yet.
-- **Every text is read raw, outside the model's chat format.** Most models take that well. Some chat models don't: Hy4.1 flash reads raw Wikipedia text with a perplexity of 32 (Xylolabs measured 31 raw and 6 inside a chat
-  turn), and there the sums of its parts didn't hold. The program shows the full model's perplexity and warns above 25. It can't put the texts inside a chat turn yet.
+- **`wicktrim compare` reads every text raw**, outside the model's chat format. `make` puts them inside a chat turn, but `compare` has only the GGUF files. A chat model that reads plain text badly, as Hy4.1 flash does, gets scores there that
+  say little.
+- **What our published files were scored on was raw text.** Scores that `make` prints for a chat model are made inside a turn and can't be held against the ones on our model pages.
 - **The program doesn't look for rivals.** Unless you name another maker's file, it tests against llama.cpp's own files only.
-- **The price tests read little text**: about 8,000 tokens of each kind, with 2,048 of them scored. Parts that matter little can't be told apart by it.
+- **The price tests read little text**: about 2,300 tokens of each kind, some 2,000 of them scored. Parts that matter little can't be told apart by it.
 - **What can't be tested stays at full size**, such as a separate word table with rows that no type fits, or a matrix the engine doesn't load. The file is then bigger than it could be.
 - **Closer is not the same as more capable.** We have measured closeness, not jobs. In the one early test of both, a file 38% closer passed 8 of 65 jobs and stock passed 10.
 - **The packaged program has run on small models only**, on a processor: a 0.6B model three times before the part-by-part test came in, and a two-layer cut of one, start to finish, since. It is unproven in our lab, as we have yet to test, on a graphics card or a full-size model.
 - **All four full-size models have files that came out ahead of llama.cpp's**, but each needed changes to the method first, and some of their files tied, lost or broke. Expect the same on yours. The report tells you.
-- **Your own prompts steer the rounding, not the plan.** The parts are tested on Wikipedia and code only. Prompts have been tested up to the measuring step, not through a finished file.
+- **The model has to fit in memory.** `make` reads the whole model in 32 bits on a processor, or in 16 on a graphics card for the rounding's numbers. It can't read a layer at a time from the disk, share the work between computers, or test one matrix in several places at once.
+- **Your own prompts** count as a third text in every part's price since 25 December 2026. The stop check before the rounding still judges on Wikipedia and code only; your held-back prompts are scored at the end.
 - **llama.cpp's own planner** has been compared on the 0.6B model only.
 - **The stop check is new.** It now asks more than it did: the plan, with ordinary rounding, has to beat the rivals' finished files. The older version, replayed on the numbers we had measured for Glimmer, stops the plan that lost to Xylolabs' file and passes the later one that beat that file's types. It has
   stopped and passed plans on a 0.6B model, and one plan it passed there was rounded and came out ahead. Its rounding check, on three layers, is weak: on Glimmer three layers came out 6% closer on Wikipedia with a rounding that made the whole file 19% worse there ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). A pass is no

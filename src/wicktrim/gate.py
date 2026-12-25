@@ -51,10 +51,11 @@ class Gate:
     def call(self, what, *args):
         return core.python("plan_gate.py", [what, "--out", self.dir, *args], os.path.join(self.logs, f"gate-{what}.log"), self.env, ok=(0, 3))
 
-    def plan(self, ref, im, plan, lines, sweep, prices, rivals, texts):
-        """every part tested, and the plan ahead of the rivals' finished files. texts: {"seen" | "judge": {name: file}}. -> gate.json, where "stopped" is set
+    def plan(self, ref, im, plan, lines, sweep, prices, rivals, texts, reader):
+        """every part tested, and the plan ahead of the rivals' finished files. texts: {"seen" | "judge" | "words": {name: file}}, where words are the judge texts
+        as they are read (words.py). -> gate.json, where "stopped" is set
         for a plan that would not win"""
-        now, old = digest([core.script("plan_gate.py"), lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values()]), self.p("inputs.txt")
+        now, old = digest([core.script("plan_gate.py"), lines, prices, *rivals, *texts["seen"].values(), *texts["judge"].values(), *texts["words"].values()]), self.p("inputs.txt")
         before = None
         if os.path.isfile(old):
             with open(old, encoding="utf-8") as f:
@@ -67,7 +68,7 @@ class Gate:
         same_file(plan, self.p("files", "PLAN.gguf"))
         named = lambda k: [f"{n}={f}" for n, f in texts[k].items()]
         self.call("run", "--ref", ref, "--imatrix", im, "--llama", self.bin, "--offload", "", "--sweep", sweep, "--prices", prices, "--types", lines, "--rival-file", *rivals,
-                  "--seen-text", *named("seen"), "--judge-text", *named("judge"))
+                  "--seen-text", *named("seen"), "--judge-text", *named("judge"), "--judge-words", *named("words"), "--reader", reader)
         return self.read()
 
     def trial(self, ref, hess):

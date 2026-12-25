@@ -8,7 +8,7 @@ import threading
 
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts")
 # every script the program runs, and what those import
-SCRIPTS = ("bits_pick.py", "gguf_mix.py", "hess_hf.py", "imatrix_gaps.py", "iq_round.py", "part_sweep.cpp", "part_sweep.py", "plain_plan.py", "plan_gate.py", "wick_mask.py")
+SCRIPTS = ("bits_pick.py", "gguf_mix.py", "hess_hf.py", "imatrix_gaps.py", "iq_round.py", "part_read.py", "part_sweep.cpp", "part_sweep.py", "plain_plan.py", "plan_gate.py", "wick_mask.py", "words.py")
 
 
 def folder():

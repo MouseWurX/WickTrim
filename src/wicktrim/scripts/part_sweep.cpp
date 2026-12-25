@@ -1,16 +1,18 @@
 // part_sweep.cpp: squeeze one part of a model at a time and measure what it does to the next-word odds, in llama.cpp itself.
 //
-//   part_sweep --ref REF.gguf --arms arms.tsv --out sweep.tsv --text wiki=FILE --text code=FILE [--ngl 99] [--ctx 2048]
-//              [--chunks 4] [--keep 512] [--threads N] [--kv KEY=INT] [--cpu REGEX] [--noise]
-//              [--imatrix IM.gguf] [--cache DIR]
+//   part_sweep --ref REF.gguf --arms arms.tsv --out sweep.tsv --words wiki=FILE.words --words code=FILE.words [--ngl 99] [--threads N]
+//              [--kv KEY=INT] [--cpu REGEX] [--noise] [--imatrix IM.gguf] [--cache DIR]
+//   part_sweep --ref REF.gguf --words NAME=FILE.words                    the full model's own perplexity, no tests
+//   part_sweep --ref REF.gguf --words NAME=FILE.words --base OUT.kld     its odds, as llama-perplexity --kl-divergence reads them
 //
 // The full model (BF16, F16 or F32) is loaded once. arms.tsv has a line a weight: ARM <tab> TENSOR <tab> @TYPE (or a finished
 // GGUF to take the weight from). An arm is one test: its weights are squeezed as llama-quantize would with the same --imatrix, turned
 // back to numbers and put in the place of the full ones, the texts are read, and the full weights go back. So a test costs one reading of the text and no file is written or loaded. A whole
 // plan is an arm too: one line for every weight.
 //
-// Each text is cut in --chunks pieces of --ctx words. --keep positions a piece, evenly spread over its second half, are scored: the KL
-// divergence from the full model's odds. sweep.tsv: arm, text, mean KLD, its standard error, same top word (%), positions, seconds.
+// The texts come cut in pieces of words (words.py: a chat model reads each inside a turn of its own), and which guesses count is written there: the
+// KL divergence from the full model's odds. sweep.tsv: arm, text, mean KLD, its standard error, same top word (%), positions, seconds.
+// sweep.tsv.pieces: arm, text, what each piece adds to the mean, and the share of the error that sits in the worst 1% of the words.
 // An arm that is already in sweep.tsv is skipped, so a stopped sweep goes on where it was.
 //
 // --noise adds the arm "(again)": the unchanged model read in smaller batches. Some models' odds move when only the arithmetic's order
@@ -112,7 +114,7 @@ static std::vector<float> importance(const file * im, const ggml_tensor * t) {
     return s;
 }
 
-struct text { std::string name; std::vector<llama_token> ids; int chunks = 0; std::vector<float> base; double loss = 0; };
+struct text { std::string name; std::vector<llama_token> ids; std::vector<uint8_t> count; int32_t ctx = 0, chunks = 0; std::vector<float> base; double loss = 0; };
 struct item { std::string tensor, from; };
 struct arm  { std::string name; std::vector<item> items; };
 
@@ -228,17 +230,22 @@ struct picks {
     }
 };
 
-struct score { double sum = 0, sq = 0; int64_t n = 0, same = 0; };
+struct score {
+    double sum = 0, sq = 0; int64_t n = 0, same = 0; std::vector<double> piece, all;
+    double worst() { const size_t k = std::max<size_t>(1, all.size() / 100); std::partial_sort(all.begin(), all.begin() + k, all.end(), std::greater<double>()); double s = 0; for (size_t i = 0; i < k; i++) s += all[i]; return sum > 0 ? s / sum : 0; }
+};
 
 // reads the text; first time (base empty): keeps the odds. Afterwards: the divergence from them
-static score read_text(llama_context * ctx, text & t, int n_ctx, int batch, int keep, int nv, int threads, bool first, picks & pk) {
-    score r;
+static score read_text(llama_context * ctx, text & t, int batch, int nv, int threads, bool first, picks & pk) {
+    score r; r.piece.resize(t.chunks);
+    const int n_ctx = t.ctx; batch = std::min(batch, n_ctx);
     llama_batch b = llama_batch_init(batch, 0, 1);
-    std::vector<int> at(keep);
-    const int half = n_ctx / 2;
-    for (int i = 0; i < keep; i++) at[i] = half + (int) ((int64_t) i * (n_ctx - 1 - half) / keep);
-    if (first) t.base.resize((size_t) t.chunks * keep * nv);
+    const size_t counted = std::count(t.count.begin(), t.count.end(), 1);
+    if (first) t.base.resize(counted * nv);
+    size_t before = 0;  // guesses in the pieces already read
     for (int c = 0; c < t.chunks; c++) {
+        std::vector<int> at;
+        for (int i = 0; i < n_ctx; i++) if (t.count[(size_t) c * n_ctx + i]) at.push_back(i);
         llama_memory_clear(llama_get_memory(ctx), true);
         pk.piece(t.name + " " + std::to_string(c) + " ");
         size_t k = 0;
@@ -260,7 +267,7 @@ static score read_text(llama_context * ctx, text & t, int n_ctx, int batch, int 
             parallel((int64_t) l.size(), threads, [&](int64_t x, int64_t y) {
                 std::vector<float> o(nv);
                 for (int64_t q = x; q < y; q++) {
-                    float * p = &t.base[((size_t) c * keep + k0 + q) * nv];
+                    float * p = &t.base[(before + k0 + q) * nv];
                     if (first) { log_softmax(l[q], p, nv); continue; }
                     log_softmax(l[q], o.data(), nv);
                     double d = 0;
@@ -270,36 +277,78 @@ static score read_text(llama_context * ctx, text & t, int n_ctx, int batch, int 
                 }
             });
             // how well the full model itself guesses the text: a price measured on text it can't read says little
-            if (first) for (size_t q = 0; q < l.size(); q++) t.loss -= t.base[((size_t) c * keep + k0 + q) * nv + t.ids[(size_t) c * n_ctx + at[k0 + q] + 1]] / ((double) t.chunks * keep);
+            if (first) for (size_t q = 0; q < l.size(); q++) t.loss -= t.base[(before + k0 + q) * nv + t.ids[(size_t) c * n_ctx + at[k0 + q] + 1]] / (double) counted;
             if (!first) for (size_t q = 0; q < l.size(); q++) {
                 if (!std::isfinite(kl[q])) die("odds that are not numbers in " + t.name);
-                r.sum += kl[q]; r.sq += kl[q] * kl[q]; r.n++; r.same += same[q];
+                r.sum += kl[q]; r.sq += kl[q] * kl[q]; r.n++; r.same += same[q]; r.piece[c] += kl[q]; r.all.push_back(kl[q]);
             }
         }
+        before += at.size();
     }
     llama_batch_free(b);
     return r;
 }
 
+// a .words file: see words.py
+static text words_from(const std::string & name, const std::string & path) {
+    text t; t.name = name; char m[8];
+    FILE * f = fopen(path.c_str(), "rb"); if (!f) die("can't read " + path);
+    if (fread(m, 1, 8, f) != 8 || memcmp(m, "WICKWORD", 8) || fread(&t.ctx, 4, 1, f) != 1 || fread(&t.chunks, 4, 1, f) != 1 || t.ctx < 8 || t.chunks < 1) die(path + " is not a .words file");
+    const size_t n = (size_t) t.ctx * t.chunks; t.ids.resize(n); t.count.resize(n);
+    if (fread(t.ids.data(), 4, n, f) != n || fread(t.count.data(), 1, n, f) != n) die(path + " is cut short");
+    for (int c = 0; c < t.chunks; c++) if (t.count[(size_t) c * t.ctx + t.ctx - 1]) die(path + ": the last word of a piece has no next one to guess");
+    fclose(f); return t;
+}
+
+// The full model's odds the way llama-perplexity saves them (tools/perplexity/perplexity.cpp, MIT): it reads the words from this file too, so the
+// finished files are then scored by llama.cpp's own tool on exactly these words. It scores the second half of every piece
+static void save_base(llama_context * ctx, const text & t, int nv, int threads, const std::string & path) {
+    std::ofstream o(path, std::ios::binary); const uint32_t n = t.ctx; const int first = t.ctx / 2, keep = t.ctx - 1 - first, w = 2 * ((nv + 1) / 2) + 4;
+    o.write("_logits_", 8); o.write((const char *) &n, 4); o.write((const char *) &nv, 4); o.write((const char *) &t.chunks, 4); o.write((const char *) t.ids.data(), t.ids.size() * 4);
+    llama_batch b = llama_batch_init(t.ctx, 0, 1); std::vector<uint16_t> row((size_t) keep * w); double loss = 0;
+    for (int c = 0; c < t.chunks; c++) {
+        llama_memory_clear(llama_get_memory(ctx), true);
+        b.n_tokens = t.ctx;
+        for (int i = 0; i < t.ctx; i++) { b.token[i] = t.ids[(size_t) c * t.ctx + i]; b.pos[i] = i; b.n_seq_id[i] = 1; b.seq_id[i][0] = 0; b.logits[i] = i >= first && i < t.ctx - 1; }
+        if (llama_decode(ctx, b)) die("llama_decode failed (card memory?)");
+        std::vector<const float *> l(keep); for (int i = 0; i < keep; i++) if (!(l[i] = llama_get_logits_ith(ctx, first + i))) die("no odds came back");
+        std::vector<double> lost(keep);
+        parallel(keep, threads, [&](int64_t x, int64_t y) {
+            for (int64_t q = x; q < y; q++) {
+                const float * p = l[q]; const float top = *std::max_element(p, p + nv), low = std::max(*std::min_element(p, p + nv), top - 16);
+                double s = 0; for (int i = 0; i < nv; i++) s += expf(p[i] - top);
+                const float z = (float) log(s), step = (top - low) / 65535.f, d[2] = { step, low - top - z };
+                uint16_t * r = &row[q * w]; memset(r, 0, w * 2); memcpy(r, d, 8);
+                if (step) for (int i = 0; i < nv; i++) r[4 + i] = p[i] > low ? (uint16_t) lrintf((p[i] - low) / step) : 0;
+                lost[q] = top + z - p[t.ids[(size_t) c * t.ctx + first + q + 1]];
+            }
+        });
+        for (double x : lost) loss += x;
+        o.write((const char *) row.data(), row.size() * 2); if (!o) die("writing " + path + ": is the disk full?");
+    }
+    llama_batch_free(b); o.close(); if (!o) die("writing " + path + ": is the disk full?");
+    printf("part_sweep: the full model's own perplexity on %s: %.1f\n", t.name.c_str(), exp(loss / ((double) t.chunks * keep)));
+}
+
 int main(int argc, char ** argv) {
-    std::string ref, arms_file, out, imatrix, cache; std::vector<std::pair<std::string, std::string>> tx; std::vector<llama_model_kv_override> kv; std::vector<std::string> cpu;
-    int ngl = 99, n_ctx = 2048, chunks = 4, keep = 512, threads = 4, ub = 0; bool noise = false;
+    std::string ref, arms_file, out, imatrix, cache, base; std::vector<std::pair<std::string, std::string>> tx; std::vector<llama_model_kv_override> kv; std::vector<std::string> cpu;
+    int ngl = 99, n_ctx = 0, threads = 4; bool noise = false;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto v = [&]() -> std::string { if (++i >= argc) die(a + " needs a value"); return argv[i]; };
         auto pair = [&]() { const std::string s = v(); const size_t p = s.find('='); if (p == std::string::npos) die(a + " wants NAME=VALUE"); return std::make_pair(s.substr(0, p), s.substr(p + 1)); };
         if (a == "--ref") ref = v(); else if (a == "--arms") arms_file = v(); else if (a == "--out") out = v(); else if (a == "--imatrix") imatrix = v(); else if (a == "--cache") cache = v();
-        else if (a == "--text") tx.push_back(pair()); else if (a == "--ngl") ngl = atoi(v().c_str()); else if (a == "--ctx") n_ctx = atoi(v().c_str());
-        else if (a == "--chunks") chunks = atoi(v().c_str()); else if (a == "--keep") keep = atoi(v().c_str()); else if (a == "--threads") threads = atoi(v().c_str());
-        else if (a == "--ubatch") ub = atoi(v().c_str()); else if (a == "--noise") noise = true; else if (a == "--cpu") cpu.push_back(v());
+        else if (a == "--words") tx.push_back(pair()); else if (a == "--ngl") ngl = atoi(v().c_str()); else if (a == "--base") base = v();
+        else if (a == "--threads") threads = atoi(v().c_str()); else if (a == "--noise") noise = true; else if (a == "--cpu") cpu.push_back(v());
         else if (a == "--kv") { auto p = pair(); llama_model_kv_override o = {}; o.tag = LLAMA_KV_OVERRIDE_TYPE_INT; snprintf(o.key, sizeof o.key, "%s", p.first.c_str()); o.val_i64 = atoll(p.second.c_str()); kv.push_back(o); }
         else die("what is " + a + "?");
     }
-    if (ref.empty() || arms_file.empty() || out.empty() || tx.empty()) die("--ref, --arms, --out and --text are needed");
-    keep = std::min(keep, n_ctx / 2 - 1);
+    if (ref.empty() || tx.empty() || arms_file.empty() != out.empty()) die("--ref, --words, --arms and --out are needed");
+    if (!base.empty() && (tx.size() != 1 || !out.empty())) die("--base takes one text and no arms");
+    std::vector<text> texts; for (auto & p : tx) { texts.push_back(words_from(p.first, p.second)); n_ctx = std::max(n_ctx, texts.back().ctx); }
 
     std::vector<arm> arms; std::set<std::string> files, seen_arm;
-    { std::ifstream f(arms_file); if (!f) die("can't read " + arms_file); std::string l;
+    if (!arms_file.empty()) { std::ifstream f(arms_file); if (!f) die("can't read " + arms_file); std::string l;
       while (std::getline(f, l)) {
           if (l.empty() || l[0] == '#') continue;
           std::stringstream s(l); std::string n, t, p;
@@ -323,7 +372,7 @@ int main(int argc, char ** argv) {
     if (!m) die("the reference did not load");
     const llama_vocab * vo = llama_model_get_vocab(m); const int nv = llama_vocab_n_tokens(vo);
     llama_context_params cp = llama_context_default_params();
-    cp.n_ctx = n_ctx; cp.n_batch = n_ctx; cp.n_ubatch = ub ? ub : n_ctx; cp.n_seq_max = 1; cp.n_threads = cp.n_threads_batch = threads; cp.no_perf = true;
+    cp.n_ctx = n_ctx; cp.n_batch = n_ctx; cp.n_ubatch = n_ctx; cp.n_seq_max = 1; cp.n_threads = cp.n_threads_batch = threads; cp.no_perf = true;
     // tests of single parts are held to the full model's picks, whole plans are not: the two can't share a list
     size_t alone = 0; for (auto & a : arms) alone += a.name.rfind("one|", 0) == 0;
     if (alone && alone != arms.size()) die("single parts and whole plans in one list");
@@ -346,23 +395,17 @@ int main(int argc, char ** argv) {
         a.items.erase(std::remove_if(a.items.begin(), a.items.end(), [&](const item & i) { return !have.count(i.tensor); }), a.items.end());
     }
     arms.erase(std::remove_if(arms.begin(), arms.end(), [](const arm & a) { return a.items.empty(); }), arms.end());
-    if (FILE * f = fopen((out + ".missing").c_str(), "w")) { for (auto & n : missing) fprintf(f, "%s\n", n.c_str()); fclose(f); }
+    if (!out.empty()) if (FILE * f = fopen((out + ".missing").c_str(), "w")) { for (auto & n : missing) fprintf(f, "%s\n", n.c_str()); fclose(f); }
 
-    std::vector<text> texts;
-    for (auto & p : tx) {
-        std::ifstream f(p.second, std::ios::binary); if (!f) die("can't read " + p.second);
-        // enough of the file for the pieces asked for: 16 bytes a word is far more than any text needs
-        std::string s((size_t) chunks * n_ctx * 16, '\0'); f.read(&s[0], s.size()); s.resize(f.gcount());
-        text t; t.name = p.first; t.ids.resize(s.size() + 8);
-        const int n = llama_tokenize(vo, s.data(), (int) s.size(), t.ids.data(), (int) t.ids.size(), true, false); if (n < 0) die("tokenizing " + t.name);
-        t.ids.resize(n); t.chunks = std::min(chunks, n / n_ctx); if (t.chunks < 1) die(t.name + " is shorter than one piece");
-        if (t.chunks < chunks) printf("part_sweep: %s has only %d pieces\n", t.name.c_str(), t.chunks);
-        if (llama_vocab_get_add_bos(vo)) for (int c = 0; c < t.chunks; c++) t.ids[(size_t) c * n_ctx] = llama_vocab_bos(vo);
-        texts.push_back(std::move(t));
+    for (auto & t : texts) {
+        for (llama_token i : t.ids) if (i < 0 || i >= nv) die(t.name + " holds a word this model doesn't have");
+        if (llama_vocab_get_add_bos(vo)) for (int c = 0; c < t.chunks; c++) t.ids[(size_t) c * t.ctx] = llama_vocab_bos(vo);  // as llama-perplexity does
     }
+    if (!base.empty()) { save_base(ctx, texts[0], nv, threads, base); return 0; }
     t0 = now();
-    for (auto & t : texts) read_text(ctx, t, n_ctx, n_ctx, keep, nv, threads, true, pk);
+    for (auto & t : texts) read_text(ctx, t, n_ctx, nv, threads, true, pk);
     for (auto & t : texts) printf("part_sweep: the full model's own perplexity on %s: %.1f\n", t.name.c_str(), exp(t.loss));
+    if (out.empty()) return 0;
     if (pk.mode == picks::WRITE) {
         if (pk.kept.empty()) die("this model has experts, and their picks could not be found: its parts can't be tested alone");
         pk.mode = picks::HOLD;
@@ -370,20 +413,22 @@ int main(int argc, char ** argv) {
     printf("part_sweep: expert picks: %s\n", pk.mode == picks::HOLD ? "held as the full model made them" : experts ? "free" : "the model has no experts");
     printf("part_sweep: the full model read %zu texts in %.1f s\n", texts.size(), now() - t0); fflush(stdout);
 
-    FILE * o = fopen(out.c_str(), "a"); if (!o) die("can't write " + out);
+    FILE * o = fopen(out.c_str(), "a"), * op = fopen((out + ".pieces").c_str(), "a"); if (!o || !op) die("can't write " + out);
     auto run = [&](llama_context * c, const std::string & name, int batch) {
         std::string line; double worst = 0;
         for (auto & t : texts) {
             if (done.count(name + "\t" + t.name)) continue;
-            const double a = now(); const score r = read_text(c, t, n_ctx, batch, keep, nv, threads, false, pk);
+            const double a = now(); score r = read_text(c, t, batch, nv, threads, false, pk);
             const double mean = r.sum / r.n, se = sqrt(std::max(0.0, r.sq / r.n - mean * mean) / std::max<int64_t>(r.n - 1, 1)); worst = std::max(worst, mean);
             fprintf(o, "%s\t%s\t%.8g\t%.3g\t%.2f\t%lld\t%.1f\n", name.c_str(), t.name.c_str(), mean, se, 100.0 * r.same / r.n, (long long) r.n, now() - a);
+            fprintf(op, "%s\t%s\t", name.c_str(), t.name.c_str()); for (double x : r.piece) fprintf(op, "%.6g ", x / r.n);
+            fprintf(op, "\t%.3f\n", r.worst());
             char s[96]; snprintf(s, sizeof s, " %s %.6f", t.name.c_str(), mean); line += s;
         }
-        fflush(o); return line;
+        fflush(o); fflush(op); return line;
     };
     // the same model, the same batches: this must be 0. If not, the odds change from run to run and nothing here can be trusted
-    { score r = read_text(ctx, texts[0], n_ctx, n_ctx, keep, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the unchanged model is " + std::to_string(r.sum / r.n) + " away from itself in the same batches"); }
+    { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the unchanged model is " + std::to_string(r.sum / r.n) + " away from itself in the same batches"); }
     if (noise) {
         llama_context_params c2 = cp; c2.n_batch = c2.n_ubatch = std::max(32, n_ctx / 4);
         llama_context * x = llama_init_from_model(m, c2); if (!x) die("no second context for --noise");
@@ -406,8 +451,8 @@ int main(int argc, char ** argv) {
         printf("part_sweep: %zu/%zu %s:%s (%.1f s, %.1f of them reading text), about %.0f min left\n", k + 1, h.todo.size(), a.name.c_str(), l.c_str(), now() - s, s2 - s1, (now() - t0) / (k + 1) * (h.todo.size() - k - 1) / 60); fflush(stdout);
     }
     // and at the end the full weights must be back
-    { score r = read_text(ctx, texts[0], n_ctx, n_ctx, keep, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the full weights did not come back: throw this sweep away"); }
-    fclose(o); printf("part_sweep: done, %zu arms in %.0f s, %.0f of them waiting for squeezed weights\n", h.todo.size(), now() - t0, idle);
+    { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the full weights did not come back: throw this sweep away"); }
+    fclose(o); fclose(op); printf("part_sweep: done, %zu arms in %.0f s, %.0f of them waiting for squeezed weights\n", h.todo.size(), now() - t0, idle);
     llama_free(ctx); llama_model_free(m); llama_backend_free();
     return 0;
 }
