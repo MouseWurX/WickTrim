@@ -239,17 +239,20 @@ One part can't be repeated. Some of the text we used to measure which parts matt
 
 ## How does it work?
 
-Some parts of a model matter more than others. WickTrim measures which ones, gives them more space, and takes it from the parts that matter less. Then it
-works out the best way to round the numbers. Nothing is cut out and nothing is retrained.
+Some parts of a model matter more than others. The program squeezes every part alone, at every size, and reads how far the model drifts. Parts that matter more get more space, taken from the parts that matter less.
+The finished plan has to beat other files of its size before the numbers are rounded better. Nothing is cut out and nothing is retrained.
 
 ```mermaid
 flowchart LR
-    A[Read<br/>what each part sees<br/>and what it affects] --> B[Price<br/>every part at<br/>every type]
-    B --> C[Check<br/>six layers<br/>for real]
-    C --> D[Plan<br/>least error for<br/>the exact size]
+    A[Test<br/>every part alone<br/>at every size] --> B[Check<br/>do the parts add up<br/>in whole models?]
+    B --> C[Plan<br/>least drift for<br/>the exact size]
+    C --> D[Compare<br/>with other files of that size<br/>on new text]
     D --> E[Round<br/>better numbers,<br/>same size]
-    E --> F[Test<br/>against llama.cpp's<br/>own files]
+    E --> F[Test<br/>the finished file]
 ```
+
+That is how the program works since 24 December 2026. Our published files were made before that: most of their prices were calculated and corrected on a few measured layers ([what was done for them](docs/reproduce.md)). The first whole model made the new way is Qwen3 0.6B
+([study 49](docs/studies.md#49-the-program-start-to-finish-on-a-whole-small-model)).
 
 [How WickTrim works](docs/method.md) has the maths, and the [paper](https://huggingface.co/spaces/MouseWurX/WickTrim-paper) has the rest.
 
@@ -257,7 +260,7 @@ flowchart LR
 
 - **We don't know if closer means better at real tasks.** We measured how close the files are, not how many jobs they get right.
 - **It doesn't win every time.** Some of our files tied, lost or broke. The report tells you when llama.cpp's file is the better one.
-- **The program hasn't made a full-size model yet**, or run on a graphics card. Both are unproven in our lab, as we have yet to test.
+- **The program hasn't made a full-size model yet.** That is unproven in our lab, as we have yet to test. The biggest so far is Qwen3 0.6B.
 - **Speed on home graphics cards** is unproven in our lab, as we have yet to test. On rented cards, most of our files write as fast as llama.cpp's, and the slowest one 8% slower.
 - **Nobody outside has repeated a result yet**, as far as we know. You could be the first.
 

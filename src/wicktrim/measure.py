@@ -154,7 +154,7 @@ def verdict(res, ours="WickTrim", floor=0.90):
     why += [f"further from the full model than {k} on your own text" for k in worse]
     s = res.get("speed") or {}
     slow = [k for k in rivals if s.get(ours) and s.get(k) and s[ours] < floor * s[k]]
-    why += [f"writes at {s[ours] / s[k]:.0%} of {k}'s speed" for k in slow]
+    why += [f"writes at {int(100 * s[ours] / s[k])}% of {k}'s speed" for k in slow]
     q = res.get("sane") or {}
     lost = [i for i, (a, b) in enumerate(zip(q.get("full", []), q.get(ours, []))) if a and not b]
     if lost:
