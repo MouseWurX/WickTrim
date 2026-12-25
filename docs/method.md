@@ -37,9 +37,12 @@ squeezed or can't be measured is listed with its reason and stays at full size.
 chat model reads every piece inside a turn of its own, as the answer to "Say something.", because some guess plain text badly outside of one. The program reads both ways first, and keeps plain text only if the
 model is clearly better at it. Each part is tested on six pieces of 384 words of each kind of text. The opening of a piece and the 32 words after it are not scored.
 
-**The texts.** Six kinds: Wikipedia, source code, medicine, science and engineering, math, and chats in which the assistant calls functions ([`text.py`](../src/wicktrim/text.py), sources in [CREDITS.md](../CREDITS.md)). Each comes in three parts that share no
+**The texts.** Seven kinds: Wikipedia, source code, medicine, science and engineering, math, chats in which the assistant calls functions, and long chats ([`text.py`](../src/wicktrim/text.py), sources in [CREDITS.md](../CREDITS.md)). Each comes in three parts that share no
 project, article, book or function: one for the importance matrix and the rounding, one for the prices, one for the check against the rivals and the last test. In a chat with functions, the model's own template writes the list of functions, the calls and the answers, and only what the
 assistant says or calls is scored. Those pieces are 768 words long, because much of them is the list.
+
+**Long chats.** Losses can build up with the length of what was read, so one text is the work of a coding agent on real bug reports, some 60 turns a chat. A part is tested on the first 4,096 tokens of two of them, plans and finished files on the first 8,192 of eight. Only what the assistant says in the second half counts, when it has read thousands of
+tokens already. What a tool sent back is cut to a page of 3,000 letters, and the orders that all these chats began with are left out. A model that can't read that far gets shorter pieces.
 
 **Pictures.** A model that can see has a second file, its picture reader, which llama.cpp calls `mmproj`. Whether a model can see is read from its own config and the names of its weights, and then nothing can be left out: `make` stops without a picture reader to test. Each of its matrices is
 squeezed alone at every size like the rest, and every matrix of the model is tested once more on questions about pictures ([`pictures.py`](../src/wicktrim/pictures.py)). There are 48 pictures: 24 that we drew (charts, forms, tables, screens, diagrams) and 24 photos. Twelve are for the picture reader's importance matrix, twelve for the prices and for checking the rounding, and
@@ -50,7 +53,7 @@ uses 32-bit arithmetic: in 16 bits the reading alone added more error than many 
 start. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
 ([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. On a processor llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits.
 
-A price is the mean over the six texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are a seventh text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
+A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone. The plan has to win on all of them.
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,
@@ -90,7 +93,7 @@ drift per byte until the budget is spent, and then tries swaps. The budget is th
 another maker's file of its size. Three checks, in this order:
 
 1. The tests are counted again from the files. One missing, or one plan entry at a size that was not tested, and the run stops.
-2. With ordinary rounding, the plan must drift at least 2% less than each rival's finished file, the file itself, at the same size (within 1%), on each of the six texts, and on pictures if the model can see.
+2. With ordinary rounding, the plan must drift at least 2% less than each rival's finished file, the file itself, at the same size (within 1%), on each of the seven texts, and on pictures if the model can see.
 3. Our rounding, on three layers alone, must take off at least 2% on every text. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script
@@ -102,7 +105,7 @@ act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The
 At 2 and 3 bits this rounding leaves each row a little too short. [`stretch.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/glimmer-two/stretch.py) can put some or all of that length back by changing only the scales. It helped our 10.67 and 11.50 GB Glimmer files and
 harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so it is not part of the program. Always score a file both ways.
 
-**Test.** The finished file meets llama.cpp's files of the same size, on all six kinds of text, none of which a plan, price or rounding has read. The gate has read them, but only to say go or stop.
+**Test.** The finished file meets llama.cpp's files of the same size, on all seven kinds of text, none of which a plan, price or rounding has read. The gate has read them, but only to say go or stop.
 
 | The report says | When |
 |---|---|

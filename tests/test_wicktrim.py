@@ -338,7 +338,7 @@ def test_nothing_private_in_the_repository():
     for r, ds, fs in os.walk(root):
         ds[:] = [d for d in ds if d not in (".git", ".venv", "build", "dist", "target", "__pycache__", ".pytest_cache") and not d.endswith(".egg-info")]
         for f in fs:
-            if f.endswith((".pyc", ".gguf", ".png", ".ico")) or f == "LICENSE":
+            if f == ".git" or f.endswith((".pyc", ".gguf", ".png", ".ico")) or f == "LICENSE":
                 continue
             with open(os.path.join(r, f), encoding="utf-8") as h:
                 t = h.read()
@@ -561,3 +561,36 @@ def test_the_graphs_match_their_numbers_and_the_readme_says_them_in_words():
     for name, svg in drawn.items():
         with open(os.path.join(folder, name), encoding="utf-8") as f:
             assert f.read() == svg, f"{name}: run python tools/figure.py"
+
+
+def row(repo, resolved=1, orders="Follow these phases"):
+    call = lambda n: [{"function": {"name": "sh", "arguments": json.dumps({"command": f"ls {n}"})}}]
+    M = [{"role": "system", "content": "SYSTEM", "tool_calls": None},
+         {"role": "user", "content": f"<issue_description>\nIt breaks in {repo}.\n</issue_description>\n{orders}", "tool_calls": None}]
+    for i in range(40):
+        M += [{"role": "assistant", "content": f"## Phase {i}. RUNNING: tests\nI look at {repo} {i}." + "w" * 400, "tool_calls": call(i)}, {"role": "tool", "content": "o" * 9000, "tool_calls": None}]
+    return {"repo": repo, "resolved": resolved, "trajectory": M, "tools": [{"type": "function", "function": {"name": "sh", "parameters": {"a": None}}}]}
+
+
+def test_long_chats_share_no_project_and_none_of_their_orders(tmp_path):
+    rows = [row(f"p{i}") for i in range(12)] + [row("p1"), row("bad", resolved=0), {**row("short"), "trajectory": row("short")["trajectory"][:6]}]
+    p = text.long(str(tmp_path), get=lambda *x: rows)
+    got = {s: json.load(open(f)) for s, f in p.items()}
+    where = {s: {re.search(r"Fix this in (\w+)", c["messages"][0]["content"])[1] for c in L} for s, L in got.items()}
+    assert sorted(x for w in where.values() for x in w) == sorted(f"p{i}" for i in range(12)) and [len(got[s]) for s in ("train", "valid", "test")] == [3, 3, 6]
+    c = got["test"][0]
+    said = json.dumps(c["messages"])
+    assert "SYSTEM" not in said and "hases" not in said and "Phase" not in said and "[cut]" in said and "None" not in json.dumps(c["tools"]) and "null" not in json.dumps(c["tools"])
+    assert c["messages"][-1]["role"] == "assistant" and '<tool_call>\n{"name": "sh", "arguments": {"command": "ls 0"}}' in c["messages"][1]["content"]
+    assert 60_000 < sum(len(m["content"]) for m in c["messages"]) < 70_000
+
+
+def test_a_model_that_reads_less_far_gets_shorter_pieces(tmp_path):
+    assert make.reach((8192, 8), None) == make.reach((8192, 8), 40960) == (8192, 8) and make.reach((8192, 8), 2048) == (2048, 32)
+    (tmp_path / "config.json").write_text('{"text_config": {"max_position_embeddings": 4096}}')
+    assert make.longest(str(tmp_path)) == 4096
+
+
+def test_chats_of_two_kinds_take_turns_by_their_length():
+    a, b = [[("", "x" * 10)] for _ in range(4)], [[("", "y" * 30)] for _ in range(2)]
+    assert "".join(c[0][1][0] for c in text.in_turn(a, b)) == "xyxxxy"

@@ -107,11 +107,14 @@ def ahead(ours, theirs, need):
 def overlap(judge, plan, words=12, most=4_000_000):
     """share of the judge text's 12-word passages that a planning text also has"""
 
-    def passages(path, step):
-        w = re.findall(r"\w+", open(path, encoding="utf-8", errors="replace").read(most))
+    def passages(path, step, scored=False):
+        t = open(path, encoding="utf-8", errors="replace").read()
+        if str(path).endswith(".json") and (L := json.loads(t)) and isinstance(L[0], dict):  # chats: only the assistant's words are scored, and tools send the same phrases back in all of them
+            t = "\n".join(m["content"] for c in L for m in c["messages"] if m["role"] == "assistant" or not scored)
+        w = re.findall(r"\w+", t[:most])
         return {" ".join(w[i : i + words]) for i in range(0, max(len(w) - words, 0), step)}
 
-    j = passages(judge, words)
+    j = passages(judge, words, scored=True)
     return len(j & passages(plan, 1)) / len(j) if j else sys.exit(f"plan_gate: {judge} is empty")
 
 
@@ -173,6 +176,10 @@ class Tools:
         """one file on one text. The full model's odds are saved once: by llama-perplexity from the plain text, or by our reader for words that are cut
         already (words.py: a chat model's own turn). llama-perplexity scores the finished files either way, and reads the words from the saved odds"""
         os.makedirs(d, exist_ok=True)
+        how = self.how
+        if cut:  # long chats are cut into fewer and longer pieces
+            k, n = words.load(cut)[0].shape
+            how = ["-c", n, "--chunks", k, *self.how[4:]]
         exe, base, log = program(self.bin, "llama-perplexity"), os.path.join(d, "base.kld"), os.path.join(d, f"kld-{name}.log")
         if not os.path.isfile(base):
             if cut:
@@ -183,7 +190,7 @@ class Tools:
         for _ in range(2):  # llama-perplexity can end before its log thread has written the last lines
             if os.path.exists(log):
                 os.remove(log)
-            do([exe, "-m", file, *self.how, "--kl-divergence-base", base, "--kl-divergence"], log, self.env)
+            do([exe, "-m", file, *how, "--kl-divergence-base", base, "--kl-divergence"], log, self.env)
             said = open(log, encoding="utf-8", errors="replace").read()
             k = re.search(r"Mean\s+KLD:\s+(-?[\d.]+)\s+±\s+([\d.]+)", said)
             if k:
@@ -287,8 +294,8 @@ def cmd_run(a):
     if a.cut and (set(a.cut) != set(judge) or not a.reader):
         sys.exit("plan_gate: --judge-words wants every judge text, and --reader")
     for t, f in a.cut.items():
-        if (n := words.load(f)[0].shape) != (a.chunks, a.ctx):
-            sys.exit(f"plan_gate: {f} holds {n[0]} pieces of {n[1]} words, not {a.chunks} of {a.ctx}")
+        if (n := words.load(f)[0].shape)[0] * n[1] < a.chunks * a.ctx or n[1] < a.ctx:
+            sys.exit(f"plan_gate: {f} holds {n[0]} pieces of {n[1]} words, less than {a.chunks} of {a.ctx}")
     rivals = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in a.rival_file}
     if lost := [f for f in rivals.values() if not (os.path.isfile(f) and f.endswith(".gguf"))]:
         sys.exit(f"plan_gate: no finished rival file {lost[0]}")

@@ -28,6 +28,8 @@ APART = 0.25   # how much worse a plan from half of the test text may be on the 
 # (words a piece, pieces) of the texts every part is tested on: many short pieces, because one odd passage can hold most of a text's error. Answers to
 # prompts need room for the prompt, and chats with tool calls for the list of functions, which doesn't count. Then what plans and finished files are scored on
 PIECE, TALK, CALLS, JUDGE, PROBE = (384, 6), (768, 3), (768, 6), (2048, 32), (2048, 16)
+# long chats: at the parts, then what plans and finished files are scored on. Only what the assistant says in the second half of a piece counts
+FAR, FAR_JUDGE, FAR_PROBE = (4096, 2), (8192, 8), (8192, 4)
 # for a model that can see: how many questions about pictures the parts are tested on, and the longest answer, in words, by what it is for
 SEEN, SAY = 8, {"train": 128, "valid": 128, "test": 96}
 EYE = part_sweep.PICTURES
@@ -81,6 +83,21 @@ def keep_going(read, scores, say):
             if finished() <= n:
                 raise
             say("  the reader was stopped, by the computer or a fault. It goes on after the tests that are done")
+
+
+def longest(hf):
+    """how many words the model can read at once, as its own config has it"""
+    with open(os.path.join(hf, "config.json"), encoding="utf-8") as f:
+        c = json.load(f)
+    return next((x["max_position_embeddings"] for x in (c, c.get("text_config") or {}, c.get("llm_config") or {}) if x.get("max_position_embeddings")), None)
+
+
+def reach(size, most):
+    """(words a piece, pieces) for a model that can't read that far: shorter pieces, as many more as it takes for the same number of words"""
+    n, k = size
+    while most and n > most:
+        n, k = n // 2, k * 2
+    return n, k
 
 
 def together(need, room):
@@ -252,7 +269,7 @@ def make(a, say=print, tell=None):
     reader = ll.reader = W("part_sweep-" + made_by[0] + "-eyes" * sees)
     part = lambda what, *x, ok=(0,): core.python("part_sweep.py", [what, *x], W("logs", f"sweep-{what}.log"), ll.env(), ok=ok)
 
-    prose = [n for n in kinds if n != "tools"]   # chats are written by the model's template already
+    prose = [n for n in kinds if n not in ("tools", "long")]   # chats are written by the model's template already
 
     def perplexity(log):
         with open(W("logs", log), encoding="utf-8") as f:
@@ -282,15 +299,17 @@ def make(a, say=print, tell=None):
             with open(kinds[n]["train"], encoding="utf-8") as f:
                 all_of.append(f.read())
         plain = text.turns(all_of, 4000, chunks * ctx * 6)
-        core.python("words.py", ["chats", "--model", hf, "--out", W("chats.json"), kinds["tools"]["train"]], W("logs", "chats.log"), ll.env())
-        with open(W("chats.json"), encoding="utf-8") as f:
-            chats = json.load(f)
+        chats = []
+        for n in ("tools", "long"):
+            core.python("words.py", ["chats", "--model", hf, "--out", W(n + "-chats.json"), kinds[n]["train"]], W("logs", "chats.log"), ll.env())
+            with open(W(n + "-chats.json"), encoding="utf-8") as f:
+                chats.append(json.load(f))
         use, back = text.split_prompts(prompts)
         pairs, kept = [], []
         if prompts:
             with text.Server(ll["llama-server"], frame, W("logs", "server.log"), ll.env("llama-server")) as s:
                 pairs, kept = text.answers(s, use, say=say), text.answers(s, back, say=say)
-        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn, chats=chats, share=len(kinds))
+        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn, chats=text.in_turn(*chats), share=len(kinds), chatty=2)
         with open(read, "w", encoding="utf-8", newline="") as f:
             f.write(t)
         with open(spans, "w", encoding="utf-8") as f:
@@ -302,8 +321,10 @@ def make(a, say=print, tell=None):
         # the words that every score is made on, cut once: the parts, the whole plans and the finished files see the same ones
         at = lambda name, path, size: f"{name}={path}:{size[0]}:{size[1]}"
         long = lambda p: sum(len(q) + len(x) for q, x in p) // 3   # about 3 to 4 letters a word piece
+        sizes = {n: ((CALLS if n == "tools" else PIECE), PROBE, JUDGE) for n in kinds}
+        sizes["long"] = [reach(x, longest(hf)) for x in (FAR, FAR_PROBE, FAR_JUDGE)]
         core.python("words.py", ["cut", "--model", hf, "--out", W("words"), *(["--turn", W("turn.json")] if turn else []),
-                                 *(at(f"{n}-{s}", t[s if s == "test" else "valid"], size) for n, t in kinds.items() for s, size in (("parts", CALLS if n == "tools" else PIECE), ("probe", PROBE), ("test", JUDGE))),
+                                 *(at(f"{n}-{s}", t[s if s == "test" else "valid"], size) for n, t in kinds.items() for s, size in zip(("parts", "probe", "test"), sizes[n])),
                                  *([at("yours-parts", W("yours.json"), TALK)] if long(pairs) > 2 * TALK[0] else []),
                                  *([at("yours-test", held, JUDGE)] if long(kept) > 5 * tctx else [])], W("logs", "words.log"), ll.env())
         # the model's own answers to questions about pictures. The parts are tested on the first few of those that the rounding is checked on

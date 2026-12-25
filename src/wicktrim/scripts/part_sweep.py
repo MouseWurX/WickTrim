@@ -48,7 +48,7 @@ NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses the
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
 TILT = 2.0  # how far the two halves of the layers may be priced apart and still be put right. Not a setting
-TEXTS = ("wiki", "code", "medicine", "science", "math", "tools")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
+TEXTS = ("wiki", "code", "medicine", "science", "math", "tools", "long")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
 PICTURES = "pictures"  # and on this one, if the model can see
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)

@@ -28,6 +28,8 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
         left = {k: f for k, f in files.items() if k not in known}
         new = kld(ll, ref, text, left, work, chunks, ctx, name) if left else {}
         return {k: known[k] if k in known else new[k] for k in files}
+    if str(text).endswith(".words"):   # long chats are cut into fewer and longer pieces
+        chunks, ctx = words.load(text)[0].shape
     d = os.path.join(work, f"kld-{name}-{ctx}x{chunks}")
     os.makedirs(d, exist_ok=True)
     base, exe, env, out = os.path.join(d, "base.kld"), ll["llama-perplexity"], ll.env("llama-perplexity"), {}

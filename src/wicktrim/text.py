@@ -70,8 +70,10 @@ PAPERS = {
 }
 # chats in which an assistant calls functions and mostly gets their answers back, on many kinds of work: Nous Research's own (Apache-2.0)
 TOOLS = "https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1/resolve/dae3e1d28cfbcf4b915c04ea1e072030529b4bda/func-calling.json"
+# long chats: a coding agent at work on real bug reports, a hundred turns each (Nebius, CC BY 4.0). (address, bytes, how many chats are looked at)
+LONG = ("https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories/resolve/35455389ab51bf5e2306bfd436ef72d0f98bf882/trajectories.parquet", 2079503354, 128)
 # what a run reads, in this order, as reports call it
-KINDS = dict(zip(TEXTS, ("Wikipedia", "code", "medicine", "science and engineering", "math", "tool calls"), strict=True))
+KINDS = dict(zip(TEXTS, ("Wikipedia", "code", "medicine", "science and engineering", "math", "tool calls", "long chats"), strict=True))
 
 
 def wikitext(folder):
@@ -184,9 +186,93 @@ def tools(folder, get=download):
     return once(folder, "tools", lambda s: json.dumps((parts or split())[s]), "json")
 
 
+class Far(io.RawIOBase):
+    """a big file on the web, of which only the parts that are asked for are read"""
+
+    def __init__(self, url, size):
+        self.url, self.size, self.at = url, size, 0
+
+    def readable(self):
+        return True
+
+    seekable = readable
+
+    def tell(self):
+        return self.at
+
+    def seek(self, to, whence=0):
+        self.at = to + (0, self.at, self.size)[whence]
+        return self.at
+
+    def read(self, n=-1):
+        n = self.size - self.at if n is None or n < 0 else min(n, self.size - self.at)
+        if n <= 0:
+            return b""
+        with urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-{self.at + n - 1}"})) as r:
+            b = r.read(n)
+        self.at += len(b)
+        return b
+
+
+def trajectories(url, size, most):
+    import pyarrow.parquet as pq
+
+    f = pq.ParquetFile(Far(url, size))
+    return next(f.iter_batches(batch_size=most, row_groups=[0], columns=["repo", "resolved", "trajectory", "tools"])).to_pylist()
+
+
+def as_chat(row, most=60_000, page=3000):
+    """an agent's work as {"messages", "tools"}, about `most` characters of it. Its orders are the same in every chat, so only the bug report stays, and what a
+    tool sent back is cut to a page: the words that count are the assistant's"""
+    bare = lambda x: {k: bare(v) for k, v in x.items() if v is not None} if isinstance(x, dict) else [bare(v) for v in x] if isinstance(x, list) else x
+    M, size = [], 0
+    for m in row["trajectory"]:
+        c = m["content"] or ""
+        if m["role"] == "system":
+            continue
+        if m["role"] == "user" and (told := re.search(r"<issue_description>\s*(.*?)\s*</issue_description>", c, re.S)):
+            c = f"Fix this in {row['repo']}:\n\n{told[1]}"
+        elif m["role"] == "tool":
+            c = f"<tool_response>\n{c[:page] + (chr(10) + '[cut]' if len(c) > page else '')}\n</tool_response>"
+        else:   # its orders told it to work in named phases: those headings and mentions go with the orders
+            c = re.sub(r"(?mi)^#+ *.*(phase|reading|running|exploration|test creation|fix analysis|implementation|verification|final review).*\n?|^.*\bphases?\b.*\n?", "", c)
+        for call in m["tool_calls"] or ():
+            x = {"name": call["function"]["name"], "arguments": json.loads(call["function"]["arguments"])}
+            c += f"\n<tool_call>\n{json.dumps(x, ensure_ascii=False)}\n</tool_call>"
+        M.append({"role": m["role"], "content": c.strip()})
+        size += len(c)
+        if size > most and m["role"] == "assistant":
+            return {"messages": M, "tools": bare(row["tools"])}
+    return None   # too short to be a long chat
+
+
+def long(folder, get=trajectories):
+    """long chats. No project is in two parts, and none has two chats"""
+    parts, share = {}, ("train", "valid", "test", "test")
+
+    def split():
+        seen = set()
+        for r in get(*LONG):
+            if r["resolved"] and r["repo"] not in seen and (c := as_chat(r)):
+                parts.setdefault(share[len(seen) % 4], []).append(c)
+                seen.add(r["repo"])
+        return parts
+    return once(folder, "long", lambda s: json.dumps((parts or split())[s]), "json")
+
+
+def in_turn(*lists):
+    """chats of several kinds as one list, a chat at a time from the kind that has had the fewest characters"""
+    lists, had, out = [list(L) for L in lists], [0] * len(lists), []
+    while any(lists):
+        i = min((i for i, L in enumerate(lists) if L), key=lambda i: had[i])
+        out.append(lists[i].pop(0))
+        had[i] += sum(len(q) + len(a) for q, a in out[-1])
+    return out
+
+
 def every(folder):
     """{kind: {'train', 'valid', 'test'}}: all that a run reads"""
-    return {"wiki": wikitext(folder), "code": code(folder), **{n: papers(folder, n) for n in PAPERS}, "math": math(folder), "tools": tools(folder)}
+    return {"wiki": wikitext(folder), "code": code(folder), **{n: papers(folder, n) for n in PAPERS}, "math": math(folder), "tools": tools(folder), "long": long(folder)}
 
 
 def read_prompts(path):
@@ -270,10 +356,10 @@ def answers(server, prompts, limit=1024, say=print):
     return out
 
 
-def blend(pairs, plain, chars, piece=4000, turn=None, chats=(), share=6):
+def blend(pairs, plain, chars, piece=4000, turn=None, chats=(), share=7, chatty=1):
     """(text, spans): the answers and plain prose in turn, about `chars` characters. spans are [start, end, weight]: a
     prompt weighs 0 (the model never has to guess it), an answer and the prose 1. turn: {"before", "after"}, what the chat template writes around an answer:
-    the prose then stands in turns of its own, which weigh 0. chats: lists of pairs that belong together, about one character in `share` of all but `pairs`"""
+    the prose then stands in turns of its own, which weigh 0. chats: lists of pairs that belong together, about `chatty` characters in `share` of all but `pairs`"""
     text, spans, at, k, c, chatted = [], [], 0, 0, 0, 0
     def add(s, w):
         nonlocal at
@@ -291,7 +377,7 @@ def blend(pairs, plain, chars, piece=4000, turn=None, chats=(), share=6):
         else:
             add(plain[k:k + size], 1.0)
         k += size
-        while c < len(chats) and chatted * (share - 1) < k:
+        while c < len(chats) and chatted * (share - chatty) < k * chatty:
             for q, x in chats[c]:
                 add(q, 0.0); add(x, 1.0)
                 chatted += len(q) + len(x)

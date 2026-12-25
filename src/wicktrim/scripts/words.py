@@ -138,6 +138,23 @@ def talks(tok, said, n, pieces):
     return ids, count
 
 
+def deep(tok, L, n, pieces):
+    """the first n words of long chats, a chat a piece. Only what the assistant says in the second half counts: by then it has read n/2 words or more. The
+    chats in which it says most there are taken"""
+    rows = []
+    for one in L:
+        try:
+            i, c = talks(tok, one, n, 1)
+        except SystemExit:  # shorter than a piece
+            continue
+        c[:, : n // 2] = False
+        rows.append((i[0], c[0]))
+    rows = sorted((r for r in rows if r[1].any()), key=lambda r: -int(r[1].sum()))[:pieces]
+    if not rows:
+        sys.exit("words: no chat is long enough for one piece")
+    return np.array([i for i, _ in rows]), np.array([c for _, c in rows])
+
+
 SEEN = "<__media__>"   # llama.cpp's mark for a picture
 
 
@@ -258,6 +275,8 @@ def pairs(tok, L):
 
 def cut(tok, path, n, pieces, t):
     with open(path, encoding="utf-8") as f:
+        if os.path.basename(path).startswith("long-"):
+            return deep(tok, written(tok, json.load(f)), n, pieces)
         return talks(tok, pairs(tok, json.load(f)), n, pieces) if path.endswith(".json") else plain(tok, f.read(), n, pieces, opening(tok, t))
 
 
