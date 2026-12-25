@@ -2,7 +2,7 @@
 """Squeeze every part of the model alone, at every size it can be written in, and measure what that does to its answers.
 
     part_sweep.py build  --llama LLAMA_CPP_SOURCE --bin BUILD/bin --out part_sweep
-    part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP [--also IQ1_M]
+    part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --config HF_DIR/config.json [--eye EYE.gguf --eye-imatrix EYE-IM.gguf] [--also IQ1_M]
     part_read.py or part_sweep --ref REF.gguf --arms SWEEP/arms.tsv --out SWEEP/sweep.tsv --imatrix IM.gguf --words wiki=.. --words code=.. ...
     part_sweep.py count  --ref REF.gguf --imatrix IM.gguf --dir SWEEP           what is tested and what is missing, from the files
     part_sweep.py prices --ref REF.gguf --imatrix IM.gguf --dir SWEEP --out prices.tsv
@@ -21,6 +21,8 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
  - A plan may only use sizes a matrix was tested at. One missing score, and there are no prices and no plan (exit 3).
  - What can't be squeezed is named with its reason and stays at full size: rows of numbers without a second dimension, matrices llama-quantize
    never touches, and matrices the engine does not load to read text (they can't be measured, so they are not squeezed).
+ - A model that can see has a second file, its picture reader (--eye, what llama.cpp calls mmproj). Every matrix in it is tested too, and every test is also
+   read on questions about pictures. Whether the model can see is what its own config says, and `arms` stops if the picture reader is not given.
  - `count` works the list out again from the model's own file, not from the sweep's. The other commands start with it.
  - Models with experts: a part is tested with the experts that the full model picked. Free picks flip at any change, which is one start-up
    error a file, not one a part. Whole plans pick for themselves, and `check` holds the sum of the parts against those.
@@ -46,10 +48,13 @@ NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses the
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
 TILT = 2.0  # how far the two halves of the layers may be priced apart and still be put right. Not a setting
-TEXTS = ("wiki", "code", "medicine", "science", "math", "tools")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
+TEXTS = ("wiki", "code", "medicine", "science", "math", "tools", "long")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
+PICTURES = "pictures"  # and on this one, if the model can see
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
+SIGHT = ("vision_config", "vision_tower", "visual", "vision_model", "mm_vision_tower", "img_processor")  # a config with one of these is of a model that can see
+LOOKS = re.compile(r"(^|[._])(visual|vision|vit|image|img|patch_embed|multi_modal_projector|mm_projector)[._]")
 LAY = re.compile(r"blk\.(\d+)\.(.+)$")
 
 
@@ -142,26 +147,69 @@ def lay_out(T, types, have):
     return tests, full, less
 
 
+def asked(d):
+    """what `arms` was told about this sweep: the sizes added to the usual ones, the texts added to the usual ones, and the picture reader"""
+    p = os.path.join(d, "sweep.json")
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+
+
+def sees(config):
+    """can the model see? Its own config says so, or the names of its weights beside it: a config may use a word this list doesn't know"""
+    c, d = json.load(open(config, encoding="utf-8")), os.path.dirname(os.path.abspath(config))
+    names = []
+    for f in sorted(f for f in os.listdir(d) if f.endswith(".safetensors")):
+        with open(os.path.join(d, f), "rb") as h:   # 8 bytes: how long the list of weights is, then the list
+            names += json.loads(h.read(int.from_bytes(h.read(8), "little")))
+    return any(k in c for k in SIGHT) or any(LOOKS.search(n) for n in names)
+
+
+def apart(types, E):
+    """a plan's types as (the model's own file, its picture reader). E: eye_of()"""
+    return {n: t for n, t in types.items() if n not in E}, {n: t for n, t in types.items() if n in E}
+
+
+def eye_of(d):
+    """the names of the picture reader's weights, empty for a model that can't see"""
+    return set(tensors(asked(d)["eye"])) if asked(d).get("eye") else set()
+
+
+def all_tensors(ref, d):
+    """the model's own list: its file, and its picture reader's"""
+    T, eye = tensors(ref), asked(d).get("eye")
+    E = tensors(eye) if eye else {}
+    if x := [n for n in E if n in T]:
+        stop(f"{x[0]} is in both the model and its picture reader")
+    return {**T, **E}
+
+
 def layout_of(a):
-    """the tests this model needs, worked out from its own file. sweep.json only says which sizes were added to the usual ones"""
-    p = os.path.join(a.dir, "sweep.json")
-    also = json.load(open(p, encoding="utf-8")).get("also", []) if os.path.exists(p) else []
+    """the tests this model needs, worked out from its own files"""
+    told = asked(a.dir)
     if not (have := important(a.imatrix)):
         stop(f"{a.imatrix} holds no importance data, and without it the smallest sizes can't be tested")
-    T = tensors(a.ref)
-    return T, *lay_out(T, list(dict.fromkeys(TYPES.split() + also)), have)
+    if told.get("eye"):
+        if not (seen := important(told.get("eye_imatrix"))):
+            stop("there is no importance data for the picture reader (part_sweep --eye-sums makes it)")
+        have |= seen
+    return (T := all_tensors(a.ref, a.dir)), *lay_out(T, list(dict.fromkeys(TYPES.split() + told.get("also", []))), have)
 
 
 def cmd_arms(a):
     also = a.also.upper().split()
     if odd := [t for t in also if t not in BLOCK or bits(t) >= 16]:
         stop(f"--also: {odd[0]} is no size to squeeze to")
+    if sees(a.config) != bool(a.eye):
+        stop("this model can see: its picture reader has to be tested too (--eye, from convert_hf_to_gguf.py --mmproj)" if not a.eye else "--eye: this model's config names no part that looks at pictures")
     os.makedirs(os.path.join(a.dir, "cache"), exist_ok=True)
-    json.dump({"also": also, "texts": sorted({*TEXTS, *a.texts})}, open(os.path.join(a.dir, "sweep.json"), "w"))
+    told = {"also": also, "texts": sorted({*TEXTS, *a.texts, *([PICTURES] if a.eye else [])}), **({"eye": os.path.abspath(a.eye), "eye_imatrix": a.eye_imatrix and os.path.abspath(a.eye_imatrix)} if a.eye else {})}
+    json.dump(told, open(os.path.join(a.dir, "sweep.json"), "w"))
     T, tests, full, _ = layout_of(a)
     # in a mixed order, always the same: the first tests then stand for all of them, and the "min left" can be believed early
-    with open(os.path.join(a.dir, "arms.tsv"), "w", encoding="utf-8") as f:
-        f.writelines(f"{k}\t{tests[k][0]}\t@{tests[k][1]}\n" for k in sorted(tests, key=lambda k: hashlib.sha256(k.encode()).digest()))
+    lines, E = [f"{k}\t{tests[k][0]}\t@{tests[k][1]}\n" for k in sorted(tests, key=lambda k: hashlib.sha256(k.encode()).digest())], eye_of(a.dir)
+    # the picture reader does nothing while only words are read: its tests are read on pictures, and cost nothing on the other texts
+    for name, L in ("arms.tsv", lines), ("text-arms.tsv", [l for l in lines if l.split("\t")[1] not in E]):
+        with open(os.path.join(a.dir, name), "w", encoding="utf-8") as f:
+            f.writelines(L)
     say(f"part sweep: {len(T)} tensors, {len(T) - len(full)} to squeeze, each alone at every size that fits it: {len(tests)} tests")
 
 
@@ -230,8 +278,17 @@ def read_err(paths):
 def wanted(a):
     """the texts that every test must be read on: all of TEXTS always, and what else the sweep was asked for (your own prompts). Never worked out
     from the scores: a text that is missing from all of them would then not be missed"""
-    p = os.path.join(a.dir, "sweep.json")
-    return {*TEXTS, *(json.load(open(p, encoding="utf-8")).get("texts", ()) if os.path.exists(p) else ())}
+    return {*TEXTS, *asked(a.dir).get("texts", ()), *([PICTURES] if asked(a.dir).get("eye") else [])}
+
+
+def sighted(a, tests, S):
+    """the scores with 0 where a part of the picture reader has none on a text without pictures: it is not even loaded for those"""
+    if E := eye_of(a.dir):
+        for k, (n, _) in tests.items():
+            if n in E and PICTURES in S.get(k, {}):
+                for t in wanted(a) - {PICTURES}:
+                    S[k].setdefault(t, (0.0, 0.0))
+    return S
 
 
 def counted(T, tests, full, less, S, texts, unread=()):
@@ -263,7 +320,7 @@ def complete(a):
     """count, or stop -> (T, {test: (tensor, TYPE)}, {tensor kept: reason}, scores)"""
     T, tests, full, less = layout_of(a)
     path = os.path.join(a.dir, "sweep.tsv")
-    S = read_scores(path) if os.path.exists(path) else {}
+    S = sighted(a, tests, read_scores(path) if os.path.exists(path) else {})
     unread = [l.strip() for l in open(path + ".missing", encoding="utf-8")] if os.path.exists(path + ".missing") else []
     out, gone, full = counted(T, tests, full, less, S, wanted(a), unread)
     say("\n".join(out))
@@ -285,10 +342,14 @@ def prices(tests, S):
     return P
 
 
+EYE = re.compile(r"(v|mm|a|resampler|adapter)\.")  # how llama.cpp names what comes before the model's own first layer in a picture reader
+
+
 def front(names):
-    """the first half of the model's matrices, by layer"""
-    names = sorted(names, key=lambda n: int(m[1]) if (m := LAY.match(n)) else -1)
-    return set(names[: len(names) // 2])
+    """the first half of the model's matrices, by layer. A picture reader stands before all of them"""
+    eye = {n for n in names if EYE.match(n)}
+    names = sorted((n for n in names if n not in eye), key=lambda n: int(m[1]) if (m := LAY.match(n)) else -1)
+    return set(names[: len(names) // 2]) | eye
 
 
 def righted(P, halves):
@@ -335,7 +396,8 @@ def halved(a, tests):
             return None
         for i in (0, 1):
             out[i][f[0]][f[1]] = (sum(v[i::2]) * len(v) / len(v[i::2]), 0.0)
-    return out if all(k in out[0] for k in tests) else None
+    out = tuple(sighted(a, tests, x) for x in out)
+    return out if all(set(x.get(k, ())) >= wanted(a) for k in tests for x in out) else None
 
 
 # --- do they add up? ----------------------------------------------------------------------------------------------------
@@ -346,12 +408,26 @@ def mixes(items):
 
 
 def cmd_mixes(a):
-    T = tensors(a.ref)
+    T = all_tensors(a.ref, a.dir)
     with open(os.path.join(a.dir, a.arms), "w", encoding="utf-8") as f:
         for n, L in mixes(a.mix).items():
             if lost := [t for t in L if t not in T]:
                 stop(f"{n}: {len(lost)} weights are not in the model, e.g. {lost[0]}")
             f.writelines(f"{n}\t{t}\t@{ty}\n" for t, ty in L.items() if ty not in ("F32", "BF16", "F16"))
+
+
+def cmd_rivals(a):
+    """the layouts of the files that a plan has to beat, to be read as whole models like the plans. Rounded by us, so near to those files and not the same: they
+    only show the planner where it has to do better, and the files themselves are the judge (plan_gate.py)"""
+    T, tests, _, _ = layout_of(a)
+    known = {(n, t) for n, t in tests.values()}
+    with open(os.path.join(a.dir, "rivals.tsv"), "w", encoding="utf-8") as f:
+        for r in a.rival:
+            L = {n: t for x in r[1:] for n, (_, _, _, t) in tensors(x).items() if n in T and t not in ("F32", "F16", "BF16") and quant(t)}
+            if odd := [f"{n} at {t}" for n, t in L.items() if (n, t) not in known]:
+                say(f"part sweep: {r[0]} can't be read as a layout: {odd[0]} is not among the tests")
+                continue
+            f.writelines(f"{r[0]}\t{n}\t@{t}\n" for n, t in L.items())
 
 
 def foretold(P, L):
@@ -444,6 +520,7 @@ def cmd_check(a):
 def by_text(a, P):
     """{text: {tensor: {TYPE: price}}}: what each text says by itself"""
     S = read_scores(os.path.join(a.dir, "sweep.tsv"))
+    S = sighted(a, {f"one|{n}|{k}": (n, k) for n, o in P.items() for k in o}, S)
     noise = S.get("(again)", {})
     out = {t: {n: {k: above(S[f"one|{n}|{k}"], noise)[t] for k in o} for n, o in P.items()} for t in a.weights}
     return {t: righted(x, a.halves) for t, x in out.items()} if a.halves else out
@@ -494,7 +571,7 @@ def cmd_agree(a):
     S, A = (read_scores(os.path.join(a.dir, f)) for f in ("sweep.tsv", "agree.tsv"))
     A.pop("(again)", None)
     bad = 0
-    if short := sorted({t for v in A.values() for t in wanted(a) - set(v)}):
+    if short := sorted({t for v in A.values() for t in wanted(a) - {PICTURES} - set(v)}):   # pictures are read by llama.cpp's reader anyway
         stop(f"llama.cpp has not read every test on {' and '.join(short)}")
     for k, v in A.items():
         for t, (y, _) in v.items():
@@ -564,6 +641,8 @@ def cmd_cover(a):
 def cmd_build(a):
     inc = [f"-I{os.path.join(a.llama, d)}" for d in ("include", "ggml/include", "src", "common")]
     cmd = ["g++", "-O3", "-std=c++17", *inc, os.path.join(HERE, "part_sweep.cpp"), "-o", a.out, "-L" + a.bin, "-lllama", "-lggml", "-lggml-base", "-lpthread", "-Wl,-rpath," + os.path.abspath(a.bin)]
+    if a.pictures:
+        cmd += ["-DPICTURES", "-lmtmd", f"-I{os.path.join(a.llama, 'tools/mtmd')}"]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         sys.exit("part_sweep: it did not build:\n" + r.stderr[-1500:])
@@ -572,7 +651,7 @@ def cmd_build(a):
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "check", "choose", "agree", "require", "cover")}
+    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "rivals", "check", "choose", "agree", "require", "cover")}
     for n in P:
         if n != "build":
             P[n].add_argument("--ref", required=n != "agree")
@@ -585,10 +664,15 @@ def main():
             P[n].add_argument("--mix", action="append", required=True)
     for x in ("--llama", "--bin", "--out"):
         P["build"].add_argument(x, required=True)
+    P["build"].add_argument("--pictures", action="store_true", help="for a model that can see: needs llama.cpp's libmtmd in --bin")
+    P["arms"].add_argument("--config", required=True, help="the model's own config.json: it says whether the model can see")
+    P["arms"].add_argument("--eye", help="its picture reader in 16 bits (convert_hf_to_gguf.py --mmproj)")
+    P["arms"].add_argument("--eye-imatrix", help="importance data for it (part_sweep --eye-sums)")
     P["arms"].add_argument("--also", default="", help="types to test besides the usual ones, e.g. NVFP4. None can be left out")
     P["arms"].add_argument("--texts", nargs="*", default=[], help="texts every test must be read on, besides wiki and code")
     P["prices"].add_argument("--out", required=True)
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
+    P["rivals"].add_argument("--rival", action="append", nargs="+", required=True, metavar="X", help="a name, the finished file, and its picture reader")
     P["cover"].add_argument("--lines", required=True)
     a = ap.parse_args()
     globals()["cmd_" + a.cmd](a)

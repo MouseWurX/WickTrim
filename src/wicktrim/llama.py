@@ -41,6 +41,13 @@ class Llama:
             return None
         return "a C++ compiler (g++) and llama.cpp's source are needed to test every part of the model. Install g++ (Linux: build-essential, Mac: xcode-select --install, Windows: run WickTrim inside WSL)."
 
+    def eyes_missing(self):
+        """what testing a model on pictures still needs, or None"""
+        d = os.path.dirname(self.tools.get("llama-perplexity") or "")
+        if os.path.isfile(os.path.join(self.root, "tools", "mtmd", "mtmd.h")) and any(os.path.isfile(os.path.join(d, n)) for n in ("libmtmd.so", "libmtmd.dylib", "libmtmd.dll.a")):
+            return None
+        return f"llama.cpp's picture library (libmtmd) was not found beside {d or 'its programs'}. Build all of llama.cpp, tools included."
+
     def __getitem__(self, tool):
         if not self.tools.get(tool):
             raise SystemExit(f"wicktrim: {tool} was not found in {self.root}. Build llama.cpp there, or name its folder with --llama.")

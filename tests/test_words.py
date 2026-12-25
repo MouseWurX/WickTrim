@@ -227,3 +227,12 @@ def test_the_odds_go_when_the_next_ones_have_no_room(tmp_path, monkeypatch):
         monkeypatch.setattr(words.shutil, "disk_usage", lambda d: type("D", (), {"free": free}))
         words.make_room(str(f))
         assert f.exists() == there
+
+
+def test_in_long_chats_only_what_is_said_deep_in_them_counts():
+    said = lambda k, a: [("q" * 10, "a" * a)] * k   # Letters: a letter a word
+    ids, count = words.deep(Letters(), [said(2, 5), said(20, 5), said(20, 30)], 200, 2)   # the first is shorter than a piece
+    assert ids.shape == (2, 200) and not count[:, :100].any() and not count[:, -1].any()
+    assert count[0].sum() > count[1].sum() > 0   # the chat in which the assistant says most comes first
+    with pytest.raises(SystemExit, match="long enough"):
+        words.deep(Letters(), [said(2, 5)], 200, 1)

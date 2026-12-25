@@ -337,7 +337,7 @@ impl Screen {
         ui.add_space(SPACE[3]);
         table(ui, &r, "test", "Closeness to the full model, on Wikipedia");
         for (which, title) in [("code", "The same, on source code"), ("medicine", "The same, on medicine"), ("science", "The same, on science and engineering"), ("math", "The same, on math"),
-            ("tools", "The same, on tool calls"), ("yours", "The same, on answers to your held-back prompts")] {
+            ("tools", "The same, on tool calls"), ("long", "The same, on long chats"), ("pictures", "The same, on questions about pictures"), ("yours", "The same, on answers to your held-back prompts")] {
             if r["results"][which].is_object() { ui.add_space(SPACE[3]); table(ui, &r, which, title); }
         }
         ui.add_space(SPACE[2]);

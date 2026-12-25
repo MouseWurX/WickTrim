@@ -38,7 +38,8 @@ def sweep(tmp_path, monkeypatch):
     T = model()
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     monkeypatch.setattr(ps, "important", lambda p: {n for n in T if n != "token_embd.weight"} if p else set())
-    a = type("a", (), {"ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
+    (tmp_path / "config.json").write_text("{}")
+    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
                        "lines": str(tmp_path / "plan.lines"), "mix": []})
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
@@ -154,7 +155,7 @@ def test_whole_plans_need_every_text_too(sweep):
 def test_a_cheaper_sweep_can_not_be_asked_for(sweep, monkeypatch):
     _, a, tests, _ = sweep
     for more in (["--once"], ["--each"], ["--types", "Q4_K"], ["--cut", "1"]):
-        monkeypatch.setattr(sys, "argv", ["part_sweep.py", "arms", "--ref", "r", "--imatrix", "i", "--dir", a.dir, *more])
+        monkeypatch.setattr(sys, "argv", ["part_sweep.py", "arms", "--ref", "r", "--imatrix", "i", "--dir", a.dir, "--config", a.config, *more])
         with pytest.raises(SystemExit) as e:
             ps.main()
         assert e.value.code == 2
@@ -339,3 +340,39 @@ def test_a_plan_squeezed_harder_than_the_check_went_is_stopped(sweep, capsys):
     open(a.lines, "w").write("".join(f"^{n}$=Q4_K\n" for n in ps.own_prices(a)[1]) + "^mtp.head.weight$=BF16\n^odd.weight$=BF16\n")
     assert "only held" in stops(ps.cmd_cover, a, capsys)
     assert math.isfinite(d["far"])
+
+
+def test_a_plan_that_would_lose_one_text_gives_that_text_more_bytes():
+    """the mean is best with every byte in `a`, and then `pictures` loses to the rival"""
+    size = {"Q4_K": 100, "Q8_0": 200}
+    B = {"wiki": {"a": {"Q4_K": 1.0, "Q8_0": 0.1}, "b": {"Q4_K": 0.0, "Q8_0": 0.0}}, "pictures": {"a": {"Q4_K": 0.5, "Q8_0": 0.4}, "b": {"Q4_K": 0.6, "Q8_0": 0.1}}}
+    err = {n: {t: (size[t], sum(B[x][n][t] for x in B) / 2) for t in size} for n in "ab"}
+    W = dict.fromkeys(B, 1.0)
+    picked = lambda parts: {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts}
+    assert picked(plain_plan.plan(err, 300)[0]) == {"a": "Q8_0", "b": "Q4_K"}
+    parts, used, share = plain_plan.ahead_everywhere(err, 300, B, W, {"wiki": 1.5, "pictures": 0.8})
+    assert picked(parts) == {"a": "Q4_K", "b": "Q8_0"} and used == 300
+    assert share["wiki"] == pytest.approx(1 / 1.5) and share["pictures"] == pytest.approx(0.75)
+    # far ahead everywhere already: the plan stays the one with the lowest sum
+    parts, _, share = plain_plan.ahead_everywhere(err, 300, B, W, {"wiki": 9.0, "pictures": 9.0})
+    assert picked(parts) == {"a": "Q8_0", "b": "Q4_K"}
+
+
+def test_a_rival_is_read_as_a_layout_if_its_types_were_tested(sweep, monkeypatch, capsys):
+    T, a, *_ = sweep
+    held = {n: (w, r, d, "Q4_K" if d > 1 and not n.startswith(("mtp", "odd")) else "BF16") for n, (w, r, d, _) in T.items()}
+    real_tensors = ps.tensors
+    monkeypatch.setattr(ps, "tensors", lambda p: {"good": held, "odd": {**held, "blk.1.ffn_down.weight": (*held["blk.1.ffn_down.weight"][:3], "NVFP4")}}.get(p) or real_tensors(p))
+    a.rival = [["theirs", "good"], ["other", "odd"]]
+    ps.cmd_rivals(a)
+    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(a.dir, "rivals.tsv"))]
+    assert {r[0] for r in rows} == {"theirs"} and ["theirs", "blk.1.ffn_down.weight", "@Q4_K"] in rows
+    assert "blk.1.ffn_down.weight at NVFP4 is not among the tests" in capsys.readouterr().out
+
+
+def test_the_bar_is_the_closest_rival_on_each_text(tmp_path):
+    p = tmp_path / "rivals-scores.tsv"
+    p.write_text("(again)\twiki\t0.1\t0\n(again)\tcode\t0\t0\n" + "".join(f"{n}\t{t}\t{v}\t0\n" for n, t, v in [("a", "wiki", 0.5), ("a", "code", 0.9), ("b", "wiki", 0.7), ("b", "code", 0.3)]))
+    assert plain_plan.closest(str(p), ["wiki", "code"]) == {"wiki": pytest.approx(0.4), "code": pytest.approx(0.3)}
+    with pytest.raises(SystemExit, match="no score for a on math"):
+        plain_plan.closest(str(p), ["math"])

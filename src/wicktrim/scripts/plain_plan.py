@@ -2,13 +2,17 @@
 """Make the plan: one llama.cpp type per weight, the lowest summed price at an exact number of bytes.
 
   plain_plan.py --ref REF.gguf --imatrix IM.gguf --sweep SWEEP --prices prices.tsv --budget-bytes B --out types.txt [--report plan.json]
+                [--rivals rivals-scores.tsv]
 
 prices.tsv is part_sweep.py's table. Before anything is planned, part_sweep.py counts again, from the model's own file and the raw scores, that
 every part was tested alone at every size, that the table is what those tests measured, and that it was held against real plans. If not, it exits 3
 and there is no plan. bits_pick.pick() spends the budget, and the finished plan is checked against the model's list once more. types.txt is what
 llama-quantize reads with --tensor-type-file, one '^name$=type' a line, so llama-quantize writes the file itself and it runs in any llama.cpp that
 knows the types.
-"""
+
+A plan has to beat every rival's file on every text, and the lowest sum can lose one text while it is far ahead on the others. The rivals' layouts were read as
+whole models on the words the parts were tested on (part_sweep.py rivals). If the plan is not foretold to lead the closest one by LEAD everywhere, the texts on
+which it leads least get more weight, until it does or gets no better."""
 
 import argparse, json, os, re, sys
 
@@ -41,6 +45,37 @@ def plan(err, budget):
     return parts, used
 
 
+LEAD = 0.10  # whole plans came out up to 8% from their forecast on a single text
+TRIES = 40
+
+
+def closest(path, texts):
+    """{text: drift of the rival that is closest there}, as whole models"""
+    S = part_sweep.read_scores(path)
+    noise = S.pop("(again)", {})
+    if lost := [f"{n} on {t}" for n in S for t in texts if t not in S[n]]:
+        raise SystemExit(f"plain_plan: no score for {lost[0]} in {path}")
+    return {t: min(part_sweep.above(s, noise)[t] for s in S.values()) for t in texts} if S else {}
+
+
+def ahead_everywhere(err, budget, B, W, bar, f=1.0, once=0.0):
+    """plan(), with the texts weighed so that the plan's smallest lead over `bar` ({text: the closest rival's drift}) is LEAD, or as big as it gets.
+    B: {text: {tensor: {TYPE: price}}}, W: {text: weight that makes them count the same}. A whole model drifts f times the sum of its parts and `once` more. -> (parts, used, {text: share of the bar})"""
+    m, best = dict.fromkeys(B, 1.0), None
+    for k in range(TRIES):
+        now = {n: {t: (b, sum(m[x] * W[x] * B[x][n][t] for x in B) / len(B) if n in B[next(iter(B))] else d) for t, (b, d) in o.items()} for n, o in err.items()}
+        parts, used = plan(now, budget)
+        L = {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts}
+        share = {x: (f * sum(P[n][L[n]] for n in P) + once) / bar[x] for x, P in B.items()}
+        if best is None or max(share.values()) < max(best[2].values()):
+            best = parts, used, share
+        if max(best[2].values()) <= 1 - LEAD or used > budget:
+            break
+        mean = sum(share.values()) / len(share)
+        m = {x: m[x] * (share[x] / mean) ** 0.5 for x in m}
+    return best
+
+
 def halves_apart(a, budget):
     """two plans, one from the odd pieces of the texts and one from the even: how much worse is each on the other's pieces than that one's own plan?
     0.05 = 5%. None when the pieces were not kept"""
@@ -61,10 +96,17 @@ def main(argv=None):
         ap.add_argument("--" + x, required=True)
     ap.add_argument("--budget-bytes", type=int, required=True)
     ap.add_argument("--report", default=None)
+    ap.add_argument("--rivals", help="what the files that the plan has to beat drift as whole models (part_sweep.py rivals)")
     a = ap.parse_args(argv)
     a.dir, a.lines = a.sweep, a.out + ".part"
-    part_sweep.checked(a)
-    parts, used = plan(read_err([a.prices]), a.budget_bytes)
+    _, P, _, d = part_sweep.checked(a)
+    err, share = read_err([a.prices]), None
+    bar = closest(a.rivals, a.weights) if a.rivals else {}
+    if bar and min(bar.values()) > 0:
+        parts, used, share = ahead_everywhere(err, a.budget_bytes, part_sweep.by_text(a, P), a.weights, bar, d["factors"][d["prices"].index(part_sweep.sha(a.prices))], d["once"])
+        print("plan: foretold drift against the closest rival's: " + ", ".join(f"{t} {v:.2f} times" for t, v in share.items()))
+    else:
+        parts, used = plan(err, a.budget_bytes)
     if used > a.budget_bytes:
         raise SystemExit(f"plain_plan: even the smallest types take {used} bytes, over the budget {a.budget_bytes}")
     with open(a.lines, "w") as f:
@@ -77,7 +119,7 @@ def main(argv=None):
     for p in parts:
         t = p["ladder"][p["pick"]]["type"]
         count[t] = count.get(t, 0) + 1
-    drift = sum(p["ladder"][p["pick"]]["err"] for p in parts)
+    drift = sum(err[p["name"]][p["ladder"][p["pick"]]["type"]][1] for p in parts)
     print(
         f"plan: {len(parts)} tensors, {used} of {a.budget_bytes} bytes ({used / a.budget_bytes:.2%}), drift {drift:.4g}; types "
         + ", ".join(f"{t} {n}" for t, n in sorted(count.items(), key=lambda x: -x[1]))
@@ -92,6 +134,7 @@ def main(argv=None):
                 "budget": a.budget_bytes,
                 "used": used,
                 "drift": drift,
+                "share": share,
                 "types": count,
                 "tensors": {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts},
             },

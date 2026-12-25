@@ -3,6 +3,7 @@
 
     words.py turn  --model HF_DIR --out turn.json
     words.py chats --model HF_DIR --out OUT.json CHATS.json        only written the way the model's template does: a list of [prompt, answer] for each
+    words.py ask   --model HF_DIR --out OUT.looks ASK.json         questions about pictures, a list of [picture, question], as the model's template writes them
     words.py cut   --model HF_DIR --out DIR [--turn turn.json] NAME=FILE:WORDS:PIECES ...
 
 A chat model is asked to answer in a turn of its own, and some read plain text outside of one as if it were noise: Hy4.1 flash guesses raw Wikipedia
@@ -15,7 +16,10 @@ The pieces of a plain text are spread evenly over it and start at the start of a
 nothing before them helps to guess) is read but not counted.
 
 A .words file: "WICKWORD", then as 32-bit whole numbers the words a piece, the pieces, and all words; then one byte a word: 1 when the guess made
-after this word counts."""
+after this word counts.
+
+A .looks file: "WICKLOOK", how many pieces, then for each the picture's path, the prompt with <__media__> where the picture goes, and the answer, each
+behind its length. part_sweep.cpp fills in the answers and reads them."""
 
 import argparse, json, os, re, shutil, struct, sys
 
@@ -66,7 +70,11 @@ def tokenizer(model):
         import dory2
 
         return dory2.tokenizer(model)
-    return AutoTokenizer.from_pretrained(model)
+    tok = AutoTokenizer.from_pretrained(model)
+    p = os.path.join(model, "chat_template.json")   # some models that can see keep their template beside the tokenizer
+    if not getattr(tok, "chat_template", None) and os.path.isfile(p):
+        tok.chat_template = json.load(open(p, encoding="utf-8"))["chat_template"]
+    return tok
 
 
 def turn(tok):
@@ -128,6 +136,63 @@ def talks(tok, said, n, pieces):
     ids, count = np.array(ids[: k * n]).reshape(k, n), np.array(count[: k * n]).reshape(k, n)
     count[:, :WARM] = count[:, -1] = False
     return ids, count
+
+
+def deep(tok, L, n, pieces):
+    """the first n words of long chats, a chat a piece. Only what the assistant says in the second half counts: by then it has read n/2 words or more. The
+    chats in which it says most there are taken"""
+    rows = []
+    for one in L:
+        try:
+            i, c = talks(tok, one, n, 1)
+        except SystemExit:  # shorter than a piece
+            continue
+        c[:, : n // 2] = False
+        rows.append((i[0], c[0]))
+    rows = sorted((r for r in rows if r[1].any()), key=lambda r: -int(r[1].sum()))[:pieces]
+    if not rows:
+        sys.exit("words: no chat is long enough for one piece")
+    return np.array([i for i, _ in rows]), np.array([c for _, c in rows])
+
+
+SEEN = "<__media__>"   # llama.cpp's mark for a picture
+
+
+def ask_about(tok, q):
+    """a question about a picture as the model's template writes it, with thinking off. The picture goes in as a piece of text, as llama.cpp does it"""
+    for say in ([{"type": "text", "text": SEEN}, {"type": "text", "text": q}], f"{SEEN}\n{q}"):
+        try:
+            p = tok.apply_chat_template([{"role": "user", "content": say}], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        except Exception:  # templates raise whatever they like
+            continue
+        if p.count(SEEN) == 1 and p.count(q) == 1:
+            if m := re.search(r"<(\w*think\w*)>\s*$", p):
+                p += f"\n</{m[1]}>\n\n"
+            bos = getattr(tok, "bos_token", None)   # llama.cpp puts it there itself
+            return p.removeprefix(bos) if bos else p
+    return f"User: {SEEN}\n{q}\n\nAssistant:"
+
+
+def save_looks(path, rows):
+    """rows: (picture, prompt, answer)"""
+    with open(path + ".part", "wb") as f:
+        f.write(b"WICKLOOK" + struct.pack("<I", len(rows)))
+        for x in (x.encode() for r in rows for x in r):
+            f.write(struct.pack("<I", len(x)) + x)
+    os.replace(path + ".part", path)
+
+
+def load_looks(path):
+    with open(path, "rb") as f:
+        b = f.read()
+    if b[:8] != b"WICKLOOK":
+        sys.exit(f"words: {path} is not a .looks file")
+    n, at, out = struct.unpack("<I", b[8:12])[0], 12, []
+    for _ in range(3 * n):
+        w = struct.unpack("<I", b[at : at + 4])[0]
+        out.append(b[at + 4 : at + 4 + w].decode("utf-8", "replace"))
+        at += 4 + w
+    return [tuple(out[i : i + 3]) for i in range(0, 3 * n, 3)]
 
 
 MARK = "WICKTRIM"
@@ -210,17 +275,20 @@ def pairs(tok, L):
 
 def cut(tok, path, n, pieces, t):
     with open(path, encoding="utf-8") as f:
+        if os.path.basename(path).startswith("long-"):
+            return deep(tok, written(tok, json.load(f)), n, pieces)
         return talks(tok, pairs(tok, json.load(f)), n, pieces) if path.endswith(".json") else plain(tok, f.read(), n, pieces, opening(tok, t))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = ap.add_subparsers(dest="cmd", required=True)
-    P = {x: s.add_parser(x) for x in ("turn", "chats", "cut")}
+    P = {x: s.add_parser(x) for x in ("turn", "chats", "ask", "cut")}
     for p in P.values():
         p.add_argument("--model", required=True)
         p.add_argument("--out", required=True)
     P["chats"].add_argument("chats")
+    P["ask"].add_argument("asked")
     P["cut"].add_argument("--turn")
     P["cut"].add_argument("text", nargs="+", metavar="NAME=FILE:WORDS:PIECES")
     a = ap.parse_args()
@@ -232,6 +300,10 @@ def main():
     if a.cmd == "chats":
         with open(a.chats, encoding="utf-8") as f, open(a.out, "w", encoding="utf-8") as g:
             json.dump(written(tok, json.load(f)), g)
+        return
+    if a.cmd == "ask":
+        with open(a.asked, encoding="utf-8") as f:
+            save_looks(a.out, [(p, ask_about(tok, q), "") for p, q in json.load(f)])
         return
     t = json.load(open(a.turn, encoding="utf-8")) if a.turn else None
     os.makedirs(a.out, exist_ok=True)

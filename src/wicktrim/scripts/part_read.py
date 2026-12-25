@@ -180,11 +180,12 @@ class Matrix:
 
 
 class Reader:
-    def __init__(self, model, small):
+    def __init__(self, model, small, known):
+        """known: the ids of the weights that the GGUF has. A model that can see has the layers of its picture reader too, and those are not in it"""
         import torch
 
         self.t, self.m = torch, model
-        lists = [m for n, m in model.named_modules() if isinstance(m, torch.nn.ModuleList) and n.split(".")[-1] in ("layers", "h", "blocks")]
+        lists = [m for n, m in model.named_modules() if isinstance(m, torch.nn.ModuleList) and n.split(".")[-1] in ("layers", "h", "blocks") and any(id(p) in known for p in m.parameters())]
         if len(lists) != 1:
             cant("its layers were not found")
         self.layers, head, self.words = list(lists[0]), model.get_output_embeddings(), model.get_input_embeddings()
@@ -195,7 +196,7 @@ class Reader:
         for i, l in enumerate(self.layers):
             l.forward = self.layer(i, l.forward)
         for m in model.modules():
-            if type(m) is torch.nn.Linear:
+            if type(m) is torch.nn.Linear and (m is head or id(m.weight) in known or id(m.weight) in self.first):
                 p, x = id(m.weight), Matrix(m, small)
                 self.users[p] = x
                 m.forward = self.matrix(x)
@@ -308,7 +309,7 @@ def main():
     ap.add_argument("--device", default=None)
     a = ap.parse_args()
     import torch
-    from transformers import AutoModelForCausalLM
+    from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
 
     torch.set_grad_enabled(False)
     torch.set_num_threads(a.threads)
@@ -322,14 +323,17 @@ def main():
     done = mend(a.out)
     t0 = time.time()
     try:
-        model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.float32).eval()
+        try:
+            model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.float32).eval()
+        except (ValueError, KeyError):   # a model that can see. Here it reads words only
+            model = AutoModelForImageTextToText.from_pretrained(a.model, dtype=torch.float32).eval()
     except (ValueError, KeyError, ImportError) as e:
         cant(f"PyTorch doesn't load it ({str(e).splitlines()[0][:200]})")
     W = match(model, a.ref, sorted({n for _, n, _ in arms}))
     model.to(dev)
     names = {n: id(p) for n, (_, p, _) in W.items()}
     small = dev == "cpu" and amx()
-    R, G, im = Reader(model, small), Ggml(a.ggml, a.threads), importance(a.imatrix)
+    R, G, im = Reader(model, small, set(names.values())), Ggml(a.ggml, a.threads), importance(a.imatrix)
     if x := [n for n, p in names.items() if p not in R.users and p != R.tied]:
         cant(f"{x[0]} is not an ordinary matrix")
     T = [Text(*x.split("=", 1), dev) for x in a.words]

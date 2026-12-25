@@ -136,8 +136,8 @@ where it was when you start it again.
 
 ### What if the file would lose?
 
-Then WickTrim tells you before the slow part. Once it has a plan, it tests it on six kinds of text that it hasn't planned on (Wikipedia, code, medicine, science, math and tool calls), against
-llama.cpp's own best file of the same size, the finished file itself. If the plan is not closer on all six, it stops, says by how much, and tells you what to use instead. To beat another maker's
+Then WickTrim tells you before the slow part. Once it has a plan, it tests it on seven kinds of text that it hasn't planned on (Wikipedia, code, medicine, science, math, tool calls and long chats), against
+llama.cpp's own best file of the same size, the finished file itself. A model that can see is also asked about pictures. If the plan is not closer on all of them, it stops, says by how much, and tells you what to use instead. To beat another maker's
 file, name it with `--beat FILE.gguf` in place of `--size`: yours then gets the same size and has to win against the finished file. You can name several, if they are the same size. Without it, only llama.cpp's own files are
 tested against, and the report says so. There is no option to round it all the same.
 
@@ -176,15 +176,16 @@ through a finished file.
 | `wicktrim check` | says what this computer is missing, and how big a model fits |
 | `wicktrim make MODEL --size SIZE --out FOLDER` | makes the file and its report. `MODEL` is a Hugging Face name or a folder with the original weights |
 | `wicktrim make MODEL --beat FILE.gguf --out FOLDER` | the same, at the size of another maker's file, which yours has to beat |
+| `wicktrim make MODEL --beat FILE.gguf --beat-eye MMPROJ.gguf --out FOLDER` | the same for a model that can see. The size is that of both files, and you get two: the model and its `mmproj` picture reader |
 | `wicktrim compare FULL.gguf A.gguf B.gguf` | measures how close any GGUF files are to the full model |
 
 `--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). With a file size, WickTrim matches the biggest llama.cpp
 recipe that stays under it. Give the same command again to carry on a stopped run.
-Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, the same three for `code`, `medicine`, `science` and `math`, and `tools-train.json` and so on. A run with a connection leaves them in `work/text`.
+Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, the same three for `code`, `medicine`, `science` and `math`, and `tools-train.json`, `long-train.json` and so on. A model that can see also needs 24 photos there. A run with a connection leaves everything in `work/text`.
 
 | A run needs | |
 |---|---|
-| Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience. The tests keep over 1 GB of odds a text in main memory; when there is no room for all six, they are read in rounds |
+| Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience. The tests keep over 1 GB of odds a text in main memory; when there is no room for all seven, they are read in rounds. Scoring a finished file on long chats takes up to about 5 GB more |
 | Disk | about 5 times the model's size, and up to 20 GB for the tests |
 | Model | the original weights, not a GGUF. Both llama.cpp and `transformers` have to support the model |
 | System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: testing the parts needs g++ |

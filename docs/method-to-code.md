@@ -10,6 +10,9 @@ finished file is rounded again). Together they are about 150 lines.
 
 | In the method | Script | Function |
 |---|---|---|
+| the pictures and their questions | `src/wicktrim/pictures.py` | `every` |
+| the model's answers to them | `words.py` | `ask_about` writes the prompts; the C++ program beside it answers them |
+| can the model see, and what is in its picture reader | `part_sweep.py` | `sees`, `eye_of`, `all_tensors` |
 | the text and the words that count | `src/wicktrim/text.py` | `answers` asks the model, `blend` mixes its answers with plain text and notes which letters it wrote |
 | the mask: only the model's own words | `wick_mask.py` | `weights` for a chat, `token_weights` for each token |
 | the pass over the text | `hess_hf.py` | `main`, and in it `read_text`: one piece forward, labels drawn from the model's own odds, one backward |
@@ -46,6 +49,7 @@ curvature of the KL divergence at the full model.
 |---|---|---|
 | no plan while a test is missing | `plain_plan.py` | `main`, which asks the sweep first and again after |
 | reading the prices, setting the budget | `plain_plan.py` | `read_err`, `plan` |
+| a plan that is foretold to lead on every text, not on their mean | `part_sweep.py`, `plain_plan.py` | `cmd_rivals`, `closest`, `ahead_everywhere` |
 | spending the bytes: hull walk, filling the gap, swaps | `bits_pick.py` | `pick`; `clean_ladder` and `hull` prepare the choices |
 
 The planner is a good search, not a proof: `pick` never goes over the budget, but its answer may not be the best possible one.
