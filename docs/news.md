@@ -1,5 +1,7 @@
 # News
 
+- **25 December 2026.** The program does more of the process by itself. Chat models read the test texts inside a chat turn. Every part is tested at 24 types, where it was 12. A faster reader starts each test at the changed layer, and llama.cpp repeats a few of the tests to check it. The run stops when early
+  and late layers are priced too far apart, or when the plan's whole model drifts much more than its parts foretold. `--beat` takes several rival files, and your own prompts count in the prices ([method](method.md)).
 - **24 December 2026.** No plan without a test of every part. The program and its scripts now squeeze every part of a model alone, at every size, before they plan, and round only a plan that has beaten the rivals' finished files of
   the same size. The calculated prices, the shorter tests, `--quick`, `--anyway` and every script that went around the tests are gone ([how it works now](method.md)). Our published files were made the old way and stay as they are.
 - **24 December 2026.** The 10.67 and 11.50 GB files of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) were replaced under the same names. The new ones have the same plans with our learned rounding, scaled half-way back to length. They drift 11% to 19% less on code and are
