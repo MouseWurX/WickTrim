@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 import words  # noqa: E402
 
 CANT = 4
-ROWS = 128  # guesses in hand at once
+ROWS = 256  # guesses in hand at once
 
 
 def say(*x):
@@ -276,15 +276,18 @@ class Text:
         import torch
 
         h, kl, same, half = R.read(self), [], 0, R.head.w.dtype
+        few = 8 if h.device.type == "cpu" else ROWS  # a few words' odds fit in a processor's cache, and every step below goes over them again
         for k, p in enumerate(self.p):
             j = slice(k * ROWS, (k + 1) * ROWS)
-            d = torch.nn.functional.linear((h[j] - self.h[j]).to(half), R.head.w).float()
+            change = torch.nn.functional.linear((h[j] - self.h[j]).to(half), R.head.w)
             if R.head.e is not None:
-                d += torch.nn.functional.linear(h[j].to(half), R.head.e.to(half)).float()
-            d -= (p * d).sum(-1, keepdim=True)
-            d.expm1_().mul_(p)
-            kl.append(torch.log1p(d.sum(-1).double()))
-            same += int((d.add_(p).argmax(-1) == self.top[k]).sum())
+                change = change.float() + torch.nn.functional.linear(h[j].to(half), R.head.e.to(half)).float()
+            for r in range(0, len(p), few):
+                q, d = p[r : r + few], change[r : r + few].float()
+                d -= (q * d).sum(-1, keepdim=True)
+                d.expm1_().mul_(q)
+                kl.append(torch.log1p(d.sum(-1).double()))
+                same += int((d.add_(q).argmax(-1) == self.top[k][r : r + few]).sum())
         return torch.cat(kl), same
 
 

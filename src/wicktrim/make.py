@@ -298,6 +298,8 @@ def make(a, say=print, tell=None):
         few, again, same_as = (os.path.join(sweep, x) for x in ("agree-arms.tsv", "agree.tsv", "agree.txt"))
         now = " ".join([*made_by, *(sha256(f) for f in parted.values())])
 
+        checked = lambda: os.path.isfile(same_as) and open(same_as).read() == now
+
         def fast(which):
             if keep_going(lambda: read_arms(which, scores, "sweep.log", name, fast=True), scores, say):
                 return True
@@ -305,7 +307,7 @@ def make(a, say=print, tell=None):
                 say("  " + f.read().strip().split("\n")[-1])
             return False
         try:
-            if not (os.path.isfile(same_as) and open(same_as).read() == now):   # asked before the long part, not after it
+            if not checked():   # asked before the long part, not after it
                 with open(arms, encoding="utf-8") as f, open(few, "w", encoding="utf-8") as g:
                     g.writelines(f.readlines()[:8])   # the list is in a mixed order
                 if os.path.isfile(again):
@@ -317,11 +319,14 @@ def make(a, say=print, tell=None):
                 if part("agree", "--dir", sweep, ok=(0, 3)) == 0:
                     with open(same_as, "w") as f:
                         f.write(now)
-            if os.path.isfile(same_as) and open(same_as).read() == now:
+            if checked():
                 return fast(arms)
             why = "its scores are not llama.cpp's"
         except core.StepFailed as e:
             why = str(e)
+        if checked():   # its scores are good, but it was stopped before a single new one, mostly for want of memory
+            warn(f"the fast reader stopped ({why}). llama.cpp's own reads the tests that are left, which takes longer")
+            return False
         warn(f"the fast reader could not be used ({why}). llama.cpp's own reads every test instead, which takes longer")
         for f in glob.glob(glob.escape(scores) + "*"):
             os.replace(f, f.replace("sweep.tsv", "sweep-fast.tsv"))
