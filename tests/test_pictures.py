@@ -18,7 +18,7 @@ MODEL = {f"blk.{l}.{n}.weight": (1024, 1024, 2, "BF16") for l in range(2) for n 
 def seeing(tmp_path, monkeypatch):
     """a finished sweep of a model that can see. a, write(leave out this text of the picture reader's tests, or of the others)"""
     monkeypatch.setattr(ps, "tensors", lambda p: EYE if p.endswith("eye") else MODEL)
-    monkeypatch.setattr(ps, "important", lambda p: {"/im": set(MODEL), "/eye-im": set(EYE)}.get(p, set()))
+    monkeypatch.setattr(ps, "important", lambda p: {"im": set(MODEL), "eye-im": set(EYE)}.get(os.path.basename(p or ""), set()))   # Windows puts a drive before it
     P = lambda n: str(tmp_path / n)
     (tmp_path / "config.json").write_text('{"vision_config": {}}')
     a = types.SimpleNamespace(config=P("config.json"), eye="/eye", eye_imatrix="/eye-im", ref="/ref", imatrix="/im", dir=str(tmp_path), also="", texts=[], prices=P("prices.tsv"), out=P("prices.tsv"), mix=[])
