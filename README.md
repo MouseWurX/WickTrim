@@ -115,7 +115,7 @@ Yes, with one line, on a Linux machine of your own or one that you rent by the m
 curl -fsSL https://raw.githubusercontent.com/MouseWurX/WickTrim/main/start.sh | bash -s -- Qwen/Qwen3-0.6B
 ```
 
-It looks at the model first and stops there if it can't work or if the machine is too small. Then it sets up what is missing, tests every part, makes the file and says where it is. The same line again goes on where a stopped run was.
+It looks at the model first and stops there if it can't work or if the machine is too small. Then it sets up what is missing, tests every part, makes the file and says where it is. The same line again goes on where a stopped run was. It keeps the version of WickTrim that the run began with; `--update` takes the newest, which may test parts again.
 With `--look` after the model's name it only looks, which is free.
 
 ### Which machine do I rent?

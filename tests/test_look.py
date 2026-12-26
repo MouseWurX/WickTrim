@@ -177,6 +177,18 @@ def test_the_line_runs_the_program_with_what_it_was_given(tmp_path):
 
 
 @sh
+def test_a_run_that_has_begun_keeps_its_program(tmp_path):
+    began = tmp_path / "me" / "wicktrim" / "b.began"
+    began.parent.mkdir(parents=True)
+    began.write_text("abc123 def456\n")
+    code, said, calls = start(tmp_path, "a/b")
+    assert "WickTrim abc123" in calls and "llama.cpp def456" in calls and "--update" in said
+    (tmp_path / "calls").unlink()
+    code, said, calls = start(tmp_path, "a/b", "--update")
+    assert "WickTrim main" in calls and "def456" not in calls and "--update" not in calls
+
+
+@sh
 def test_a_model_that_cannot_work_costs_nothing_more(tmp_path):
     code, said, calls = start(tmp_path, "a/b", LOOK_CODE=3)
     assert code == 3 and "cmake -S" not in calls and "wicktrim make" not in calls

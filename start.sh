@@ -10,6 +10,7 @@
 #   --folder DIR   where everything goes (default: /workspace/wicktrim if there is a /workspace, else ~/wicktrim)
 #   --stay-on      leave a rented RunPod or Vast.ai machine running when it is done. Without this it is switched off, if the result is safe
 #   --look         only look at the model
+#   --update       go on with the newest WickTrim. Without this, a run that has begun keeps the one it began with, because a newer one may test parts again
 set -u
 
 WICKTRIM_FROM=${WICKTRIM_FROM:-https://github.com/MouseWurX/WickTrim}
@@ -109,11 +110,12 @@ hold() { if [ "$$" = 1 ] || [ "$PPID" = 1 ]; then sleep infinity; fi; }
 
 main() {
   MODEL="" STAY=0 SAVED=0 LOOK=0 HOME_DIR="" RENTED=0
-  local more=() saves=0 beats=0 code
+  local more=() saves=0 beats=0 update=0 code
   while [ $# -gt 0 ]; do
     case "$1" in
       --stay-on) STAY=1 ;;
       --look) LOOK=1 ;;
+      --update) update=1 ;;
       --folder) [ $# -gt 1 ] || die "--folder wants a folder"; HOME_DIR=$2; shift ;;
       --out | --llama) die "$1 is set by this script. Use --folder for the place of everything" ;;
       --beat | --beat=*) beats=1; more+=("$1") ;;
@@ -136,6 +138,10 @@ main() {
   trap '' HUP   # a closed browser tab or terminal doesn't end the run
 
   tools
+  if [ $update = 0 ] && [ -s "$OUT.began" ]; then
+    read -r WICKTRIM_REF LLAMA_REF <"$OUT.began"
+    say "this run goes on with the WickTrim it began with (${WICKTRIM_REF:0:7}). --update takes the newest, which may test parts again"
+  fi
   fetch "$WICKTRIM_FROM" "$WICKTRIM_REF" "$HOME_DIR/WickTrim" || die "couldn't get WickTrim"
   # before anything big: can this model work, and is this machine big enough? A run that has started already has its files on the disk
   local here=(--here "$HOME_DIR")
@@ -145,6 +151,7 @@ main() {
   if [ $code != 0 ]; then [ "$LOOK" = 1 ] || switch_off; exit $code; fi
   [ "$LOOK" = 1 ] && exit 0
 
+  code=$(git -C "$HOME_DIR/WickTrim" rev-parse HEAD) && [ -n "$code" ] && echo "$code $LLAMA_REF" >"$OUT.began"
   build_llama
   python_side
   say "everything is in $HOME_DIR. The run's own log is $OUT.log"
