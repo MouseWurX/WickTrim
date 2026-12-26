@@ -82,6 +82,15 @@ def read_err(paths):
     return out
 
 
+def outside(paths):
+    """the rows of weights outside the layers (word embeddings, output layer), as they stand: the gate has no price check for them"""
+    for p in paths:
+        for l in open(p, encoding="utf-8"):
+            f = l.rstrip("\r\n").split("\t")
+            if len(f) >= 4 and l[0] != "#" and not NAME.match(f[0]):
+                yield "\t".join(f[:4]) + "\n"
+
+
 def read_kld(path):
     """{file: (KLD, margin)}"""
     out = {}
@@ -432,6 +441,7 @@ def cmd_run(a):
         F = corrected(T, G, factors, set(rival.values()))
         with open(g.p("prices-fixed.tsv"), "w", encoding="utf-8") as o:
             o.writelines(f"{n}\t{t}\t{b}\t{d:.6g}\n" for n, opts in F.items() for t, (b, d) in sorted(opts.items()))
+            o.writelines(outside(a.err))
         new = make_plan(F, budget)
         write_lines(g.p("NEW.lines"), {**new, **rest})
         say(f"the tables disagree with the model on {', '.join(bad)}: prices corrected, plan made again")

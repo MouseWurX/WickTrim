@@ -50,3 +50,5 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
   [arXiv 2609.18916](https://arxiv.org/abs/2609.18916), [awslabs/HOPE](https://github.com/awslabs/HOPE), Apache-2.0):
   `hess_hf.py` also adds up HOPE's statistics on which experts work together, the same sums as its `calibrate.py`. This
   program does not use them yet.
+- **Dory2.0** (NVIDIA; [ggml-org/llama.cpp PR 32766](https://github.com/ggml-org/llama.cpp/pull/32766), MIT): `dory2.py` follows the
+  model graph in that pull request. The block solver for its delta products is our own.
