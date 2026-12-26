@@ -3,6 +3,7 @@ stopped run goes on where it was."""
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -656,9 +657,10 @@ def make(a, say=print, tell=None):
         clear()
         return {"used": all(x["rounded"]["kld"] < x["plan"]["kld"] for x in r.values()), "texts": r}
     rnd = step("better rounding", [], [], do_round)
-    final = os.path.join(out, f"{stem}-WickTrim-{want}.gguf")
+    named = called(stem, tensors(ref), json_of(os.path.join(hf, "config.json")), os.path.getsize(plan), want)
+    final = os.path.join(out, named)
     step("finish the file", [rnd["used"]], [final], lambda: shutil.copyfile(rounded if rnd["used"] else plan, final) and None)
-    final_eye = os.path.join(out, f"mmproj-{stem}-WickTrim-{want}.gguf") if sees else None
+    final_eye = os.path.join(out, "mmproj-" + named) if sees else None
     if sees:
         step("finish the picture reader", [], [final_eye], lambda: shutil.copyfile(plan_eye, final_eye) and None)
 
@@ -704,6 +706,29 @@ def sweep_progress(log):
 
 def hours(minutes):
     return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60} min"
+
+
+def json_of(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def called(stem, T, config, size, want):
+    """the finished file's name: Wicked-[Model]-[weights]-[file size]-[standard type].gguf. A model with experts also says how many of its weights one word uses:
+    30B-A3B. What the model's own name already says is not said twice. T: tensors() of the full model"""
+    count = {n: math.prod(sh) for n, (_, _, sh) in T.items()}
+    short = lambda n: f"{n / 1e9:.2g}B" if n < 9.95e9 else f"{n / 1e9:.0f}B"
+    text = config.get("text_config") or config
+    first = lambda *keys: next((text[k] for k in keys if isinstance(text.get(k), int) and text[k]), None)
+    there, used = first("num_local_experts", "n_routed_experts", "num_experts", "moe_num_experts"), first("num_experts_per_tok", "moe_top_k", "num_experts_per_token", "moe_k")
+    name = stem
+    if not re.search(r"(?i)(^|-)\d+(\.\d+)?[bm](-|$)", name):
+        name += "-" + short(sum(count.values()))
+    if there and used and any("_exps." in n for n in count) and not re.search(r"(?i)(^|-)a\d+(\.\d+)?b(-|$)", name):
+        active = sum(c * used / there if "_exps." in n else c for n, c in count.items())
+        name = re.sub(r"(?i)((?:^|-)\d+(?:\.\d+)?[bm])(?=-|$)", lambda m: f"{m[1]}-A{short(active)}", name, count=1)
+    gb = f"{size / 1e9:.1f}" if size >= 1e9 else f"{size / 1e9:.2f}"
+    return f"Wicked-{name}-{gb}GB-{want}.gguf"
 
 
 def beat_name(path, taken):

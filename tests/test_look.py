@@ -254,7 +254,7 @@ def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp
     assert "no key" not in said and "pod stop p" in calls
     (tmp_path / "calls").unlink()
     done = tmp_path / "me" / "wicktrim" / "b"
-    done.mkdir(), (done / "b-WickTrim-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
+    done.mkdir(), (done / "Wicked-b-1.2GB-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p")
     assert "NOT switching" in said and "pod stop" not in calls
 

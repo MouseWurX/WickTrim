@@ -22,7 +22,7 @@ case $MODEL in
   nemochonk)
     N=NemoChonk-Nano-95B-A7B-Preview; WK=MouseWurX/$N-WickTrim-work; X="Xylolabs/$N-GSQ-RCO-GGUF 7af50846c73c04eba71bde97e966ff45d59c5c38 $N-GSQ-RCO"; U="unsloth/$N-GGUF 230bd63684ec5070de38c6feecec8ce2767de429 $N-UD"
     REPO=ggml-org/$N-GGUF; REV=f3fb9c7ea5b4f026692ac12c81666e7692a6ed2b; FILE=$N-MXFP4.gguf; BYTES=53382640032; REF=$W/brain/$FILE; OLD_CH=16; OLD=0.0944
-    PUB=("OURS-29.8 ours MouseWurX/$N-WickTrim-GGUF main $N-WICK-2-R-IQ2_XXS.gguf 29827428320" "XYLO-IQ2_XXS Xylolabs $X-IQ2_XXS.gguf 28206656000" "UNSLOTH-IQ2_XXS Unsloth $U-IQ2_XXS.gguf 26760020512"
+    PUB=("OURS-29.8 ours MouseWurX/$N-WickTrim-GGUF ebd93be916f4a0f0818fb3f0a43a28044b0af329 $N-WICK-2-R-IQ2_XXS.gguf 29827428320" "XYLO-IQ2_XXS Xylolabs $X-IQ2_XXS.gguf 28206656000" "UNSLOTH-IQ2_XXS Unsloth $U-IQ2_XXS.gguf 26760020512"
          "OURS-41.4 ours $WK main $N-WICK-41GB-R-IQ3_XXS.gguf 0" "XYLO-IQ3_XXS Xylolabs $X-IQ3_XXS.gguf 41378514880" "UNSLOTH-IQ3_XXS Unsloth $U-IQ3_XXS.gguf 41400149536"
          "OURS-34 ours $WK main $N-WICK-34GB-R-IQ2_M.gguf 0" "OURS-46 ours $WK main $N-WICK-46GB-R-IQ3_M.gguf 0"); PLAN="fetch=400 base=330"; EACH=210; NEED=${MIN_GB:-420};;
   glimmer)

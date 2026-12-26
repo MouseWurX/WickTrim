@@ -112,7 +112,7 @@ switch_off() {
   if [ -n "${RUNPOD_POD_ID:-}" ]; then where=RunPod; elif [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ]; then where=Vast.ai; else return 0; fi
   if [ "$STAY" = 1 ]; then say "this $where machine stays on, and you keep paying for it, until you stop it"; return 0; fi
   if ! safe; then
-    if ls "$OUT"/*-WickTrim-*.gguf >/dev/null 2>&1; then
+    if ls "$OUT"/Wicked-*.gguf >/dev/null 2>&1; then
       say "NOT switching this $where machine off: your finished file would be lost. Copy $OUT away, then stop it yourself. YOU PAY UNTIL YOU DO"
       hold; return 0
     fi
