@@ -1,7 +1,7 @@
 // part_sweep.cpp: squeeze one part of a model at a time and measure what it does to the next-word odds, in llama.cpp itself.
 //
 //   part_sweep --ref REF.gguf --arms arms.tsv --out sweep.tsv --words wiki=FILE.words --words code=FILE.words [--ngl 99] [--threads N]
-//              [--kv KEY=INT] [--cpu REGEX] [--noise] [--imatrix IM.gguf] [--cache DIR] [--hold GB]
+//              [--kv KEY=INT] [--cpu REGEX] [--noise] [--imatrix IM.gguf] [--cache DIR] [--hold GB] [--together N]
 //              [--mmproj EYE.gguf --pictures NAME=FILE.looks]            a model that can see: pictures with questions and answers (pictures.py), a text
 //                                                                        like the others. A weight that sits in EYE.gguf can be tested as well
 //   part_sweep --ref REF --mmproj EYE --pictures NAME=ASK.looks --answer OUT.looks [--most 128]    the model's own answers to questions about pictures
@@ -20,6 +20,9 @@
 // KL divergence from the full model's odds. sweep.tsv: arm, text, mean KLD, its standard error, same top word (%), positions, seconds.
 // sweep.tsv.pieces: arm, text, what each piece adds to the mean, and the share of the error that sits in the worst 1% of the words.
 // An arm that is already in sweep.tsv is skipped, so a stopped sweep goes on where it was.
+//
+// --together N reads N pieces of a text side by side, which gives a graphics card more to do at once. The full model is read the same way, so an unchanged
+// model still scores 0. The other scores move by about as much as (again) does, so one sweep keeps to one N.
 //
 // --noise adds the arm "(again)": the unchanged model read in smaller batches. Some models' odds move when only the arithmetic's order
 // changes (Hy4.1: 0.107 a word on wiki). A cost near that number can't be told from nothing.
@@ -515,40 +518,56 @@ static score read_looks(llama_context * ctx, text & t, int batch, int nv, int th
 }
 #endif
 
-// reads the text; first time (base empty): keeps the odds. Afterwards: the divergence from them
-static score read_text(llama_context * ctx, text & t, int batch, int nv, int threads, bool first, picks & pk) {
+static int TOGETHER = 1;   // pieces of text read side by side (--together)
+
+// reads the text; first time (base empty): keeps the odds. Afterwards: the divergence from them. side: pieces read side by side
+static score read_text(llama_context * ctx, text & t, int batch, int nv, int threads, bool first, picks & pk, int side = TOGETHER) {
 #ifdef PICTURES
     if (!t.looks.empty()) return read_looks(ctx, t, batch, nv, threads, first, pk);
 #endif
     score r; r.piece.resize(t.chunks);
     const int n_ctx = t.ctx; batch = std::min(batch, n_ctx);
-    llama_batch b = llama_batch_init(batch, 0, 1);
+    llama_batch b = llama_batch_init(batch * side, 0, 1);
     const size_t counted = std::count(t.count.begin(), t.count.end(), 1);
     if (first) t.base.resize(counted * nv);
-    size_t before = 0;  // guesses in the pieces already read
-    for (int c = 0; c < t.chunks; c++) {
-        std::vector<int> at;
-        for (int i = 0; i < n_ctx; i++) if (t.count[(size_t) c * n_ctx + i]) at.push_back(i);
-        llama_memory_clear(llama_get_memory(ctx), true);
-        pk.piece(t.name + " " + std::to_string(c) + " ");
-        size_t k = 0;
-        for (int s = 0; s < n_ctx; s += batch) {
-            const int e = std::min(n_ctx, s + batch);
-            b.n_tokens = e - s;
-            const size_t k0 = k;
-            for (int i = s; i < e; i++) {
-                const int j = i - s;
-                b.token[j] = t.ids[(size_t) c * n_ctx + i]; b.pos[j] = i; b.n_seq_id[j] = 1; b.seq_id[j][0] = 0;
-                b.logits[j] = k < at.size() && at[k] == i;
-                if (b.logits[j]) k++;
-            }
-            if (llama_decode(ctx, b)) die("llama_decode failed (card memory? try fewer words: --ctx)");
-            if (k == k0) { llama_synchronize(ctx); continue; }
-            std::vector<const float *> l(k - k0); std::vector<llama_token> next(k - k0);
-            for (size_t q = k0; q < k; q++) { if (!(l[q - k0] = llama_get_logits_ith(ctx, at[q] - s))) die("no odds came back"); next[q - k0] = t.ids[(size_t) c * n_ctx + at[q] + 1]; }
-            weigh(r, t, c, before + k0, l, next, counted, nv, threads, first);
+    struct piece { int c; size_t before, done = 0; std::vector<int> at; };   // before: guesses in the pieces ahead of it
+    size_t before = 0;
+    for (int c0 = 0; c0 < t.chunks; c0 += side) {
+        std::vector<piece> now;
+        for (int c = c0; c < std::min(t.chunks, c0 + side); c++) {
+            piece p; p.c = c; p.before = before;
+            for (int i = 0; i < n_ctx; i++) if (t.count[(size_t) c * n_ctx + i]) p.at.push_back(i);
+            before += p.at.size(); now.push_back(std::move(p));
         }
-        before += at.size();
+        llama_memory_clear(llama_get_memory(ctx), true);
+        // the expert picks of pieces read side by side come piece after piece, as they do one by one: one list for all of them
+        if (c0 % TOGETHER == 0) pk.piece(t.name + " " + std::to_string(c0) + " ");
+        for (int s = 0; s < n_ctx; s += batch) {
+            const int e = std::min(n_ctx, s + batch); bool any = false;
+            std::vector<size_t> k0;
+            b.n_tokens = 0;
+            for (size_t q = 0; q < now.size(); q++) {
+                piece & p = now[q]; k0.push_back(p.done);
+                for (int i = s; i < e; i++) {
+                    const int j = b.n_tokens++;
+                    b.token[j] = t.ids[(size_t) p.c * n_ctx + i]; b.pos[j] = i; b.n_seq_id[j] = 1; b.seq_id[j][0] = (llama_seq_id) q;
+                    b.logits[j] = p.done < p.at.size() && p.at[p.done] == i;
+                    if (b.logits[j]) { p.done++; any = true; }
+                }
+            }
+            if (llama_decode(ctx, b)) die("llama_decode failed (card memory? try fewer words: --ctx, or fewer pieces: --together)");
+            if (!any) { llama_synchronize(ctx); continue; }
+            for (size_t q = 0; q < now.size(); q++) {
+                const piece & p = now[q]; const size_t n = p.done - k0[q]; if (!n) continue;
+                std::vector<const float *> l(n); std::vector<llama_token> next(n);
+                for (size_t x = 0; x < n; x++) {
+                    const int i = p.at[k0[q] + x];
+                    if (!(l[x] = llama_get_logits_ith(ctx, (int) q * (e - s) + i - s))) die("no odds came back");
+                    next[x] = t.ids[(size_t) p.c * n_ctx + i + 1];
+                }
+                weigh(r, t, p.c, p.before + k0[q], l, next, counted, nv, threads, first);
+            }
+        }
     }
     llama_batch_free(b);
     return r;
@@ -649,7 +668,7 @@ int main(int argc, char ** argv) {
         if (a == "--ref") ref = v(); else if (a == "--arms") arms_file = v(); else if (a == "--out") out = v(); else if (a == "--imatrix") imatrix = v(); else if (a == "--cache") cache = v();
         else if (a == "--words") tx.push_back(pair()); else if (a == "--pictures") px.push_back(pair()); else if (a == "--mmproj") mmproj = v();
         else if (a == "--eye-imatrix") eye_im = v(); else if (a == "--eye-sums") sums = v(); else if (a == "--keep-odds") odds = v(); else if (a == "--against") against = v(); else if (a == "--as") as = v(); else if (a == "--answer") said = v(); else if (a == "--most") most = atoi(v().c_str()); else if (a == "--ngl") ngl = atoi(v().c_str()); else if (a == "--base") base = v();
-        else if (a == "--threads") threads = atoi(v().c_str()); else if (a == "--noise") noise = true; else if (a == "--hold") hold = atof(v().c_str()); else if (a == "--cpu") cpu.push_back(v());
+        else if (a == "--threads") threads = atoi(v().c_str()); else if (a == "--noise") noise = true; else if (a == "--together") TOGETHER = std::max(1, atoi(v().c_str())); else if (a == "--hold") hold = atof(v().c_str()); else if (a == "--cpu") cpu.push_back(v());
         else if (a == "--kv") { auto p = pair(); llama_model_kv_override o = {}; o.tag = LLAMA_KV_OVERRIDE_TYPE_INT; snprintf(o.key, sizeof o.key, "%s", p.first.c_str()); o.val_i64 = atoll(p.second.c_str()); kv.push_back(o); }
         else die("what is " + a + "?");
     }
@@ -672,6 +691,11 @@ int main(int argc, char ** argv) {
           arms.back().items.push_back({t, p}); if (p[0] != '@') files.insert(p);
       } }
     std::set<std::string> done; if (!arms_file.empty()) done = mend(out);
+    if (!arms_file.empty()) {   // scores of one sweep are only compared with each other if the texts were read the same way
+        const std::string how = out + ".together"; int was = 1; { std::ifstream f(how); f >> was; if (!f) was = 1; }
+        if (!done.empty() && was != TOGETHER) die(out + " was read with --together " + std::to_string(was) + ": go on with the same");
+        std::ofstream(how) << TOGETHER << "\n";
+    }
 
     llama_log_set([](ggml_log_level l, const char * s, void *) { if (l >= GGML_LOG_LEVEL_WARN && l != GGML_LOG_LEVEL_CONT) fputs(s, stderr); }, nullptr);
     ggml_backend_load_all(); llama_backend_init();
@@ -699,7 +723,8 @@ int main(int argc, char ** argv) {
     }
 #endif
     llama_context_params cp = llama_context_default_params();
-    cp.n_ctx = n_ctx; cp.n_batch = n_ctx; cp.n_ubatch = n_ctx; cp.n_seq_max = 1; cp.n_threads = cp.n_threads_batch = threads; cp.no_perf = true;
+    cp.n_ctx = n_ctx; cp.n_batch = n_ctx; cp.n_ubatch = n_ctx; cp.n_seq_max = 1; if (base.empty() && px.empty() && TOGETHER > 1) { cp.n_seq_max = TOGETHER; cp.n_ctx = cp.n_batch = cp.n_ubatch = n_ctx * TOGETHER; } else TOGETHER = 1;
+    cp.n_threads = cp.n_threads_batch = threads; cp.no_perf = true;
     // tests of single parts are held to the full model's picks, whole plans are not: the two can't share a list
     size_t alone = 0; for (auto & a : arms) alone += a.name.rfind("one|", 0) == 0;
     if (alone && alone != arms.size()) die("single parts and whole plans in one list");
@@ -761,11 +786,11 @@ int main(int argc, char ** argv) {
     printf("part_sweep: the full model read %zu texts in %.1f s\n", texts.size(), now() - t0); fflush(stdout);
 
     FILE * o = fopen(out.c_str(), "a"), * op = fopen((out + ".pieces").c_str(), "a"); if (!o || !op) die("can't write " + out);
-    auto run = [&](llama_context * c, const std::string & name, int batch) {
+    auto run = [&](llama_context * c, const std::string & name, int batch, int side) {
         std::string line; double worst = 0;
         for (auto & t : texts) {
             if (done.count(name + "\t" + t.name)) continue;
-            const double a = now(); score r = read_text(c, t, batch, nv, threads, false, pk);
+            const double a = now(); score r = read_text(c, t, batch, nv, threads, false, pk, side);
             const double mean = r.sum / r.n, se = sqrt(std::max(0.0, r.sq / r.n - mean * mean) / std::max<int64_t>(r.n - 1, 1)); worst = std::max(worst, mean);
             fprintf(o, "%s\t%s\t%.8g\t%.3g\t%.2f\t%lld\t%.1f\n", name.c_str(), t.name.c_str(), mean, se, 100.0 * r.same / r.n, (long long) r.n, now() - a);
             fprintf(op, "%s\t%s\t", name.c_str(), t.name.c_str()); for (double x : r.piece) fprintf(op, "%.6g ", x / r.n);
@@ -777,14 +802,14 @@ int main(int argc, char ** argv) {
     // the same model, the same batches: this must be 0. If not, the odds change from run to run and nothing here can be trusted
     { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the unchanged model is " + std::to_string(r.sum / r.n) + " away from itself in the same batches"); }
     if (noise) {
-        llama_context_params c2 = cp; c2.n_batch = c2.n_ubatch = std::max(32, n_ctx / 4);
+        llama_context_params c2 = cp; c2.n_ctx = n_ctx; c2.n_seq_max = 1; c2.n_batch = c2.n_ubatch = std::max(32, n_ctx / 4);
 #ifdef PICTURES
         // some models read a picture in both directions, which takes all of it at once
         if (eyes) for (auto * c : eyes->cut) for (size_t i = 0; i < mtmd_input_chunks_size(c); i++) { auto * x = mtmd_input_chunks_get(c, i); if (mtmd_decode_use_non_causal(eyes->full, x)) c2.n_batch = c2.n_ubatch = std::max<uint32_t>(c2.n_batch, (uint32_t) mtmd_input_chunk_get_n_tokens(x)); }
 #endif
 
         llama_context * x = llama_init_from_model(m, c2); if (!x) die("no second context for --noise");
-        printf("part_sweep: (again)%s\n", run(x, "(again)", (int) c2.n_batch).c_str()); fflush(stdout); llama_free(x);
+        printf("part_sweep: (again)%s\n", run(x, "(again)", (int) c2.n_batch, 1).c_str()); fflush(stdout); llama_free(x);
     }
     helper h; shop aside(ref);
     for (auto & a : arms) for (auto & t : texts) if (!done.count(a.name + "\t" + t.name)) { h.todo.push_back(&a); break; }
@@ -815,7 +840,7 @@ int main(int argc, char ** argv) {
 #ifdef PICTURES
         if (!a.seen.empty()) eyes->test(a.seen);
 #endif
-        const double s1 = now(); const std::string l = run(ctx, a.name, n_ctx); const double s2 = now();
+        const double s1 = now(); const std::string l = run(ctx, a.name, n_ctx, TOGETHER); const double s2 = now();
 #ifdef PICTURES
         if (!a.seen.empty()) eyes->back();
 #endif
