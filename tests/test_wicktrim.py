@@ -600,6 +600,11 @@ def test_long_chats_share_no_project_and_none_of_their_orders(tmp_path):
     assert 60_000 < sum(len(m["content"]) for m in c["messages"]) < 70_000
 
 
+def test_a_test_text_too_short_to_judge_is_found_before_the_tests():
+    assert make.short((32, 2048), (32, 2048)) is None is make.short((8, 8192), (8, 8192))
+    assert "31 pieces of 2,048 words" in make.short((31, 2048), (32, 2048)) and make.short((64, 1024), (32, 2048))
+
+
 def test_a_model_that_reads_less_far_gets_shorter_pieces(tmp_path):
     assert make.reach((8192, 8), None) == make.reach((8192, 8), 40960) == (8192, 8) and make.reach((8192, 8), 2048) == (2048, 32)
     (tmp_path / "config.json").write_text('{"text_config": {"max_position_embeddings": 4096}}')
