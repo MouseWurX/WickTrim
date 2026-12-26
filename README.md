@@ -234,7 +234,7 @@ Yes. Everything our published files were made with is here:
 - **[Repeat it](docs/reproduce.md)**: run the method on a small model, look up the types in every published file, and see what we got when we made one of them twice (65 minutes on one 80 GB card, $2.27, the same scores).
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
-- **[See all 52 studies](docs/studies.md)**: what worked, what tied and what failed.
+- **[See all 53 studies](docs/studies.md)**: what worked, what tied and what failed.
 
 One part can't be repeated. Some of the text behind our estimate of which parts matter is private, so you can use those numbers but not calculate them again.
 [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).

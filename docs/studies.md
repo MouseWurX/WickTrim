@@ -62,6 +62,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 50 | [Prices from real tests or from a calculation](#50-prices-from-real-tests-or-from-a-calculation) | Qwen3 0.6B | 25 Dec | **better**: with one test a part, 21% less drift than from a simple calculation, and 74% less than Unsloth's files |
 | 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
+| 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 2.4 GB; at 2.7 and 3.0 GB better on average, **worse** on Wikipedia text |
 
 ## 1. Better rounding on trellis codes
 
@@ -1234,6 +1235,30 @@ Three ideas for better prices, on the models and texts of studies 50 and 51.
 - **Make eight files and keep the best.** On 8 short pieces of text the pick looked up to 8% better. On 30 fresh ones it was 0.3% better, within the error.
 
 One dense model and one model with experts, both small. Whether any of this carries over to a large model is unproven in our lab, as we have yet to test. Scores and plans: [`runs/plan-method`](../runs/plan-method).
+
+## 53. Dory2.0, every part tested at every size
+
+The first full use of the method on a model we published: a looped 4B model by NVIDIA. Each of its 468 parts was squeezed alone to every type it can take, 12,632 tests, on six kinds of text at two loops. Three plans came from those tests, each no bigger than Xylolabs' file of the same type name. Then we searched for a better rounding and scored everything on new text: 24 pieces each of five kinds and 60 of tool calls, 134,876 scored words that no plan and no rounding had read.
+
+| file | average KLD | Wikipedia | code | medicine | science | math | tool calls |
+|---|---|---|---|---|---|---|---|
+| **ours, 2.4 GB** | **0.0094** | **0.0134** | **0.0104** | **0.0091** | **0.0099** | **0.0078** | **0.0057** |
+| Xylolabs IQ4_XS, 2.4 GB | 0.0119 | 0.0146 | 0.0141 | 0.0123 | 0.0123 | 0.0114 | 0.0068 |
+| our 2.4 GB plan, ordinary rounding | 0.0124 | 0.0168 | 0.0134 | 0.0126 | 0.0130 | 0.0109 | 0.0081 |
+| ours, 2.7 GB | **0.0047** | 0.0068 | **0.0052** | **0.0046** | **0.0052** | **0.0040** | **0.0025** |
+| Xylolabs Q4_K_M, 2.7 GB | 0.0051 | **0.0058** | 0.0060 | 0.0054 | 0.0057 | 0.0047 | 0.0028 |
+| our 2.7 GB plan, ordinary rounding | 0.0062 | 0.0084 | 0.0067 | 0.0062 | 0.0066 | 0.0057 | 0.0037 |
+| ours, 3.0 GB | **0.00216** | 0.0031 | **0.0024** | **0.0021** | **0.0023** | **0.0019** | **0.0012** |
+| Xylolabs Q5_K_M, 3.0 GB | 0.00221 | **0.0025** | 0.0026 | 0.0024 | 0.0024 | 0.0020 | 0.0013 |
+| our 3.0 GB plan, ordinary rounding | 0.0029 | 0.0040 | 0.0031 | 0.0029 | 0.0029 | 0.0026 | 0.0019 |
+
+- **Rounding did the work.** It took 24 to 25% off each plan's error. With ordinary rounding, all three plans were behind Xylolabs' finished files.
+- **Wikipedia text is a loss at 2.7 and 3.0 GB**, by 17 and 26%. By our own rule, a file must be no worse on any text, so those two are losses. We published them with the loss on the page.
+- **Seven other makers:** none of their 14 files near these sizes was closer than ours on any of the six texts. The closest had 16% more error on average.
+- **Speed** on one A40: 105, 99 and 100% of Xylolabs' files.
+- We have not tested real tasks, long chats, home cards or other loop counts.
+
+The tests, plans and scores, and a script that makes the three plans again: [`runs/dory2`](../runs/dory2).
 
 ## Tried, with no result
 
