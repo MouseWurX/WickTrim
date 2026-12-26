@@ -52,7 +52,11 @@ find_nvcc() {   # some images have it, but not on the path
 }
 
 build_llama() {
-  local kind=cpu flags=""
+  local kind=cpu flags="" jobs mem
+  # a rented machine names all cores of the computer it is on. One job needs up to 2 GB of memory
+  read -r jobs mem < <(python3 "$HOME_DIR/WickTrim/src/wicktrim/scripts/cores.py")
+  [ "${mem:-0}" -gt 0 ] && [ "$jobs" -gt $((mem / 2)) ] && jobs=$((mem / 2 > 0 ? mem / 2 : 1))
+  jobs=${jobs:-2}
   if has_card; then
     find_nvcc || die "there is an NVIDIA card but no CUDA compiler (nvcc). Rent an image that has it: on RunPod any runpod/pytorch image, elsewhere a pytorch/pytorch image whose name ends in -devel. On your own computer, install the CUDA toolkit."
     kind=cuda; flags="-DGGML_CUDA=ON"
@@ -62,7 +66,7 @@ build_llama() {
   rm -f "$HOME_DIR/llama.built"
   fetch "$LLAMA_FROM" "$LLAMA_REF" "$HOME_DIR/llama.cpp" || die "couldn't get llama.cpp"
   { cmake -S "$HOME_DIR/llama.cpp" -B "$HOME_DIR/llama.cpp/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF $flags &&
-    cmake --build "$HOME_DIR/llama.cpp/build" --config Release -j "$(nproc)" --target llama-quantize llama-imatrix llama-perplexity llama-bench llama-completion llama-server mtmd; } </dev/null >"$HOME_DIR/llama-build.log" 2>&1 ||
+    cmake --build "$HOME_DIR/llama.cpp/build" --config Release -j "$jobs" --target llama-quantize llama-imatrix llama-perplexity llama-bench llama-completion llama-server mtmd; } </dev/null >"$HOME_DIR/llama-build.log" 2>&1 ||
     { tail -15 "$HOME_DIR/llama-build.log"; die "llama.cpp didn't build. The whole log is $HOME_DIR/llama-build.log"; }
   echo "$LLAMA_REF $kind" >"$HOME_DIR/llama.built"
 }
@@ -155,6 +159,7 @@ main() {
   build_llama
   python_side
   say "everything is in $HOME_DIR. The run's own log is $OUT.log"
+  code=$(python3 "$HOME_DIR/WickTrim/src/wicktrim/scripts/cores.py") && code=${code%% *} && [ -n "$code" ] && export OMP_NUM_THREADS="$code" LLAMA_ARG_THREADS="$code"
   "$VENV/bin/wicktrim" make "$MODEL" --out "$OUT" --llama "$HOME_DIR/llama.cpp" ${more[@]+"${more[@]}"} </dev/null >"$OUT.log" 2>&1 &
   local run=$!
   trap 'kill $run 2>/dev/null; wait $run; say "stopped. The same line goes on from here"; exit 130' INT TERM

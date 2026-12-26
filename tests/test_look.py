@@ -8,6 +8,7 @@ import urllib.error
 import pytest
 
 from wicktrim import cli, limit, look, make, rivals, save
+from wicktrim.scripts import cores
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = 'TEXT_MODEL_MAP: dict[str, str] = {\n    "Qwen3ForCausalLM": "qwen",\n    "Llama": "llama",\n}\n\nMMPROJ_MODEL_MAP: dict[str, str] = {\n    "Eye": "eye",\n}\n'
@@ -122,6 +123,11 @@ def test_rivals_are_of_one_size_and_of_different_makers():
     assert rivals.pick(F, 5000) == []
 
 
+def test_the_size_is_that_of_others_files_of_the_same_type():
+    F = [("a/m", 9, "m.IQ4_XS.gguf", 450), ("b/m", 8, "m-IQ4_XS.gguf", 368), ("c/m", 7, "m-Q4_K_S.gguf", 340)]
+    assert rivals.size_of(F, 335, "IQ4_XS") == 368 and rivals.size_of(F, 900, "IQ4_XS") == 900
+
+
 def test_a_run_that_goes_on_has_the_same_rivals(tmp_path):
     def fetch(url, token=None):
         return json.dumps([{"path": "M-IQ4_XS.gguf", "size": 562500000}, {"path": "mmproj.gguf", "size": 562500000}] if "/tree/" in url else [{"id": "a/M-GGUF", "downloads": 3}, {"id": "a/M-WickTrim-GGUF"}]).encode()
@@ -144,6 +150,14 @@ def test_a_found_file_of_another_model_is_left_out(monkeypatch):
     monkeypatch.setattr(make, "tensors", lambda f: ours if f == "good" else {n: ("Q4_K", 1, [32, 64]) for n in ours})
     said = []
     assert make.only_of(ours, ["bad", "good"], said.append) == ["good"] and "another shape" in said[0]
+
+
+def test_a_rented_part_of_a_computer_is_not_the_whole_computer(tmp_path):
+    (tmp_path / "cpu.max").write_text("100000 100000\n"), (tmp_path / "memory.max").write_text("5000000\n")
+    assert cores.cores(str(tmp_path)) == 1 and cores.memory(str(tmp_path)) in (5000000, None)
+    whole = cores.cores(str(tmp_path / "none"))
+    (tmp_path / "cpu.max").write_text("max 100000\n"), (tmp_path / "memory.max").write_text("max\n")
+    assert cores.cores(str(tmp_path)) == whole >= 1
 
 
 sh = pytest.mark.skipif(os.name == "nt" or not shutil.which("bash"), reason="a Linux script")

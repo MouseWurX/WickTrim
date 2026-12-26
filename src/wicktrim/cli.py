@@ -55,7 +55,8 @@ def look(a):
     print("\n".join(l.words(info, a.model, l.default_size(info["weights"]), machines)))
     if a.here and not info["no"]:
         import shutil
-        gone = l.room(info, l.cards_here(), l.ram_here(), shutil.disk_usage(a.here).free)
+        from .scripts.cores import memory
+        gone = l.room(info, l.cards_here(), memory(), shutil.disk_usage(a.here).free)
         print("This computer is big enough." if not gone else "This computer is too small:\n" + "\n".join(f"  - {x}" for x in gone))
         return 3 if gone else 0
     return 3 if info["no"] else 0

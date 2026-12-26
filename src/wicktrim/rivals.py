@@ -10,6 +10,7 @@ from .llama import parse_size
 
 MOST = 3          # files to beat, one from each maker
 NEAR = 0.05       # how far their size may be from the one asked for. A size in GB is a limit: then only under it
+FAR = 0.15        # how far a file of the type asked for may be from what its bits foretell
 SAME = 0.009      # and from each other: `make` wants 1%
 WORDS = re.compile(r"gguf|i1|imatrix|gsq|rco|quants?|quantized|ud|(i?q|tq|mxfp|bf|f)\d.*|k|m|s|l|xl|xs|xxs|\d", re.I)   # what a maker adds to a model's name without changing the model
 # bits a weight of llama.cpp's own recipes, about, to know which files to look at
@@ -25,6 +26,12 @@ def same_model(repo, model):
         return False
     rest = name[len(base):]
     return not rest or rest[0] in "-_." and all(WORDS.fullmatch(w) for w in re.split(r"[-_.]", rest) if w)
+
+
+def size_of(files, goal, kind):
+    """the size to look at: that of the others' own files of this type, if there are any. The smallest, because some makers store the word embeddings twice"""
+    named = [f[3] for f in files if re.search(rf"(^|[-_.]){kind}[-_.]", f[2], re.I) and abs(f[3] / goal - 1) <= FAR]
+    return min(named, default=goal)
 
 
 def pick(files, goal, most_bytes=None):
@@ -64,7 +71,8 @@ def find(model, size, weights, work, token=None, fetch=get, say=print, download=
             picked = json.load(f)
     else:
         kind, most = parse_size(size)
-        picked = [[r, n] for r, _, n, _ in pick(listed(model, token, fetch), most or weights * BITS[kind] / 8, most)]
+        files = listed(model, token, fetch)
+        picked = [[r, n] for r, _, n, _ in pick(files, most or size_of(files, weights * BITS[kind] / 8, kind), most)]
         os.makedirs(work, exist_ok=True)
         with open(note, "w", encoding="utf-8") as f:
             json.dump(picked, f)

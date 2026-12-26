@@ -10,6 +10,7 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Read | `imatrix_gaps.py` | the full GGUF and its importance matrix | the weights it does not cover |
 | Words | `words.py` | the model's tokenizer, the texts | the texts cut in pieces, inside the model's own chat turn |
 | Sweep | `part_sweep.py`, `part_read.py`, `part_sweep.cpp` | the full GGUF, its importance matrix, the cut texts | the measured cost of every part alone at every size, a count of what is tested, and prices; or a stop |
+| All | `cores.py` | nothing | how many cores and how much memory are ours, on a machine that is rented in part |
 | Several cards | `side_by_side.py` | the list of tests, or the rounding, and the command for one card | the same scores and the same file, from all cards at once. Also over several computers, and a table of time and cost beforehand |
 | Plan | `plain_plan.py` | the complete sweep and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
 | Gate | `plan_gate.py` | the sweep, the plan, the rivals' finished files, text nothing was planned on | leave to round, or a stop before the expensive part |

@@ -97,10 +97,15 @@ def pytorch_knows(kind):
     return kind in CONFIG_MAPPING_NAMES or kind in OWN
 
 
+def is_tied(config):
+    """is the output layer the word embeddings? Some makers put it in their files all the same (Qwen3 0.6B)"""
+    return config.get("tie_word_embeddings", (config.get("text_config") or {}).get("tie_word_embeddings", False))
+
+
 def parts(config, W):
     """{part: row width}: what a run would squeeze, about. In a GGUF the experts of a layer are one part, and an output layer that is a copy of the word
     embeddings is not there"""
-    tied = config.get("tie_word_embeddings", (config.get("text_config") or {}).get("tie_word_embeddings", False))
+    tied = is_tied(config)
     out = {}
     for n, (kind, shape) in W.items():
         shape = [x for x in shape if x > 1]
@@ -115,7 +120,7 @@ def look(config, W, designs, knows=pytorch_knows):
     kind = config.get("model_type", "?")
     names = [x for c in (config, config.get("text_config") or {}) for x in (c.get("architectures") or [])[:1]]   # a model that can see may name its text part apart
     design = names[0] if names else "?"
-    weights = sum(prod(s) for _, s in W.values())
+    weights = sum(prod(s) for n, (_, s) in W.items() if not (is_tied(config) and n.startswith("lm_head")))   # those that a GGUF holds
     size = sum(prod(s) * FLOAT[t] for t, s in W.values() if t in FLOAT)
     P = parts(config, W)
     eye = any(k in config for k in SIGHT) or any(LOOKS.search(n) for n in W)
@@ -192,13 +197,6 @@ def cards_here():
     except (OSError, subprocess.TimeoutExpired):
         return []
     return [int(x) * 2 ** 20 for x in r.stdout.split()] if r.returncode == 0 and re.fullmatch(r"[\d\s]+", r.stdout) else []
-
-
-def ram_here():
-    try:
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    except (ValueError, OSError, AttributeError):
-        return None
 
 
 def model(name, llama=None, token=None, fetch=get):

@@ -15,6 +15,7 @@ from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
 from .scripts.bits_pick import clean_ladder
+from .scripts.cores import cores
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -207,7 +208,7 @@ def make(a, say=print, tell=None):
     if prompts:
         ll["llama-server"]
     ctx, chunks, (tctx, tchunks), (_, pchunks) = 2048, 128, JUDGE, PROBE
-    step, jobs = Steps(work, say, tell), os.cpu_count() or 4
+    step, jobs = Steps(work, say, tell), cores()
     tell_all, warnings = step.tell, []
 
     def warn(what):
