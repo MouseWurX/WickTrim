@@ -67,14 +67,16 @@ build_llama() {
 }
 
 python_side() {
-  [ -x "$VENV/bin/python" ] || python3 -m venv "$VENV" || die "couldn't make a Python environment in $VENV"
+  local own=""
+  python3 -c 'import torch' 2>/dev/null && own="--system-site-packages"   # the image has a PyTorch that fits its card: use that one
+  [ -x "$VENV/bin/python" ] || python3 -m venv $own "$VENV" || die "couldn't make a Python environment in $VENV"
   if ! "$VENV/bin/python" -c 'import torch' 2>/dev/null; then
     say "installing PyTorch"
     if has_card; then "$VENV/bin/pip" install -q torch </dev/null; else "$VENV/bin/pip" install -q torch --index-url https://download.pytorch.org/whl/cpu </dev/null; fi || die "couldn't install PyTorch"
   fi
   "$VENV/bin/pip" install -q "$HOME_DIR/WickTrim" "$HOME_DIR/llama.cpp/gguf-py" </dev/null || die "couldn't install WickTrim"
   if has_card && ! "$VENV/bin/python" -c 'import sys, torch; sys.exit(not torch.cuda.is_available())'; then
-    die "PyTorch can't use this machine's card. Its driver may be too old for the newest PyTorch: rent a machine with a newer driver (CUDA 12.8 or later)."
+    die "PyTorch can't use this machine's card. Its driver may be too old for the newest PyTorch: use an image that comes with PyTorch, or a machine with a newer driver."
   fi
 }
 
