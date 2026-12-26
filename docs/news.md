@@ -1,5 +1,7 @@
 # News
 
+- **26 December 2026.** The program's first whole model on all seven kinds of text: Qwen3 0.6B at 346 MB, 33,096 readings. The finished file drifts 43% less than llama.cpp's own planner's, from 35% on Wikipedia to 52% on long chats, and beats six files from other makers by more. It writes at 77% to 86% of the speed of the three fastest files, under our bar of 90%.
+  One small model ([study 53](studies.md#53-the-program-on-all-seven-kinds-of-text)).
 - **25 December 2026.** One rule for winning, in one place: a plan has to win clearly overall and may not be worse on any text. Before, it had to be 2% ahead on every single text ([the rule](method.md#the-rule-for-winning)).
 - **25 December 2026.** The program's first whole model since every part is tested: Qwen3 0.6B at 346 MB, 9,456 readings. The finished file drifts 39% less than llama.cpp's own planner's on Wikipedia and 42% less on code, and beats six files from other makers by more. It writes 10% slower than the fastest
   of them. Two texts, one small model ([study 49](studies.md#49-the-program-start-to-finish-on-a-whole-small-model)).

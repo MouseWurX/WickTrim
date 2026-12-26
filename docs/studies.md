@@ -2,7 +2,7 @@
 
 All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
-names the result file behind it. Studies 14, 25 and 36 were made with the program in this repository, study 49 with its next version ([a draft](https://github.com/MouseWurX/WickTrim/pull/24)), and
+names the result file behind it. Studies 14, 25 and 36 were made with the program in this repository, studies 49 and 53 with later versions of it, and
 studies 50 to 52 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
 
 KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
@@ -62,6 +62,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 50 | [Prices from real tests or from a calculation](#50-prices-from-real-tests-or-from-a-calculation) | Qwen3 0.6B | 25 Dec | **better**: with one test a part, 21% less drift than from a simple calculation, and 74% less than Unsloth's files |
 | 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
+| 53 | [The program on all seven kinds of text](#53-the-program-on-all-seven-kinds-of-text) | Qwen3 0.6B | 26 Dec | **better**: 43% less drift than llama.cpp's own planner at 346 MB, 35% to 52% by text, 16% before our rounding. It writes at 77% to 86% of the speed of the three fastest files, under our bar of 90%. Not published |
 
 ## 1. Better rounding on trellis codes
 
@@ -1234,6 +1235,34 @@ Three ideas for better prices, on the models and texts of studies 50 and 51.
 - **Make eight files and keep the best.** On 8 short pieces of text the pick looked up to 8% better. On 30 fresh ones it was 0.3% better, within the error.
 
 One dense model and one model with experts, both small. Whether any of this carries over to a large model is unproven in our lab, as we have yet to test. Scores and plans: [`runs/plan-method`](../runs/plan-method).
+
+## 53. The program on all seven kinds of text
+
+*25 and 26 December 2026.* Study 49 again, now with every kind of text the program reads: Wikipedia, code, medicine, science, math, tool calls and long chats. The same model, Qwen3 0.6B, at the same 346 MB, against the same rivals. All 197 parts were tested alone at 24 types on all seven,
+33,096 readings, on a home graphics card in 1 hour 41 minutes. The rest ran on four processor cores. KL divergence from the full model, on 32 pieces of 2,048 tokens a text (long chats: 8 pieces of 8,192), inside the model's own chat turn. Lower is closer. No price or plan was made on these pieces.
+
+| File | Size | Wikipedia | Code | Medicine | Science | Math | Tool calls | Long chats |
+|---|---|---|---|---|---|---|---|---|
+| **Ours, with our rounding** | 345.9 MB | **0.0519** | **0.0351** | **0.0396** | **0.0396** | **0.0264** | **0.0130** | **0.0295** |
+| Ours, ordinary rounding | 345.9 MB | 0.0711 | 0.0495 | 0.0565 | 0.0560 | 0.0386 | 0.0218 | 0.0465 |
+| llama.cpp's own planner | 345.9 MB | 0.0800 | 0.0594 | 0.0654 | 0.0657 | 0.0448 | 0.0263 | 0.0615 |
+| Unsloth Q3_K_M | 347.1 MB | 0.2283 | 0.1775 | 0.1783 | 0.1827 | 0.1368 | 0.0816 | 0.1782 |
+| llama.cpp's stock IQ3_M | 336.0 MB | 0.2476 | 0.1744 | 0.1986 | 0.2003 | 0.1433 | 0.0786 | 0.1783 |
+| bartowski IQ3_XXS | 345.9 MB | 0.6941 | 0.5807 | 0.6157 | 0.6414 | 0.4231 | 0.2563 | 0.5540 |
+| mradermacher i1-IQ3_XXS | 345.9 MB | 0.6985 | 0.5921 | 0.6306 | 0.6750 | 0.4300 | 0.2639 | 0.5393 |
+| bartowski Q2_K | 347.3 MB | 0.8787 | 0.8214 | 0.7894 | 0.7712 | 0.6073 | 0.3571 | 0.7176 |
+| mradermacher i1-Q2_K | 347.3 MB | 0.8852 | 0.8369 | 0.7819 | 0.7631 | 0.6046 | 0.3409 | 0.7425 |
+| mradermacher Q2_K | 347.3 MB | 3.1067 | 2.7815 | 2.7342 | 2.7133 | 2.3299 | 1.4017 | 2.5787 |
+
+- **It won on all seven texts before any rounding**: 16% less drift overall than llama.cpp's own planner, the closest rival, from 11% on Wikipedia to 24% on long chats. Against Unsloth's file it is 71% less, against the other five over 90%.
+- **Our rounding took off another 27% to 40%**, so the finished file drifts 43% less overall than llama.cpp's planner's, from 35% on Wikipedia to 52% on long chats. That planner's file has ordinary rounding, so only the first lead is the plan's.
+- **On Wikipedia and code the finished file is 5% and 4% further off than study 49's** (0.0519 against 0.0492, 0.0351 against 0.0339). The plans are level there, so it comes from the rounding, probably because that now learns from seven kinds of text and not two.
+- **It isn't fast enough for our own bar**, 90% of the speed of every file. On four processor cores it writes 34.9 tokens a second: 86% of Unsloth's file, 82% of bartowski's Q2_K and 77% of mradermacher's i1-Q2_K, so the program's verdict was "slower". It is level with llama.cpp's planner's file (33.8). The timings on this rented cloud computer jump about, 31 to 37 for our own file. The six quickest files timed again, six rounds each, put ours at 81% to 92% of the faster ones (medians).
+- **The parts added up a little less well than on two texts.** Four whole layouts came out at 0.90 to 1.07 times the sum of their parts, and the plan's own whole model at 0.90 (0.81 on code, 0.97 on science).
+- **Reading five more texts changed 40 of the 197 parts**, and cost next to nothing on the first two: 0.0711 on Wikipedia against study 49's 0.0705, 0.0495 on code against 0.0496. Study 49's plan was not read on the other five, so this doesn't show how much they helped.
+- **The cloud computer was swapped for another one part way.** Its processor lacks some instructions of the first, so llama.cpp's compute library was built again for it. On the first half of the long chats our unrounded file read 1% to 2% lower there. Scores in one row can come from both, so leads of that size would mean nothing here. The leads above are far bigger.
+- **What it doesn't show.** One small model at one size. The Wikipedia and code pieces are the ones that also judged study 49. This is closeness, not jobs.
+- Plan, scores and report: [`runs/qwen06-seven`](../runs/qwen06-seven).
 
 ## Tried, with no result
 
