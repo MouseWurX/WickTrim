@@ -7,7 +7,7 @@ import urllib.error
 
 import pytest
 
-from wicktrim import limit, look, save
+from wicktrim import cli, limit, look, rivals, save
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = 'TEXT_MODEL_MAP: dict[str, str] = {\n    "Qwen3ForCausalLM": "qwen",\n    "Llama": "llama",\n}\n\nMMPROJ_MODEL_MAP: dict[str, str] = {\n    "Eye": "eye",\n}\n'
@@ -108,6 +108,37 @@ def test_only_finished_files_are_saved(tmp_path):
         save.place("https://huggingface.co/me/m")
 
 
+@pytest.mark.parametrize("page,yes", [("bartowski/Qwen_Qwen3-4B-GGUF", True), ("m/Qwen3-4B-i1-GGUF", True), ("ISTA-DASLab/Qwen3-4B-GGUF-GSQ", True), ("a/Qwen3-4B-Q4_K_M-GGUF", True), ("a/Qwen3-4B-Uncensored-GGUF", False),
+                                      ("a/Parable-Qwen3-4B-GGUF", False), ("a/Qwen3-4B-128K-GGUF", False), ("a/Qwen3-4B-qat-GGUF", False), ("a/Qwen3-4Bx-GGUF", False)])
+def test_a_fine_tune_is_no_rival(page, yes):
+    assert rivals.same_model(page, "Qwen/Qwen3-4B") == yes
+
+
+def test_rivals_are_of_one_size_and_of_different_makers():
+    F = [("a/m", 9, "x", 1000), ("a/m", 9, "y", 1002), ("b/m", 8, "x", 1005), ("c/m", 7, "x", 960), ("d/m", 6, "x", 1100), ("e/m", 5, "x", 1008), ("f/m", 4, "x", 1008)]
+    got = rivals.pick(F, 1000)
+    assert [f[0] for f in got] == ["a/m", "b/m", "e/m"] and max(f[3] for f in got) <= 1.01 * min(f[3] for f in got)
+    assert all(f[3] <= 1000 for f in rivals.pick(F, 1000, most_bytes=1000))   # a size in GB is a limit
+    assert rivals.pick(F, 5000) == []
+
+
+def test_a_run_that_goes_on_has_the_same_rivals(tmp_path):
+    def fetch(url, token=None):
+        return json.dumps([{"path": "M-IQ4_XS.gguf", "size": 562500000}, {"path": "mmproj.gguf", "size": 562500000}] if "/tree/" in url else [{"id": "a/M-GGUF", "downloads": 3}, {"id": "a/M-WickTrim-GGUF"}]).encode()
+    took = lambda r, n, to: (r, n)
+    assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=fetch, download=took, say=lambda *_: None) == [("a/M-GGUF", "M-IQ4_XS.gguf")]
+    assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=None, download=took, say=lambda *_: None) == [("a/M-GGUF", "M-IQ4_XS.gguf")]
+
+
+def test_files_that_are_found_go_in_as_if_they_were_named(monkeypatch, tmp_path):
+    monkeypatch.setattr(look, "model", lambda *_: {"weights": 1e9, "sees": False})
+    monkeypatch.setattr(rivals, "find", lambda model, size, *_, **__: [f"{size}.gguf"])
+    monkeypatch.setattr(cli, "run", lambda a, info: got.append((a.size, a.beat)) or 0)
+    got = []
+    cli.main(["make", "o/M", "--out", str(tmp_path), "--beat", "find"]), cli.main(["make", "o/M", "--out", str(tmp_path), "--beat", "find", "--size", "3"])
+    assert got == [(None, ["4.gguf"]), (None, ["3.gguf"])]
+
+
 sh = pytest.mark.skipif(os.name == "nt" or not shutil.which("bash"), reason="a Linux script")
 
 
@@ -134,7 +165,7 @@ def start(tmp_path, *args, code=0, **env):
 def test_the_line_runs_the_program_with_what_it_was_given(tmp_path):
     code, said, calls = start(tmp_path, "a/My-Model", "--size", "14GB")
     assert code == 0, said
-    assert f"wicktrim make a/My-Model --out {tmp_path}/me/wicktrim/My-Model --llama {tmp_path}/me/wicktrim/llama.cpp --size 14GB" in calls
+    assert f"wicktrim make a/My-Model --out {tmp_path}/me/wicktrim/My-Model --llama {tmp_path}/me/wicktrim/llama.cpp --size 14GB --beat find" in calls
     assert "stop" not in calls
 
 

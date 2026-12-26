@@ -109,13 +109,14 @@ hold() { if [ "$$" = 1 ] || [ "$PPID" = 1 ]; then sleep infinity; fi; }
 
 main() {
   MODEL="" STAY=0 SAVED=0 LOOK=0 HOME_DIR="" RENTED=0
-  local more=() saves=0 code
+  local more=() saves=0 beats=0 code
   while [ $# -gt 0 ]; do
     case "$1" in
       --stay-on) STAY=1 ;;
       --look) LOOK=1 ;;
       --folder) [ $# -gt 1 ] || die "--folder wants a folder"; HOME_DIR=$2; shift ;;
       --out | --llama) die "$1 is set by this script. Use --folder for the place of everything" ;;
+      --beat | --beat=*) beats=1; more+=("$1") ;;
       --save | --save=*) saves=1; more+=("$1") ;;
       *) if [ -z "$MODEL" ] && [ "${1#-}" = "$1" ]; then MODEL=$1; else more+=("$1"); fi ;;
     esac
@@ -124,6 +125,7 @@ main() {
   [ -n "$MODEL" ] || die "name a model, like Qwen/Qwen3-0.6B"
   [ -n "$HOME_DIR" ] || { if [ -d /workspace ] && [ -w /workspace ]; then HOME_DIR=/workspace/wicktrim; else HOME_DIR=$HOME/wicktrim; fi; }
   mkdir -p "$HOME_DIR" && HOME_DIR=$(cd "$HOME_DIR" && pwd) || die "can't write to $HOME_DIR"
+  [ $beats = 1 ] || more+=(--beat find)   # the best files that others have made of this model, near its size
   VENV=$HOME_DIR/python
   OUT=$HOME_DIR/$(basename "$MODEL" | tr -c 'A-Za-z0-9._\n-' '-')
   if [ -n "${HF_JOB_DISK_GB:-}" ] && [ $saves = 0 ] && [ $LOOK = 0 ]; then

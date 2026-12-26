@@ -130,6 +130,8 @@ You rent on your own account. We never see your account or your keys. The first 
 
 When it is done, the script switches a RunPod or Vast.ai machine off, unless the file would be lost by that. `--stay-on` leaves it running. A machine that is switched off still costs a little for its disk: delete it once you have your file.
 
+It looks for up to three files of about the same size from other makers on Hugging Face, and yours has to beat them. `--beat` names your own choice.
+
 `--max-hours 5` sets a limit. Once the first real tests are timed, the run says how long the rest of them will take, and stops there if it is over the limit. Add `--price 0.40`, what the machine costs an hour, to see it in dollars. `--save yourname/my-model` copies the
 finished file to a private Hugging Face page of yours; it needs your token in `HF_TOKEN`.
 
@@ -207,6 +209,7 @@ through a finished file.
 | `wicktrim check` | says what this computer is missing, and how big a model fits |
 | `wicktrim make MODEL --size SIZE --out FOLDER` | makes the file and its report. `MODEL` is a Hugging Face name or a folder with the original weights |
 | `wicktrim make MODEL --beat FILE.gguf --out FOLDER` | the same, at the size of another maker's file, which yours has to beat |
+| `wicktrim make MODEL --beat find --out FOLDER` | looks for up to three files to beat on Hugging Face, near `--size`, one from each maker |
 | `wicktrim make MODEL --beat FILE.gguf --beat-eye MMPROJ.gguf --out FOLDER` | the same for a model that can see. The size is that of both files, and you get two: the model and its `mmproj` picture reader |
 | `wicktrim look MODEL` | says what a run would need, from the first bytes of the model's files. Free |
 | `wicktrim compare FULL.gguf A.gguf B.gguf` | measures how close any GGUF files are to the full model |

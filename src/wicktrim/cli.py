@@ -68,11 +68,21 @@ def make(a):
     if where:
         from huggingface_hub import HfApi
         save.ready(where, api := HfApi())
-    if not a.size and not a.beat:
+    search = a.beat == ["find"]
+    if not a.size and not a.beat or search:
         from . import look as l
-        a.size = l.default_size(l.model(a.model, a.llama or os.environ.get("LLAMA_CPP"), os.environ.get("HF_TOKEN"))["weights"])
+        seen = l.model(a.model, a.llama or os.environ.get("LLAMA_CPP"), os.environ.get("HF_TOKEN"))
+    if not a.size and (not a.beat or search):
+        a.size = l.default_size(seen["weights"])
         if not a.progress:
             print(f"size: {a.size}{' bits' if len(a.size) == 1 else ''}, picked for you. --size sets another")
+    if search:
+        from . import rivals
+        a.beat, say = None, (lambda *_: None) if a.progress else print
+        if os.path.isdir(a.model) or seen["sees"]:   # which picture reader goes with a file can't be told from its page
+            say("looking for files to beat works for models on Hugging Face that can't see. Only llama.cpp's own files are there to beat. Name others with --beat")
+        elif found := rivals.find(a.model, a.size, seen["weights"], os.path.join(os.path.abspath(a.out), "work"), os.environ.get("HF_TOKEN"), say=say):
+            a.beat, a.size = found, None
     info = {}
     code = run(a, info)
     if where and info:
@@ -161,7 +171,7 @@ def main(argv=None):
     m.add_argument("--out", required=True, help="folder for the file and its report")
     m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and those answers count as much as each public text when every part is tested and priced. The rounding is fitted to them too")
     m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt, the same three for code, medicine, science and math, and tools-train.json, long-train.json and so on, to use other text or work offline")
-    m.add_argument("--beat", metavar="FILE.gguf", nargs="+", help="other makers' files of this model, all of one size, that yours has to beat, besides llama.cpp's own. Yours gets the same size. The run stops before the rounding if its plan does not beat it")
+    m.add_argument("--beat", metavar="FILE.gguf", nargs="+", help="other makers' files of this model, all of one size, that yours has to beat, besides llama.cpp's own. Yours gets the same size. The run stops before the rounding if its plan does not beat it. The word find in place of files looks for up to three on Hugging Face, near --size")
     m.add_argument("--beat-eye", metavar="MMPROJ.gguf", nargs="+", help="for a model that can see: the picture reader (mmproj) that goes with each file in --beat, in the same order. They count for the size. Without this, those files are read with the full 16-bit one")
     m.add_argument("--max-hours", type=float, help="stop after this many hours, or sooner if the first tests show that it can't be done in that time. What is done is kept")
     m.add_argument("--price", type=float, metavar="DOLLARS", help="what this computer costs an hour, to say what the run will cost")
@@ -174,9 +184,9 @@ def main(argv=None):
     for x in (c, m):
         x.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)   # one line of JSON for each thing that happens, for the desktop app
     a = p.parse_args(argv)
-    if a.fn is make and a.beat_eye and not a.beat:
+    if a.fn is make and a.beat_eye and (not a.beat or a.beat == ["find"]):
         m.error("--beat-eye goes with --beat")
-    if a.fn is make and a.size and a.beat:
+    if a.fn is make and a.size and a.beat and a.beat != ["find"]:
         m.error("give --size or --beat, not both: the file to beat sets the size")
     from . import core
     core.stop_on_signals()
