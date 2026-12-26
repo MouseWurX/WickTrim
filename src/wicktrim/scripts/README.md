@@ -28,6 +28,8 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
 | `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |
 | `gguf_mix.py` | swaps parts between files |
+| `rival_gguf.py` | reads a finished GGUF a matrix at a time, from disk or a link, without fetching the whole file |
+| `write_gguf.py` | writes a GGUF from finished matrices, one at a time, without ever making the full-size file. Same bytes as llama-quantize: checked on a 0.6 GB stand-in of Hy4.1 flash with four types (llama.cpp d5805a31), identical once `--file-type` names the type it was asked for |
 | `goal_chats.py`, `ultra_jobs.py`, `calib_text.py` | has the model answer jobs, and turns the chats into a text with its own words marked |
 | `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
 | `ll_parse_special.sh` | makes our engine's measuring tools read chat markers |

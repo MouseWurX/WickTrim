@@ -35,7 +35,7 @@ import words  # noqa: E402
 
 NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
 # the types iq_round.py works on
-ROUNDS = ("IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K")
+ROUNDS = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K")
 STOP = 3
 # what it takes to beat a rival's file is in keep_rule.py. None of these is a setting
 GAIN = 0.02  # how much the rounding must take off on three layers, on every text
