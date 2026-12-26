@@ -213,6 +213,8 @@ def make(a, say=print, tell=None):
     step.tell(steps=steps(False))
 
     # the model
+    if not os.path.isdir((step.done.get("get the model") or {}).get("result") or ""):   # saved work that was carried to another machine without the model
+        step.done.pop("get the model", None)
     hf = step("get the model", [a.model], [], lambda: get_model(a.model, work))
     mem, size = cards(), weight_bytes(hf)
     if not size:
