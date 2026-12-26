@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
 authors = [{ name = "MouseWurX" }]
-dependencies = ["torch>=2.5", "transformers>=5", "accelerate", "numpy", "safetensors", "sentencepiece", "protobuf", "huggingface-hub"]
+dependencies = ["torch>=2.5", "transformers>=5", "accelerate", "numpy", "safetensors", "sentencepiece", "protobuf", "huggingface-hub", "pyarrow"]
 
 [project.optional-dependencies]
 test = ["pytest"]
@@ -25,7 +25,7 @@ Source = "https://github.com/MouseWurX/WickTrim"
 where = ["src"]
 
 [tool.setuptools.package-data]
-wicktrim = ["scripts/*.py", "scripts/*.sh"]
+wicktrim = ["scripts/*.py", "scripts/*.sh", "scripts/*.cpp", "pictures/*/*.png"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

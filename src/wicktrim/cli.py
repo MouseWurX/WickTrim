@@ -29,6 +29,8 @@ def check(a):
         f"Not found: {', '.join(ll.missing())}. Get and build it (with an NVIDIA card, add -DGGML_CUDA=ON to the second line):",
         *steps, "Then choose its folder below." if a.progress else "Then name its folder with --llama."]))
     row(bool(core.folder()), "WickTrim's own scripts")
+    gone = ll.compiler_missing()
+    row(not gone, "a C++ compiler (g++) and llama.cpp's source, to test every part of the model", gone or "")
     if importlib.util.find_spec("torch"):
         from .make import cards, ram
         mem = cards()
@@ -108,13 +110,12 @@ def main(argv=None):
     c = s.add_parser("check", help="see whether this computer has what a run needs"); c.add_argument("--llama", **llama); c.set_defaults(fn=check)
     m = s.add_parser("make", help="make a file from a Hugging Face model")
     m.add_argument("model", help="a Hugging Face name (Qwen/Qwen3-0.6B) or a folder with the original weights")
-    m.add_argument("--size", required=True, help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS)")
+    m.add_argument("--size", help="bits (2, 3, 4, 5, 6), a file size (14GB) or a llama.cpp type (IQ3_XXS). Leave it out with --beat")
     m.add_argument("--out", required=True, help="folder for the file and its report")
-    m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and the file is fitted to those answers")
-    m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt and the same three for code, to use other text or work offline")
-    m.add_argument("--beat", metavar="FILE.gguf", help="another file of this model that yours has to beat: the run stops before the slow part if its plan would not (default: llama.cpp's own best at the same size)")
-    m.add_argument("--anyway", action="store_true", help="go on even if the plan would not win")
-    m.add_argument("--quick", action="store_true", help="read and test on little text: for trying it out, not for a file you keep")
+    m.add_argument("--prompts", help="your own prompts, one a line (or .jsonl): the model answers them, and those answers count as much as each public text when every part is tested and priced. The rounding is fitted to them too")
+    m.add_argument("--text", help="folder with wiki-train.txt, wiki-valid.txt, wiki-test.txt, the same three for code, medicine, science and math, and tools-train.json, long-train.json and so on, to use other text or work offline")
+    m.add_argument("--beat", metavar="FILE.gguf", nargs="+", help="other makers' files of this model, all of one size, that yours has to beat, besides llama.cpp's own. Yours gets the same size. The run stops before the rounding if its plan does not beat it")
+    m.add_argument("--beat-eye", metavar="MMPROJ.gguf", nargs="+", help="for a model that can see: the picture reader (mmproj) that goes with each file in --beat, in the same order. They count for the size. Without this, those files are read with the full 16-bit one")
     m.add_argument("--llama", **llama); m.set_defaults(fn=make)
     k = s.add_parser("compare", help="measure how close GGUF files are to the full model")
     k.add_argument("full", help="the full model as a GGUF (BF16 or F16)"); k.add_argument("files", nargs="+")
@@ -123,6 +124,12 @@ def main(argv=None):
     for x in (c, m):
         x.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)   # one line of JSON for each thing that happens, for the desktop app
     a = p.parse_args(argv)
+    if a.fn is make and not (a.size or a.beat):
+        m.error("give the file's --size, or a file to --beat")
+    if a.fn is make and a.beat_eye and not a.beat:
+        m.error("--beat-eye goes with --beat")
+    if a.fn is make and a.size and a.beat:
+        m.error("give --size or --beat, not both: the file to beat sets the size")
     from . import core
     core.stop_on_signals()
     return a.fn(a)

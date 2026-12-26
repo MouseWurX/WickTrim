@@ -52,8 +52,13 @@ def test_rounding_goes_on_where_it_stopped(tmp_path):
         x = torch.from_numpy(r.normal(size=(256, 64)) @ r.normal(size=(64, 64))).float()
         torch.save({"H_in": x.T @ x / 256, "n": 256}, tmp_path / "hess" / f"{k}.pt")
 
+    from gatekit import passed
+    passed(tmp_path, str(tmp_path / "ref.gguf"), "Q5_0")
+    bare = subprocess.run([sys.executable, os.path.join(SCRIPTS, "iq_round.py"), "--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", "x.gguf"], cwd=tmp_path, capture_output=True)
+    assert bare.returncode == 2 and not (tmp_path / "x.gguf").exists()   # no rounding without a gate
+
     def go(out, *more):
-        a = ["--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", out, "--device", "cpu", "--report", out + ".json", *more]
+        a = ["--gate", "gate", "--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", out, "--device", "cpu", "--report", out + ".json", *more]
         p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "iq_round.py"), *a], cwd=tmp_path, capture_output=True, text=True)
         assert p.returncode == 0, p.stderr
         return p.stdout
@@ -70,7 +75,7 @@ def test_rounding_goes_on_where_it_stopped(tmp_path):
         script = os.path.join(SCRIPTS, "iq_round.py")
         code = f"""
 import runpy, sys, torch
-sys.argv = [{script!r}, "--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", "again.gguf", "--device", "cpu"]
+sys.argv = [{script!r}, "--gate", "gate", "--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--out", "again.gguf", "--device", "cpu"]
 real, seen = torch.load, []
 def load(*a, **k):
     seen.append(1)

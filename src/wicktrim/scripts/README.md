@@ -8,15 +8,16 @@ options, and the note at its top says what it reads and writes. They need llama.
 |---|---|---|---|
 | Read | `hess_hf.py` | the Hugging Face model, a text, optional weights for each stretch of it | one file of statistics for each weight |
 | Read | `imatrix_gaps.py` | the full GGUF and its importance matrix | the weights it does not cover |
-| Price | `plain_drift.py` | the full GGUF, the statistics, one GGUF per type | `prices.tsv`: weight, type, bytes, drift |
-| Price | `parts_drift.py` | the same, for the output head and the word embeddings | more rows of the same |
-| Check | `plain_probe.py` | the prices and the measured KLD of a few layers | whether the prices rank layers right |
-| Check | `plain_correct.py` | the same | prices on the scale of the measured layers |
-| Plan | `plain_plan.py` | prices and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
-| Gate | `plan_gate.py` | the plan, the best rival's types, text nothing was planned on | the plan to build, or a stop before the expensive part |
-| Round | `iq_round.py` | the full GGUF, the planned GGUF, the statistics | the same file with better codes |
+| Words | `words.py` | the model's tokenizer, the texts | the texts cut in pieces, inside the model's own chat turn |
+| Sweep | `part_sweep.py`, `part_read.py`, `part_sweep.cpp` | the full GGUF, its importance matrix, the cut texts | the measured cost of every part alone at every size, a count of what is tested, and prices; or a stop |
+| Plan | `plain_plan.py` | the complete sweep and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
+| Gate | `plan_gate.py` | the sweep, the plan, the rivals' finished files, text nothing was planned on | leave to round, or a stop before the expensive part |
+| Win or lose | `keep_rule.py` | two files' drift on each text | the one rule: it wins clearly overall and is not worse on any text. The gate and the report ask it |
+| Round | `iq_round.py` | the gate's folder, the full GGUF, the planned GGUF, the statistics | the same file with better codes |
 
-`bits_pick.py` (spending the bytes), `wick_mask.py` (which words count) and `expert_stats.py` (one expert's statistics) are used by these.
+`bits_pick.py` (spending the bytes) and `wick_mask.py` (which words count) are used by these.
+
+No script here plans from prices that were not measured part by part, and none rounds a plan that has not beaten the rivals' finished files. There is no option for it.
 
 Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 
@@ -26,14 +27,10 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `kld_check.sh` | the KL divergence of any GGUF files from the full model |
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
 | `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |
-| `forward_tune.py` | adjusts how loud the channels of a finished file are, with forward passes only; same bytes and speed |
-| `plan_speed.py` | a plan that counts writing speed |
-| `plan_guard.py` | names the weights that were squeezed without a plan |
-| `quant_many.py`, `gguf_mix.py` | writes several files without doing the same work twice; swaps parts between files |
+| `gguf_mix.py` | swaps parts between files |
 | `rival_gguf.py` | reads a finished GGUF a matrix at a time, from disk or a link, without fetching the whole file |
 | `write_gguf.py` | writes a GGUF from finished matrices, one at a time, without ever making the full-size file. Same bytes as llama-quantize: checked on a 0.6 GB stand-in of Hy4.1 flash with four types (llama.cpp d5805a31), identical once `--file-type` names the type it was asked for |
 | `goal_chats.py`, `ultra_jobs.py`, `calib_text.py` | has the model answer jobs, and turns the chats into a text with its own words marked |
-| `plain_probe.sh` | the layer check as a step for a shell script |
 | `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
 | `ll_parse_special.sh` | makes our engine's measuring tools read chat markers |
 

@@ -9,7 +9,16 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
 - **PyTorch** (BSD-3-Clause), **transformers**, **accelerate**, **huggingface_hub** and **safetensors** by Hugging Face
   (Apache-2.0), **NumPy** (BSD-3-Clause).
 - **WikiText-2** (CC BY-SA), by Stephen Merity, Caiming Xiong, James Bradbury and Richard Socher
-  ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the default text. It is downloaded, not included.
+  ([arXiv 1609.07843](https://arxiv.org/abs/1609.07843)): the Wikipedia text. This and all the other texts here are downloaded, not included.
+- **Source code** from Lua, Requests, Serde, jQuery, zlib, Click, axios, jq, Jinja, fd and Preact, each under its own open licence, listed with the exact versions in [`text.py`](src/wicktrim/text.py).
+- **Medicine, science and engineering**: 59 journal articles under CC BY from [PubMed Central](https://pmc.ncbi.nlm.nih.gov)'s open files. Each article's number is in `text.py`; its authors are named on its page there.
+- **Math**: Jiri Lebl's [Basic Analysis](https://github.com/jirilebl/ra) and [Notes on Diffy Qs](https://github.com/jirilebl/diffyqs) (CC BY-SA 4.0), the [Open Logic Project](https://openlogicproject.org) (CC BY 4.0), Jason Siefken's
+  [IBL Linear Algebra](https://github.com/siefkenj/IBLLinearAlgebra) (CC BY-SA 3.0), Evan Chen's [Napkin](https://github.com/vEnhance/napkin) (CC BY-SA 4.0), and Robert Beezer's [A First Course in Linear Algebra](https://github.com/rbeezer/fcla) (GFDL).
+- **Tool calls**: Nous Research's [hermes-function-calling-v1](https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1) (Apache-2.0).
+- **Long chats**: from Nebius's [SWE-rebench-openhands-trajectories](https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories) (CC BY 4.0), by Maria Trofimova, Anton Shevtsov, Ibragim Badertdinov, Konstantin Pyaev, Simon Karasik and Alexander Golubev. We leave out the agent's
+  orders and cut long tool answers.
+- **Photos** for models that can see: 24 that their makers gave away for any use (CC0) on [pxhere](https://pxhere.com), from the collection [nyuuzyou/pxhere](https://huggingface.co/datasets/nyuuzyou/pxhere). Which ones is in [`pictures.py`](src/wicktrim/pictures.py). The 24 charts, forms and
+  screens beside them are our own drawings and are included.
 - **UltraTerminal** ([harness-hub/UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal)): `ultra_jobs.py` can
   take tasks from it, only those under permissive licences. Part of the text behind our large models' prices. Not included.
 - **NemoChonk's layers** in PyTorch: Hugging Face's draft by vasqu
@@ -42,7 +51,7 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
 - **NariQ** (Nari Labs; [arXiv 2611.26157](https://arxiv.org/abs/2611.26157)): types chosen per part on a model's own
   agent work, the idea our planner grew from.
 - **FWSP** (Lin Yao; [arXiv 2611.34612](https://arxiv.org/abs/2611.34612)): editing a finished file with forward passes only, checked in pairs and undone
-  on a loss. The idea behind `forward_tune.py`. The paper has no public code; ours is our own.
+  on a loss. The idea behind [`forward_tune.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/src/wicktrim/scripts/forward_tune.py), which we no longer use. The paper has no public code; ours is our own.
 - **GSQ** (Dadgarnia et al., ISTA-DASLab; [arXiv 2604.18556](https://arxiv.org/abs/2604.18556),
   [IST-DASLab/GSQ](https://github.com/IST-DASLab/GSQ), Apache-2.0): the goal our better rounding works toward. The search
   is a different one and our own, so files made with it are not GSQ files.

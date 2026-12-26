@@ -125,22 +125,23 @@ pip install ./llama.cpp/gguf-py
 # 3. See whether anything is missing
 wicktrim check --llama llama.cpp
 
-# 4. Try it: a small model, no card needed (a little over an hour on a 4-core computer)
-wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --quick --llama llama.cpp
+# 4. Make a file. Every part of the model is tested alone at every size first, so a small model takes many hours without a card
+wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --llama llama.cpp
 ```
 
-`my-model` then holds the WickTrim file, llama.cpp's file of the same size, and a report that says which one is closer. Leave out `--quick` for a file you
-want to keep.
+`my-model` then holds the WickTrim file, llama.cpp's file of the same size, and a report that says which one is closer. A run that stops goes on
+where it was when you start it again.
 
 > [!NOTE]
 > This is an early release. The program has made whole files of small models only so far. We made the big files above with
-> [our own run scripts](runs/README.md). They follow the same steps, but not every file had every step: see [how it works](#how-does-it-work).
+> [our own run scripts](runs/README.md), and planned them from calculated prices. Not every file had every step: see [how it works](#how-does-it-work). Since 24 December 2026 every part is tested instead, and only Qwen3 0.6B has been made from start to finish that way.
 
 ### What if the file would lose?
 
-Then WickTrim tells you before the slow part. Once it has a plan, it tests it on Wikipedia text and source code that it hasn't planned on, against
-llama.cpp's own best file of the same size. If the plan is not closer on both, it stops, says by how much, and tells you what to use instead. To beat a file
-you already have, name it with `--beat FILE.gguf`. To make yours in spite of the stop, add `--anyway`.
+Then WickTrim tells you before the slow part. Once it has a plan, it tests it on seven kinds of text that it hasn't planned on (Wikipedia, code, medicine, science, math, tool calls and long chats), against
+llama.cpp's own best file of the same size, the finished file itself. A model that can see is also asked about pictures. If the plan is not closer on all of them, it stops, says by how much, and tells you what to use instead. To beat another maker's
+file, name it with `--beat FILE.gguf` in place of `--size`: yours then gets the same size and has to win against the finished file. You can name several, if they are the same size. Without it, only llama.cpp's own files are
+tested against, and the report says so. There is no option to round it all the same.
 
 ### Is there an app?
 
@@ -157,7 +158,7 @@ If it can't find `wicktrim`, set the `WICKTRIM` variable to the command's full p
 <details>
 <summary><b>Fit it to your own work</b></summary>
 
-Give it a file with your own prompts, and the model's answers to them count when it works out which parts matter:
+Give it a file with your own prompts. The model's answers to them then count as much as each public text when every part is tested, and the rounding is fitted to them too:
 
 ```bash
 wicktrim make Qwen/Qwen3-0.6B --size 3 --out my-model --prompts my-prompts.txt --llama llama.cpp
@@ -176,18 +177,20 @@ through a finished file.
 |---|---|
 | `wicktrim check` | says what this computer is missing, and how big a model fits |
 | `wicktrim make MODEL --size SIZE --out FOLDER` | makes the file and its report. `MODEL` is a Hugging Face name or a folder with the original weights |
+| `wicktrim make MODEL --beat FILE.gguf --out FOLDER` | the same, at the size of another maker's file, which yours has to beat |
+| `wicktrim make MODEL --beat FILE.gguf --beat-eye MMPROJ.gguf --out FOLDER` | the same for a model that can see. The size is that of both files, and you get two: the model and its `mmproj` picture reader |
 | `wicktrim compare FULL.gguf A.gguf B.gguf` | measures how close any GGUF files are to the full model |
 
 `--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). With a file size, WickTrim matches the biggest llama.cpp
 recipe that stays under it. Give the same command again to carry on a stopped run.
-Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, and the same three for `code`.
+Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, the same three for `code`, `medicine`, `science` and `math`, and `tools-train.json`, `long-train.json` and so on. A model that can see also needs 24 photos there. A run with a connection leaves everything in `work/text`.
 
 | A run needs | |
 |---|---|
-| Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience |
+| Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience. The tests keep over 1 GB of odds a text in main memory; when there is no room for all seven, they are read in rounds. Scoring a finished file on long chats takes up to about 5 GB more |
 | Disk | about 5 times the model's size, and up to 20 GB for the tests |
 | Model | the original weights, not a GGUF. Both llama.cpp and `transformers` have to support the model |
-| System | full runs on Linux only so far. The tests also pass on Windows and Mac |
+| System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: testing the parts needs g++ |
 
 </details>
 
@@ -228,7 +231,7 @@ ISTA DASLab have also tested theirs on real tasks, and we haven't yet. The code 
 
 Yes. Everything our published files were made with is here:
 
-- **[Repeat it](docs/reproduce.md)**: rebuild our plans in seconds, run the method on a small model, or make a published file again on one 80 GB card. We did that in 65 minutes, for $2.27, and got the same scores. We planned 21 of the files you can download: 19 plans come out exactly, and the other two differ in one or two parts.
+- **[Repeat it](docs/reproduce.md)**: run the method on a small model, look up the types in every published file, and see what we got when we made one of them twice (65 minutes on one 80 GB card, $2.27, the same scores).
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
 - **[See all 52 studies](docs/studies.md)**: what worked, what tied and what failed.
@@ -238,19 +241,22 @@ One part can't be repeated. Some of the text behind our estimate of which parts 
 
 ## How does it work?
 
-Some parts of a model matter more than others. WickTrim estimates which ones, gives them more space, and takes it from the parts that matter less. Then it
-searches for a better way to round the numbers. Nothing is cut out and nothing is retrained.
+Some parts of a model matter more than others. The program squeezes every part alone, at every size, and reads how far the model drifts. Parts that matter more get more space, taken from the parts that matter less.
+The finished plan has to beat other files of its size before the numbers are rounded better. Nothing is cut out and nothing is retrained.
 
 ```mermaid
 flowchart LR
-    A[Read<br/>what each part sees<br/>and what it affects] --> B[Price<br/>every part at<br/>every type]
-    B --> C[Check<br/>some parts<br/>for real]
-    C --> D[Plan<br/>least error for<br/>the exact size]
+    A[Test<br/>every part alone<br/>at every size] --> B[Check<br/>do the parts add up<br/>in whole models?]
+    B --> C[Plan<br/>least drift for<br/>the exact size]
+    C --> D[Compare<br/>with other files of that size<br/>on new text]
     D --> E[Round<br/>better numbers,<br/>same size]
-    E --> F[Test<br/>against llama.cpp's<br/>own files]
+    E --> F[Test<br/>the finished file]
 ```
 
-The estimate is a calculation. Really squeezing a part and scoring the model is the way to check it, and how much of that we did differs by model:
+That is how the program works since 24 December 2026. Our published files were made before that: most of their prices were calculated and corrected on a few measured layers ([what was done for them](docs/reproduce.md)). The first whole model made the new way is Qwen3 0.6B
+([study 49](docs/studies.md#49-the-program-start-to-finish-on-a-whole-small-model)).
+
+For those files WickTrim estimates which parts matter: a calculation. Really squeezing a part and scoring the model is the way to check it, and how much of that we did differs by model:
 
 | model | how we checked the estimate |
 |---|---|
@@ -259,8 +265,8 @@ The estimate is a calculation. Really squeezing a part and scoring the model is 
 | Cascade | each of the 23 expert layers alone, for the 14.3 to 17 GB files. From 18 GB up there is no plan: every expert is stored the same way, so the gain is from the rounding |
 | NemoChonk | 8 of the 28 expert layers. The 40 GB file has no plan either |
 
-We did score every finished file. No file you can download comes from a run that tested every part. We've tried that on two small models since: on one it beat plans from a simple calculation
-([study 50](docs/studies.md#50-prices-from-real-tests-or-from-a-calculation)), and on the other the plan lost to a plain file ([study 51](docs/studies.md#51-planned-expert-types-against-one-type-for-all)).
+We did score every finished file. No file you can download comes from a run that tested every part. On small models we have compared the ways of planning since: on one, real tests beat plans from a simple calculation
+([study 50](docs/studies.md#50-prices-from-real-tests-or-from-a-calculation)), and on the other the tested plan lost to a plain file ([study 51](docs/studies.md#51-planned-expert-types-against-one-type-for-all)).
 
 [How WickTrim works](docs/method.md) has the maths, and the [paper](https://huggingface.co/spaces/MouseWurX/WickTrim-paper) has the rest.
 
@@ -269,7 +275,7 @@ We did score every finished file. No file you can download comes from a run that
 - **We don't know if closer means better at real tasks.** We measured how close the files are, not how many jobs they get right.
 - **None of our files had every part tested for real.** What that would gain on a large model is unproven in our lab, as we have yet to test.
 - **It doesn't win every time.** Some of our files tied, lost or broke. The report tells you when llama.cpp's file is the better one.
-- **The program hasn't made a full-size model yet**, or run on a graphics card. Both are unproven in our lab, as we have yet to test.
+- **The program hasn't made a full-size model yet.** That is unproven in our lab, as we have yet to test. The biggest so far is Qwen3 0.6B.
 - **Speed on home graphics cards** is unproven in our lab, as we have yet to test. On rented cards, most of our files write as fast as llama.cpp's, and the slowest one 8% slower.
 - **Nobody outside has repeated a result yet**, as far as we know. You could be the first.
 
@@ -305,7 +311,7 @@ Yes, please. **We're desperate for feedback**, and we can only be as good as the
 | [`runs/`](runs/README.md) | the scripts, prices, type lists and raw scores of our published files |
 | [`docs/`](docs) | [results](docs/results.md), [studies](docs/studies.md), [method](docs/method.md), [method to code](docs/method-to-code.md), [how to check us](docs/reproduce.md), [limits](docs/limits.md) and [news](docs/news.md) |
 | [`docs/results.json`](docs/results.json), [`tools/figure.py`](tools/figure.py) | the graphs' numbers, and the script that draws them |
-| [`tools/rebuild_plans.py`](tools/rebuild_plans.py), [`tools/gguf_types.py`](tools/gguf_types.py) | rebuild our plans and compare them with the published files; list the types in any GGUF |
+| [`tools/gguf_types.py`](tools/gguf_types.py) | lists the types in any GGUF |
 | [`tests/`](tests) | `python -m pytest` |
 
 </details>

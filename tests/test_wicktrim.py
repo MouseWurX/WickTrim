@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from wicktrim import cli, core, llama, make, measure, report, text
+from wicktrim import cli, core, gate, llama, make, measure, report, text
 
 
 def test_scripts_are_there():
@@ -33,44 +33,12 @@ def test_pattern_matches_exactly():
         assert not rx.search(n), n
 
 
-def test_planned_and_ladder():
+def test_planned():
     st = {"blk.0.attn_q.weight": ("Q8_0", 100, [256, 64]), "blk.0.attn_norm.weight": ("F32", 9, [256]), "blk.0.ffn_down.weight": ("Q8_0", 300, [1856, 64]),
           "blk.0.ffn_gate_inp.weight": ("F16", 9, [256, 8]), "token_embd.weight": ("Q8_0", 999, [256, 64])}
     n = llama.planned(st, set(st))
     assert n == ["blk.0.attn_q.weight", "blk.0.ffn_down.weight"]
     assert llama.planned(st, {"blk.0.attn_q.weight"}) == ["blk.0.attn_q.weight"]
-    assert llama.ladder(st, n) == llama.NARROW and llama.ladder(st, n[:1]) == llama.WIDE
-
-
-def test_joining_matrices_are_kept():
-    q8 = {"token_embd.weight": ("Q8_0", 9000, [256, 64]), "output_hc_up.weight": ("Q8_0", 10, [32, 32]), "blk.0.ffn_gate_inp.weight": ("Q8_0", 60, [256, 8]),
-          "blk.0.hc_attn_norm.weight": ("F32", 5, [256]), "blk.7.hc_attn_up.weight": ("Q8_0", 20, [32, 32])}
-    for L in "01":
-        q8.update({f"blk.{L}.attn_q.weight": ("Q8_0", 5000, [256, 64]), f"blk.{L}.hc_attn_up.weight": ("Q8_0", 20, [32, 32]), f"blk.{L}.other.weight": ("Q8_0", 4000, [256, 64])})
-    planned = [f"blk.{L}.{p}.weight" for L in "01" for p in ("attn_q", "hc_attn_up")]
-    got = llama.joining(q8, planned)
-    # the joining ones first, planned or not; then a small weight without a price. Not: a big one, a vector, a layer that isn't planned (7), a table
-    assert got == [["output_hc_up.weight"], ["blk.0.hc_attn_up.weight", "blk.1.hc_attn_up.weight"], ["blk.0.ffn_gate_inp.weight"]]
-    assert ["blk.0.ffn_gate_inp.weight"] not in llama.joining(q8, planned, {"blk.0.ffn_gate_inp.weight"})
-    assert llama.joining({n: v for n, v in q8.items() if "attn_q" in n}, planned[::2]) == []
-
-
-def test_small_matrices_and_the_plan_share_one_budget(tmp_path):
-    q8 = {"a": ("Q8_0", 5000, []), "b": ("Q8_0", 5000, []), "h": ("Q8_0", 400, []), "r": ("Q8_0", 60, []), "output.weight": ("Q8_0", 3000, [])}
-    st = {n: (t, b // 2, s) for n, (t, b, s) in q8.items()}
-    prices, more = tmp_path / "p.tsv", tmp_path / "parts.tsv"
-    rows = lambda least: "".join(f"{n}\tIQ2_XXS\t{b}\t1\n{n}\tQ8_0\t{q8[n][1]}\t0\n" for n, b in least.items())
-    small, names = [["h"], ["r"]], ["a", "b", "h"]   # h has a price, r has none
-    prices.write_text(rows({"a": 1000, "b": 1000, "h": 100}), encoding="utf-8")
-    assert make.settle(small, q8, st, names, [str(prices)]) == (small, {"a", "b"}, 5000 - 200 - 30)
-    prices.write_text(rows({"a": 2400, "b": 2390, "h": 100}), encoding="utf-8")   # room for h only
-    assert make.settle(small, q8, st, names, [str(prices)]) == (small[:1], {"a", "b"}, 4800)
-    prices.write_text(rows({"a": 2500, "b": 2500, "h": 100}), encoding="utf-8")   # no room: h goes back into the plan
-    assert make.settle(small, q8, st, names, [str(prices)]) == ([], {"a", "b", "h"}, 5200)
-    more.write_text(rows({"output.weight": 1000}), encoding="utf-8")              # the head can spare some, so both fit again
-    assert make.settle(small, q8, st, [*names, "output.weight"], [str(prices), str(more)]) == (small, {"a", "b", "output.weight"}, 6500 - 200 - 30)
-    prices.write_text(rows({"a": 4000, "b": 4000, "h": 100}), encoding="utf-8")
-    assert make.settle(small, q8, st, names, [str(prices)]) is None
 
 
 def test_pick_stock_stays_under():
@@ -108,6 +76,62 @@ def test_blend_spans():
     assert sp[-1][1] == len(t) >= 6000 and all(a[1] == b[0] for a, b in zip(sp, sp[1:]))
 
 
+def test_chats_get_their_share():
+    chats = [[(f"<ask{i}>" * 10, f"say{i}" * 40), ("<more>", "end")] for i in range(50)]
+    t, sp = text.blend([], "x" * 90000, chars=60000, turn={"before": "<", "after": ">"}, chats=chats, share=6)
+    assert all(a[1] == b[0] for a, b in zip(sp, sp[1:])) and sp[-1][1] == len(t)
+    chatted = len(t) - t.count("x") - 2 * t.count("<" + "x")
+    assert 0.12 < chatted / len(t) < 0.22 and "<more>end<" in t   # a chat stays in one piece
+    assert {w for a, b, w in sp if t[a:b].startswith("<ask")} == {0.0} and {w for a, b, w in sp if t[a:b].startswith("say")} == {1.0}
+
+
+ARTICLE = """==== Front
+J Test
+A. Person, Some Street 1
+==== Body
+Abstract
+""" + "We measured it. " * 60 + """
+Methods
+""" + "Then again. " * 60 + """
+References
+1. Somebody else, 2020
+"""
+
+
+def test_an_article_is_cut_to_its_own_words(tmp_path, monkeypatch):
+    t = text.article(ARTICLE)
+    assert t.startswith("Abstract") and "Methods" in t and "Person" not in t and "Somebody" not in t
+    b = ARTICLE.encode()
+    one = (("PMC1.1", __import__("hashlib").md5(b).hexdigest()),)
+    monkeypatch.setattr(text, "PAPERS", {"medicine": dict.fromkeys(("train", "valid", "test"), one)})
+    p = text.papers(str(tmp_path), "medicine", get=lambda u: b)
+    assert (tmp_path / "medicine-test.txt").read_text() == t and set(p) == {"train", "valid", "test"}
+    assert text.papers(str(tmp_path), "medicine", get=None) == p   # read once
+    os.remove(p["test"])
+    with pytest.raises(SystemExit, match="not the article"):
+        text.papers(str(tmp_path), "medicine", get=lambda u: b + b"!")
+
+
+def test_no_source_is_in_two_parts():
+    for d in (text.CODE, text.MATH, *text.PAPERS.values()):
+        assert len({x[0] for part in d.values() for x in part}) == sum(map(len, d.values())) and all(d[s] for s in ("train", "valid", "test"))
+    articles = [x[0] for d in text.PAPERS.values() for part in d.values() for x in part]
+    assert len(articles) == len(set(articles))
+
+
+def test_no_function_is_in_two_parts(tmp_path):
+    chat = lambda *names: {"tools": json.dumps([{"type": "function", "function": {"name": n}} for n in names]),
+                           "conversations": [{"from": "system", "value": "s"}, {"from": "human", "value": "q"}, {"from": "gpt", "value": '<tool_call>\n{"name": "%s", "arguments": {}}\n</tool_call>' % names[0]}]}
+    data = [chat(f"job{chr(97 + i % 26)}{i // 26}x") for i in range(60) for _ in range(9)] + [chat(f"job{chr(97 + i)}0x", f"job{chr(98 + i)}0x") for i in range(20)]
+    data.append({**chat("quiet"), "conversations": [{"from": "human", "value": "q"}, {"from": "gpt", "value": "no call"}]})
+    p = text.tools(str(tmp_path), get=lambda u: json.dumps(data))
+    got = {s: json.load(open(f)) for s, f in p.items()}
+    names = {s: {x["function"]["name"] for c in cs for x in c["tools"]} for s, cs in got.items()}
+    assert all(names.values()) and not names["train"] & names["test"] and not names["valid"] & names["test"] and not names["train"] & names["valid"]
+    one = [c["tools"][0]["function"]["name"] for c in got["test"] if len(c["tools"]) == 1]
+    assert max(map(one.count, one)) == 5 and got["test"][0]["messages"][0] == {"role": "user", "content": "q"} and "quiet" not in str(got)
+
+
 def test_an_old_score_is_not_used_for_a_new_file(tmp_path, monkeypatch):
     ran, f = [], tmp_path / "plan.gguf"
 
@@ -126,6 +150,96 @@ def test_an_old_score_is_not_used_for_a_new_file(tmp_path, monkeypatch):
     assert len(ran) > 2             # the file was written again after its score
     n = len(ran); os.utime(f, (1, 1)); score(16)
     assert len(ran) == n + 2        # another length of text: the full model's odds are made again too
+
+
+def test_the_last_test_uses_the_checks_scores(tmp_path, monkeypatch):
+    """the rivals were read on the same words before the rounding: only the new file is read again"""
+    d = tmp_path / "gate" / "scores" / "judge-wiki"; d.mkdir(parents=True)
+    (d / "kld.tsv").write_text("PLAN\t0.05\t0.001\t90.5\nbig-Q2_K\t0.07\t0.002\t\n")
+    g = gate.Gate(str(tmp_path / "gate"), str(tmp_path), type("L", (), {"__getitem__": lambda s, k: k, "env": lambda s, *a: {}})())
+    had = g.scores("wiki", {"big-Q2_K (someone)": "/x/big-Q2_K.gguf", "stock": "/x/stock.gguf"})
+    assert had == {"PLAN": {"kld": 0.05, "pm": 0.001, "same_top": 90.5}, "big-Q2_K (someone)": {"kld": 0.07, "pm": 0.002, "same_top": None}}
+    assert g.scores("code", {}) == {}
+    read = []
+
+    def run(cmd, log, env=None):
+        read.append(os.path.basename(log))
+        with open(cmd[-1] if str(cmd[-1]).endswith(".part") else log, "w", encoding="utf-8") as h:
+            h.write("Mean    KLD:   0.0412 ± 0.0020\n")
+    monkeypatch.setattr(core, "run", run)
+    ours = tmp_path / "ours.gguf"; ours.write_text("a"); os.utime(ours, (1, 1))
+    ll = type("L", (), {"__getitem__": lambda s, k: k, "env": lambda s, *a: {}})()
+    files = {"WickTrim": str(ours), "big-Q2_K (someone)": "/x/big-Q2_K.gguf"}
+    r = measure.kld(ll, "ref", "text", files, str(tmp_path), 1, 512, "t", {k: v for k, v in had.items() if k in files})
+    assert list(r) == list(files) and r["WickTrim"]["kld"] == 0.0412 and r["big-Q2_K (someone)"]["kld"] == 0.07 and read == ["base.log", "WickTrim.log"]
+    read.clear()
+    assert measure.kld(ll, "ref", "text", {"a": "x"}, str(tmp_path), 1, 512, "u", {"a": {"kld": 1}}) == {"a": {"kld": 1}} and not read
+
+
+def test_tests_on_other_words_go(tmp_path):
+    f, d = tmp_path / "sweep.tsv", str(tmp_path)
+    def fill():
+        for x in (f, tmp_path / "sweep.tsv.pieces"):
+            x.write_text("a\twiki\t1\t0\na\tcode\t2\t0\nb\twi")   # the last line was cut short by a kill
+    make.same_words(d, {"wiki": "1", "code": "2"}); fill()
+    make.same_words(d, {"wiki": "1", "code": "2", "medicine": "3"})
+    assert f.read_text() == "a\twiki\t1\t0\na\tcode\t2\t0\n" == (tmp_path / "sweep.tsv.pieces").read_text()
+    make.same_words(d, {"wiki": "1", "code": "other words"})
+    assert f.read_text() == "a\twiki\t1\t0\n"
+    os.remove(tmp_path / "words.json"); make.same_words(d, {"wiki": "1"})
+    assert f.read_text() == ""   # nobody knows what it was read on
+
+
+def test_a_killed_reader_goes_on_after_its_last_test(tmp_path):
+    f, tries, said = tmp_path / "sweep.tsv", [], []
+
+    def read(until):
+        tries.append(1)
+        with open(f, "a") as o:
+            o.write("a test\n" if len(tries) <= until else "")
+        if len(tries) < 3:
+            raise core.StepFailed("killed")
+        return True
+    assert make.keep_going(lambda: read(3), str(f), said.append) and len(tries) == 3 and len(said) == 2
+    tries.clear()
+    with pytest.raises(core.StepFailed):
+        make.keep_going(lambda: read(0), str(f), said.append)
+    assert len(tries) == 1
+
+
+def test_half_a_line_of_a_killed_reader_is_read_again(tmp_path):
+    from wicktrim.scripts import part_sweep
+    f, g = tmp_path / "sweep.tsv", tmp_path / "sweep.tsv.pieces"
+    row, piece = "{}\twiki\t0.1\t0.01\t99\t10\t1\n", "{}\twiki\t0.1 0.2\t0.3\n"
+    f.write_text(row.format("a") + row.format("b") + row.format("c") + "d\twiki\t0.0002"), g.write_text(piece.format("a") + piece.format("b") + "c\twi")
+    assert part_sweep.mend(str(f)) == {("a", "wiki"), ("b", "wiki")}
+    assert f.read_text() == row.format("a") + row.format("b") and g.read_text() == piece.format("a") + piece.format("b")
+    f.write_text(f.read_text() + "x\twiki\t0.0002one|y\twiki\t0.1\t0.01\t99\t10\t1\n")   # two rows glued into one
+    assert part_sweep.mend(str(f)) == {("a", "wiki"), ("b", "wiki")} and "one|y" not in f.read_text()
+    assert part_sweep.mend(str(tmp_path / "none.tsv")) == set()
+
+
+def test_texts_are_read_in_rounds_that_fit_in_memory():
+    need = {"wiki": 3, "code": 3, "math": 2, "tools": 9}
+    assert make.together(need, 100) == [["wiki", "code", "math", "tools"]] == make.together(need, float("inf"))
+    assert make.together(need, 6) == [["wiki", "code"], ["math"], ["tools"]]
+    assert make.together(need, -5) == [["wiki"], ["code"], ["math"], ["tools"]]   # never a text left out
+    assert make.free_ram() is None or make.free_ram() > 0
+
+
+def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):
+    def run(cmd, log, env=None):
+        with open(log, "w") as f:
+            f.write("E kl_divergence: failed reading log-probs for chunk 20")
+        if "--kl-divergence" not in cmd:
+            open(cmd[-1], "w").close()
+    monkeypatch.setattr(core, "run", run)
+    class Tools(dict):
+        def env(self, tool): return {}
+    f = tmp_path / "f.gguf"; f.write_bytes(b"x")
+    with pytest.raises(core.StepFailed, match="disk is free"):
+        measure.kld(Tools({"llama-perplexity": "p"}), "ref", "text", {"f": str(f)}, str(tmp_path), 1, 512, "t")
+    assert not list(tmp_path.rglob("base.kld"))
 
 
 def test_parse_kld():
@@ -176,12 +290,12 @@ def test_failed_script_shows_its_log(tmp_path):
 
 @pytest.mark.parametrize("word", list(report.WORDS))
 def test_report(tmp_path, word):
-    res = result(.1, .2)
-    i = dict(model="a/b", size="IQ3_XXS", file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
-             prices={"state": "corrected"}, rounding={"used": False}, text={"answers": 0}, quick=True, llama_cpp="abc", sha256="0")
+    res = {**result(.1, .2), "medicine": result(.1, .2)["test"]}
+    i = dict(model="a/b", size="IQ3_XXS", beat=None, perplexity={"wiki": 32.0, "code": 3.0}, warnings=["reads wiki badly"], file="b.gguf", bytes={k: 10 ** 9 for k in res["test"]}, verdict=word, why=["closer"], results=res, types={"IQ3_S": 3}, planned=3,
+             count=["Tested at every size: 3 of 3 parts (36 of 36 tests)"], gate={"against": "stock IQ3_XXS"}, rounding={"used": True, "texts": {"math": {"plan": {"kld": .3}, "rounded": {"kld": .2}}}}, text={"answers": 0}, llama_cpp="abc", sha256="0")
     report.write(str(tmp_path), i)
     t = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert report.WORDS[word] in t and "quick run" in t and "| WickTrim | 1.00 GB | 0.1000" in t and json.loads((tmp_path / "report.json").read_text())["verdict"] == word
+    assert report.WORDS[word] in t and "3 of 3 parts" in t and "Warning: reads wiki badly." in t and "stock IQ3_XXS" in t and "| WickTrim | 1.00 GB | 0.1000" in t and "## Test: medicine" in t and "math 0.3000 and 0.2000" in t and json.loads((tmp_path / "report.json").read_text())["verdict"] == word
 
 
 def test_gguf_input_is_refused(tmp_path):
@@ -193,6 +307,26 @@ def test_command_line_needs_a_size(capsys):
     with pytest.raises(SystemExit):
         cli.main(["make", "a/b", "--out", "x"])
     assert "--size" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        cli.main(["make", "a/b", "--out", "x", "--size", "3", "--beat", "y.gguf"])
+    assert "not both" in capsys.readouterr().err
+
+
+def test_a_missing_compiler_is_said_before_anything_is_downloaded(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(make.Llama, "missing", lambda s: [])
+    monkeypatch.setattr(make, "get_model", lambda *_: pytest.fail("it began"))
+    with pytest.raises(SystemExit, match="C\\+\\+ compiler"):   # no llama.cpp source in this folder
+        make.make(SimpleNamespace(out=str(tmp_path / "o"), beat=None, size="3", llama=str(tmp_path), prompts=None, model="a/b", text=None))
+
+
+def test_a_rival_file_replaced_under_its_name_counts_as_another(tmp_path):
+    from wicktrim import gate
+    f = tmp_path / "a.gguf"
+    f.write_bytes(b"one"); old = make.sha256(f), gate.digest([f])
+    f.write_bytes(b"two")
+    assert make.sha256(f) != old[0] and gate.digest([f]) != old[1]
+    assert "beaten = [sha256(f) for f in (*(a.beat or []), *(a.beat_eye or []))]" in open(make.__file__, encoding="utf-8").read()
 
 
 PRIVATE = {"a key": r"hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w|\bsk-[A-Za-z0-9_-]{20,}|rpa_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE" + " KEY",
@@ -205,7 +339,7 @@ def test_nothing_private_in_the_repository():
     for r, ds, fs in os.walk(root):
         ds[:] = [d for d in ds if d not in (".git", ".venv", "build", "dist", "target", "__pycache__", ".pytest_cache") and not d.endswith(".egg-info")]
         for f in fs:
-            if f.endswith((".pyc", ".gguf", ".png", ".ico")) or f == "LICENSE":
+            if f == ".git" or f.endswith((".pyc", ".gguf", ".png", ".ico")) or f == "LICENSE":
                 continue
             with open(os.path.join(r, f), encoding="utf-8") as h:
                 t = h.read()
@@ -256,43 +390,61 @@ def test_a_closed_window_or_a_kill_stops_the_run_and_its_command(tmp_path, how):
     assert mark.stat().st_size == n
 
 
-def test_weights_written_with_four_sizes_are_read(monkeypatch):
-    """newer llama-quantize writes [256, 64, 4, 1] and [256, 64, 1, 1] where the converter writes [256, 64, 4] and [256, 64]"""
-    src = open(os.path.join(core.folder(), "plain_drift.py"), encoding="utf-8").read()
-    body = src[src.index("def tensor("):src.index("def drift_one(")]
-    np = pytest.importorskip("numpy")
-    tensor = lambda name, sizes: type("T", (), dict(name=name, shape=sizes, data=np.zeros(int(np.prod(sizes)), np.float32), tensor_type=type("Q", (), {"name": "F32"}), n_bytes=1))
-    ts = [tensor("experts", [256, 64, 4, 1]), tensor("plain", [256, 64, 1, 1]), tensor("one", [256, 1, 1, 1]), tensor("old", [256, 64, 4])]
-    quants = type("M", (), {"dequantize": staticmethod(lambda d, t: d)})
-    monkeypatch.setitem(__import__("sys").modules, "gguf", type("G", (), {"GGUFReader": staticmethod(lambda p: type("R", (), {"tensors": ts})), "quants": quants}))
-    monkeypatch.setitem(__import__("sys").modules, "gguf.quants", quants)
-    scope = {"np": np, "_R": {}, "torch": type("P", (), {"from_numpy": staticmethod(lambda w: w)})}
-    exec(body, scope)
-    assert [scope["tensor"]("f", n)[0].shape for n in ("experts", "plain", "one", "old")] == [(4, 64, 256), (64, 256), (1, 256), (4, 64, 256)]
+def test_the_tests_are_held_against_whole_layouts_as_hard_as_the_file_asked_for(tmp_path):
+    f = tmp_path / "p.tsv"
+    kinds = {"IQ2_XXS": 26, "IQ3_XXS": 38, "Q4_K": 56, "Q8_0": 106}
+    names = ["token_embd.weight", *(f"blk.{i}.ffn_up.weight" for i in range(12))]
+    f.write_text("".join(f"{n}\t{t}\t{b}\t{1 / b}\n" for n in names for t, b in kinds.items()) + "blk.0.attn_norm.weight\tF32\t9\t0\n")
+    P = make.price_table(str(f))
+    assert set(P) == set(names)
+    M = make.mixed(P, 38 * len(names))
+    assert set(M) == {"flat", "low", "front", "back"} and all(set(x) == set(names) for x in M.values())
+    assert set(M["flat"].values()) == {"IQ3_XXS"} and set(M["low"].values()) == {"IQ2_XXS"}   # no plan at this size is squeezed harder than `low`
+    assert M["front"]["blk.0.ffn_up.weight"] == M["back"]["blk.11.ffn_up.weight"] == "IQ2_XXS" and M["front"]["blk.11.ffn_up.weight"] == M["back"]["blk.0.ffn_up.weight"] != "IQ2_XXS"
 
 
-def test_types_for_the_head_and_the_embeddings_fit_their_rows():
-    assert "IQ4_XS" in llama.part_types(2048) and all(t in ("Q4_0", "Q5_0", "Q8_0") for t in llama.part_types(1888))
+def test_a_model_with_experts_gets_a_layout_that_shows_what_flipped_picks_cost(tmp_path):
+    f = tmp_path / "p.tsv"
+    f.write_text("".join(f"blk.{i}.ffn_up_exps.weight\t{t}\t{b}\t{1 / b}\n" for i in range(4) for t, b in (("IQ2_XXS", 26), ("Q8_0", 106))))
+    assert set(make.mixed(make.price_table(str(f)), 200)["start"].values()) == {"Q8_0"}
 
 
-def test_squeezed_weights_nobody_planned_are_named():
-    st = {"blk.0.a.weight": ("IQ3_XXS", 1, [256, 8]), "blk.1.a.weight": ("IQ3_XXS", 1, [256, 8, 1, 1]), "blk.0.b.weight": ("Q8_0", 1, [256, 8]),
-          "blk.0.n.weight": ("F32", 1, [256]), "per_layer_token_embd.weight": ("Q4_0", 1, [128, 8]), "output.weight": ("Q6_K", 1, [256, 8])}
-    assert llama.squeezed(st, {"output.weight"}) == {"a.weight": "IQ3_XXS", "per_layer_token_embd.weight": "Q4_0"}
+def test_a_file_to_beat_must_be_of_this_model():
+    ours = {f"blk.{i}.a.weight": ("BF16", 1, [64, 64]) for i in range(20)}
+    assert make.not_of(ours, dict(list(ours.items())[1:])) is None   # another maker may leave a little out
+    assert "no blk" in make.not_of(ours, dict(list(ours.items())[5:])) and "shape" in make.not_of(ours, {**ours, "blk.3.a.weight": ("Q4_K", 1, [64, 32])})
+    with pytest.raises(SystemExit, match="one piece"):
+        make.to_beat(["a-00001-of-00002.gguf"])
 
 
-def test_scripts_price_the_parts_the_way_the_model_feels_them(tmp_path):
-    """the head's price is its real KLD: a head that is not changed costs nothing, and one that is costs what the odds say"""
-    np, torch = pytest.importorskip("numpy"), pytest.importorskip("torch")
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("parts_drift", core.script("parts_drift.py"))
-    P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
-    torch.manual_seed(0)
-    W, h, w = torch.randn(50, 64), torch.randn(200, 64), torch.ones(200)
-    assert abs(P.head_cost(W, W, h, w, 1.0, 200, 1000, "cpu")) < 1e-9
-    Q = W + 0.05 * torch.randn_like(W)
-    lp, lq = torch.log_softmax(h @ W.T, -1), torch.log_softmax(h @ Q.T, -1)
-    assert abs(P.head_cost(W, Q, h, w, 1.0, 200, 1000, "cpu") - float((lp.exp() * (lp - lq)).sum(-1).mean())) < 1e-5
+def test_how_far_the_tests_are(tmp_path):
+    f = tmp_path / "sweep.log"
+    assert make.sweep_progress(str(f)) == (0, 0, 0)
+    f.write_text("part_sweep: 80/110 one|a|Q4_K: wiki 0.1 (15.7 s, 14.9 of them reading text), about 8 min left\npart_sweep: 81/110 one|b|Q4_K: wiki 0.1 (1 s, 1 of them reading text), about 95 min left\n")
+    assert make.sweep_progress(str(f)) == (81, 110, 95) and make.hours(95) == "1 h 35 min"
+
+
+def test_the_program_has_no_way_past_the_checks(capsys):
+    for more in ("--anyway", "--quick"):
+        with pytest.raises(SystemExit):
+            cli.main(["make", "a/b", "--size", "3", "--out", "x", more])
+        assert "unrecognized" in capsys.readouterr().err
+
+
+def test_nothing_that_calculates_prices_or_rounds_unasked_is_left():
+    """Dec 24 2026: a plan needs every part tested alone at every size, a rounding needs a plan that beat the rivals' real files"""
+    gone = ("plain_drift.py", "parts_drift.py", "plain_probe.py", "plain_probe.sh", "plain_correct.py", "plan_speed.py", "expert_stats.py", "plan_guard.py")
+    assert not [f for f in gone if os.path.exists(os.path.join(core.FOLDER, f))]
+    bad = []
+    for r, ds, fs in os.walk(HERE):
+        ds[:] = [d for d in ds if d not in (".git", "target", "__pycache__", "tests", ".venv", "build")]
+        for f in fs:
+            if f.endswith((".sh", ".py", ".rs")):
+                t = open(os.path.join(r, f), encoding="utf-8").read()
+                bad += [f"{f}: {w}" for w in re.findall(r"--override\b(?!-)|--anyway\b|--rehearse\b|--once\b|GATE_OVERRIDE|\bGO_ON\b|\b(?:" + "|".join(re.escape(x) for x in gone) + ")", t)]
+                if re.search(r"(?:python[3]? |python\(|\$\w+/)\S*iq_round\.py[\"' ]", t) and "--gate" not in t:
+                    bad.append(f"{f} rounds without the gate")
+    assert not bad
 
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -328,21 +480,14 @@ def test_links_between_our_pages_lead_somewhere():
                 assert spot in names, f"{page} links {to}"
 
 
-def test_the_published_plans_come_out_of_the_published_prices():
-    pytest.importorskip("numpy")
-    import subprocess
-    import sys
-    p = subprocess.run([sys.executable, os.path.join(HERE, "tools", "rebuild_plans.py")], capture_output=True, text=True)
-    lines = [x for x in p.stdout.split("\n") if x]
-    assert p.returncode == 0 and len(lines) == 19 and all(": 0 of " in x for x in lines), p.stdout + p.stderr
-
-
-def test_the_in_between_qwen4_plans_come_out_as_used():
-    import subprocess
-    import sys
-    p = subprocess.run([sys.executable, os.path.join(HERE, "runs", "qwen4-in-between", "plan.py")], capture_output=True, text=True)
-    off = re.findall(r"^\d+ GB: (\d+) of 340", p.stdout, re.M)
-    assert p.returncode == 0 and off == ["0", "0", "0", "1"], p.stdout + p.stderr
+def test_nothing_plans_from_calculated_prices():
+    # Squeezing starts from complete tests. The scripts that planned, joined or published files without them must not come back.
+    gone = re.compile(r"old_prices|rebuild_plans|casplan|glimplan|quant_many|forward_tune|on_measured_layers")
+    for folder, _, names in os.walk(HERE):
+        if os.path.relpath(folder, HERE).split(os.sep)[0] in ("src", "runs", "tools"):
+            for n in names:
+                if n.endswith((".py", ".sh")):
+                    assert not gone.search(n + open(os.path.join(folder, n), encoding="utf-8").read()), n
 
 
 def test_code_to_test_on_is_from_other_projects(tmp_path):
@@ -379,45 +524,27 @@ def test_a_win_on_prose_does_not_hide_a_loss_on_code():
     res = result(0.10, 0.20)
     assert measure.verdict({**res, "code": {"WickTrim": R(0.05), "stock IQ3_XXS": R(0.09)}})[0] == "better"
     assert measure.verdict({**res, "code": {"WickTrim": R(0.09), "stock IQ3_XXS": R(0.09)}})[0] == "better"
+    assert measure.verdict({**res, "medicine": {"WickTrim": R(0.12), "stock IQ3_XXS": R(0.09)}})[0] == "worse"   # one bad subject is enough
     word, why = measure.verdict({**res, "code": {"WickTrim": R(0.12), "stock IQ3_XXS": R(0.09)}})
     assert word == "worse" and any("on code" in w and "further" in w for w in why)
 
 
-def test_a_remade_plan_is_the_one_reported(tmp_path):
-    from wicktrim import gate
-    p, l = tmp_path / "plan.json", tmp_path / "plan.lines"
-    p.write_text(json.dumps({"used": 5, "drift": 1, "types": {"Q8_0": 2}, "tensors": {"blk.0.attn_q.weight": "Q8_0", "blk.1.attn_q.weight": "Q8_0"}}))
-    l.write_text("^blk\\.0\\.attn_q\\.weight$=iq2_xxs\n^blk\\.1\\.attn_q\\.weight$=q8_0\n^output\\.weight$=q5_k\n")
-    make.use_types(str(p), gate.Gate.read_types(str(l)), str(tmp_path / "plan-2.json"))
-    assert "drift" in json.loads(p.read_text())   # the first plan stays as it was: the gate may be asked about it again
-    assert json.loads((tmp_path / "plan-2.json").read_text()) == {"used": 5, "types": {"IQ2_XXS": 1, "Q8_0": 1}, "tensors": {"blk.0.attn_q.weight": "IQ2_XXS", "blk.1.attn_q.weight": "Q8_0"}}
+def test_files_to_beat_are_of_one_size(tmp_path):
+    f = lambda n, k: ((tmp_path / n).write_bytes(b"0" * k), str(tmp_path / n))[1]
+    assert make.to_beat([f("a.gguf", 1008), f("b.gguf", 1000)]) == 1000
+    with pytest.raises(SystemExit, match="not the same size"):
+        make.to_beat([f("a.gguf", 1000), f("b.gguf", 1020)])
+
+
+def test_plain_text_stands_in_the_chat_turn():
+    t, spans = text.blend([("<u>q<a>", "answer")], "0123456789" * 3, 40, piece=10, turn={"before": "<u>say<a>", "after": "</a>"})
+    counted = "".join(t[a:b] for a, b, w in spans if w)
+    assert t.startswith("<u>q<a>answer</a><u>say<a>") and "<" not in counted and counted.startswith("answer0123") and spans[-1][1] == len(t)
 
 
 def test_the_file_to_beat_has_a_name_of_its_own():
     assert make.beat_name("x/other-IQ3_S.gguf", {}) == "other-IQ3_S"
     assert make.beat_name("WickTrim.gguf", {}) == "WickTrim (to beat)"
-
-
-def test_forward_tune_turns_the_right_channels_by_the_right_amount():
-    np = pytest.importorskip("numpy")
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("forward_tune", os.path.join(core.FOLDER, "forward_tune.py"))
-    T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
-    # Q8_0: 32 weights a block, one f16 scale in front of 32 whole numbers
-    scales, codes = np.array([[1.0, 2.0], [0.5, 4.0]], np.float16), np.arange(128, dtype=np.int8).reshape(2, 2, 32)
-    raw = np.concatenate([scales[..., None].view(np.uint8), codes.view(np.uint8)], -1).reshape(2, -1)
-    assert T.scale_rows("Q8_0", 34, 2, raw, np.array([1.25, 0.8]))
-    blocks = raw.reshape(2, 2, 34)
-    assert np.allclose(np.ascontiguousarray(blocks[..., :2]).view(np.float16)[..., 0], [[1.25, 2.5], [0.4, 3.2]], atol=2e-3)
-    assert (blocks[..., 2:].view(np.int8) == codes).all()      # the codes stay as they are
-    assert not T.scale_rows("Q1_X", 34, 2, raw, np.ones(2))    # a type it does not know is left alone
-    gain = lambda full, squeezed: T.gains(full, squeezed, 0.5, 0.8, 1.25)
-    assert np.allclose(gain(np.array([1.0, 16.0, 1.21, 0.01]), np.ones(4)), [1, 1.25, 1.21 ** 0.25, 0.8])
-    names = {f"blk.0.{n}.weight": 4 for n in ("attn_norm", "ffn_norm", "attn_q", "ffn_up", "ffn_down")} | {"output_norm.weight": 4, "output.weight": 4}
-    sound = {n: np.ones(4) for n in names if "norm" not in n}
-    edits = T.plan_edits(names, sound, sound, gain)
-    assert {n: how for n, (how, _) in edits.items()} == {"blk.0.attn_norm.weight": "norm", "blk.0.ffn_norm.weight": "norm", "blk.0.ffn_up.weight": "rows", "output_norm.weight": "norm"}
-    assert all((g == 1).all() for _, g in edits.values())      # a file that sounds like the full model is not touched
 
 
 def test_the_graphs_match_their_numbers_and_the_readme_says_them_in_words():
@@ -435,6 +562,39 @@ def test_the_graphs_match_their_numbers_and_the_readme_says_them_in_words():
     for name, svg in drawn.items():
         with open(os.path.join(folder, name), encoding="utf-8") as f:
             assert f.read() == svg, f"{name}: run python tools/figure.py"
+
+
+def row(repo, resolved=1, orders="Follow these phases"):
+    call = lambda n: [{"function": {"name": "sh", "arguments": json.dumps({"command": f"ls {n}"})}}]
+    M = [{"role": "system", "content": "SYSTEM", "tool_calls": None},
+         {"role": "user", "content": f"<issue_description>\nIt breaks in {repo}.\n</issue_description>\n{orders}", "tool_calls": None}]
+    for i in range(40):
+        M += [{"role": "assistant", "content": f"## Phase {i}. RUNNING: tests\nI look at {repo} {i}." + "w" * 400, "tool_calls": call(i)}, {"role": "tool", "content": "o" * 9000, "tool_calls": None}]
+    return {"repo": repo, "resolved": resolved, "trajectory": M, "tools": [{"type": "function", "function": {"name": "sh", "parameters": {"a": None}}}]}
+
+
+def test_long_chats_share_no_project_and_none_of_their_orders(tmp_path):
+    rows = [row(f"p{i}") for i in range(12)] + [row("p1"), row("bad", resolved=0), {**row("short"), "trajectory": row("short")["trajectory"][:6]}]
+    p = text.long(str(tmp_path), get=lambda *x: rows)
+    got = {s: json.load(open(f)) for s, f in p.items()}
+    where = {s: {re.search(r"Fix this in (\w+)", c["messages"][0]["content"])[1] for c in L} for s, L in got.items()}
+    assert sorted(x for w in where.values() for x in w) == sorted(f"p{i}" for i in range(12)) and [len(got[s]) for s in ("train", "valid", "test")] == [3, 3, 6]
+    c = got["test"][0]
+    said = json.dumps(c["messages"])
+    assert "SYSTEM" not in said and "hases" not in said and "Phase" not in said and "[cut]" in said and "None" not in json.dumps(c["tools"]) and "null" not in json.dumps(c["tools"])
+    assert c["messages"][-1]["role"] == "assistant" and '<tool_call>\n{"name": "sh", "arguments": {"command": "ls 0"}}' in c["messages"][1]["content"]
+    assert 60_000 < sum(len(m["content"]) for m in c["messages"]) < 70_000
+
+
+def test_a_model_that_reads_less_far_gets_shorter_pieces(tmp_path):
+    assert make.reach((8192, 8), None) == make.reach((8192, 8), 40960) == (8192, 8) and make.reach((8192, 8), 2048) == (2048, 32)
+    (tmp_path / "config.json").write_text('{"text_config": {"max_position_embeddings": 4096}}')
+    assert make.longest(str(tmp_path)) == 4096
+
+
+def test_chats_of_two_kinds_take_turns_by_their_length():
+    a, b = [[("", "x" * 10)] for _ in range(4)], [[("", "y" * 30)] for _ in range(2)]
+    assert "".join(c[0][1][0] for c in text.in_turn(a, b)) == "xyxxxy"
 
 
 def test_the_planning_studies_come_out_of_their_scores():

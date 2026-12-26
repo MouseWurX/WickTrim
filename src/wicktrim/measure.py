@@ -1,11 +1,14 @@
 """How far a squeezed file's next-word odds are from the full model's, how fast it writes, and what that adds up to."""
 import csv
-
+import math
 import os
 import re
+import shutil
 import subprocess
 
 from . import core
+from .scripts import keep_rule, words
+from .pictures import ALL_KINDS
 
 PROMPTS = (("The capital of France is", r"\bParis\b"), ("Two plus two equals", r"\b(4|four)\b"))
 
@@ -17,15 +20,27 @@ def parse_kld(log):
     return {"kld": float(k[1]), "pm": float(k[2]), "same_top": float(s[1]) if s else None} if k else None
 
 
-def kld(ll, ref, text, files, work, chunks, ctx, name):
+def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
     """{file label: {kld, pm, same_top}} against the full model on one text. The full model's odds are saved once, and a
-    score is used again only while it is newer than the file it is about"""
+    score is used again only while it is newer than the file it is about. text: a text file, or .words that are cut already: ll.reader (part_sweep) then
+    saves the odds, and llama-perplexity reads the words from there. known: rows made before on these same words, by file label"""
+    if known:
+        left = {k: f for k, f in files.items() if k not in known}
+        new = kld(ll, ref, text, left, work, chunks, ctx, name) if left else {}
+        return {k: known[k] if k in known else new[k] for k in files}
+    if str(text).endswith(".words"):   # long chats are cut into fewer and longer pieces
+        chunks, ctx = words.load(text)[0].shape
     d = os.path.join(work, f"kld-{name}-{ctx}x{chunks}")
     os.makedirs(d, exist_ok=True)
     base, exe, env, out = os.path.join(d, "base.kld"), ll["llama-perplexity"], ll.env("llama-perplexity"), {}
-    if not os.path.isfile(base):
-        core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
-        os.replace(base + ".part", base)
+
+    def odds():
+        if not os.path.isfile(base):
+            if str(text).endswith(".words"):
+                core.run([ll.reader, "--ref", ref, "--words", f"text={text}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), env)
+            else:
+                core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
+            os.replace(base + ".part", base)
     for label, f in files.items():
         log = os.path.join(d, label + ".log")
         for again in (False, True):   # a run can end before llama.cpp's log thread writes the closing lines: read it once more
@@ -34,12 +49,41 @@ def kld(ll, ref, text, files, work, chunks, ctx, name):
                 with open(log, encoding="utf-8", errors="replace") as h:
                     r = parse_kld(h.read())
             if r is None:
+                odds()
                 core.run([exe, "-m", f, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base, "--kl-divergence"], log, env)
         with open(log, encoding="utf-8", errors="replace") as h:
             out[label] = parse_kld(h.read())
         if out[label] is None:
-            raise core.StepFailed(f"wicktrim: no result for {label} in {log}")
+            if os.path.isfile(base):
+                os.remove(base)   # a full disk leaves it cut short, and llama.cpp doesn't call that an error
+            raise core.StepFailed(f"wicktrim: no result for {label} in {log}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
+        if str(text).endswith(".words"):
+            x = words.scored(text)
+            out[label].update(kld=out[label]["kld"] * x, pm=out[label]["pm"] * x, same_top=min(100, out[label]["same_top"] * x) if out[label]["same_top"] is not None else None)
+    words.make_room(base)
     return out
+
+
+def look(ll, ref, eye, looks, pairs, work, name, known=None):
+    """kld() on questions about pictures. pairs: {label: (file, its picture reader)}. ref, eye: the full ones"""
+    d, out = os.path.join(work, f"kld-{name}"), dict(known or {})
+    os.makedirs(d, exist_ok=True)
+    odds, go, env = os.path.join(d, "base.kld"), [ll.reader, "--pictures", f"pictures={looks}", "--threads", os.cpu_count() or 4], ll.env("llama-perplexity")
+    for i, (label, (f, e)) in enumerate(pairs.items()):
+        if label in out:
+            continue
+        if not os.path.isfile(odds):
+            core.run([*go, "--ref", ref, "--mmproj", eye, "--keep-odds", odds + ".part"], os.path.join(d, "base.log"), env)
+            os.replace(odds + ".part", odds)
+        one = os.path.join(d, f"{i}.tsv")
+        if os.path.exists(one):
+            os.remove(one)
+        core.run([*go, "--ref", f, "--mmproj", e, "--against", odds, "--as", "file", "--out", one], os.path.join(d, f"{i}.log"), env)
+        with open(one, encoding="utf-8") as h:
+            k, pm, top = map(float, h.read().split("\t")[2:5])
+        out[label] = {"kld": k, "pm": pm, "same_top": top}
+    words.make_room(odds)
+    return {k: out[k] for k in pairs}
 
 
 def write_speed(path):
@@ -82,35 +126,37 @@ def sane(ll, f, log):
 
 
 def compare(a, b):
-    """'closer', 'further' or 'tie': a against b, by more than both error margins together"""
-    gap = b["kld"] - a["kld"]
-    m = a["pm"] + b["pm"]
-    return "closer" if gap > m else "further" if -gap > m else "tie"
+    """'closer', 'further' or 'tie' on one text: a against b, beyond twice the noise"""
+    state = keep_rule.judged({"t": (a["kld"], a["pm"])}, {"t": (b["kld"], b["pm"])})["texts"]["t"]["state"]
+    return {"ahead": "closer", "lost": "further"}.get(state, "tie")
 
 
 SAID = {"closer": "closer to the full model than", "further": "further from the full model than", "tie": "level with"}
 
 
 def verdict(res, ours="WickTrim", floor=0.90):
-    """what a run may claim. res: {"test": {label: kld row}, "code": the same on source code, "yours": the same or None, "speed": {label: t/s}, "sane":
+    """what a run may claim. res: {"test": {label: kld row} on Wikipedia, "code", "medicine" and so on (text.KINDS): the same, "yours": the same or None, "speed": {label: t/s}, "sane":
     {label: which questions it gets right, "full": the full model's}}. Returns (word, reasons)
 
-    better: closer to the full model than every other file it was tested against, on prose or on code and further on neither, and not further on your own text,
-    and not under 90% of any of those files' write speed. broken: it fails a question the full model answers"""
+    better: against every other file it was tested against, it wins clearly overall and is not worse on any text (scripts/keep_rule.py), nor on your own text,
+    and writes at no less than 90% of any of those files' speed. broken: it fails a question the full model answers"""
     t, why = res["test"], []
     rivals = [k for k in t if k != ours]
-    texts = {"Wikipedia": t, **({"code": res["code"]} if res.get("code") else {})}
+    texts = {"Wikipedia": t, **{said: res[n] for n, said in ALL_KINDS.items() if res.get(n)}}
     c = {}
     for k in rivals:
         by = {n: compare(x[ours], x[k]) for n, x in texts.items()}
-        c[k] = "further" if "further" in by.values() else "closer" if "closer" in by.values() else "tie"
+        j = keep_rule.judged(*({n: (x[f]["kld"], x[f]["pm"]) for n, x in texts.items()} for f in (ours, k)))
+        c[k] = "further" if "further" in by.values() or math.log(j["overall"]) > keep_rule.TIMES * j["noise"] else "closer" if j["keep"] else "tie"
         for n, x in texts.items():
             why.append(f"{SAID[by[n]]} {k}" + (f" on {n}" if len(texts) > 1 else "") + f" (KLD {x[ours]['kld']:.4f} against {x[k]['kld']:.4f})")
+        if len(texts) > 1:
+            why.append(f"against {k}, {keep_rule.said(j).replace('MORE', 'more')}")
     worse = [k for k in rivals if res.get("yours") and k in res["yours"] and compare(res["yours"][ours], res["yours"][k]) == "further"]
     why += [f"further from the full model than {k} on your own text" for k in worse]
     s = res.get("speed") or {}
     slow = [k for k in rivals if s.get(ours) and s.get(k) and s[ours] < floor * s[k]]
-    why += [f"writes at {s[ours] / s[k]:.0%} of {k}'s speed" for k in slow]
+    why += [f"writes at {int(100 * s[ours] / s[k])}% of {k}'s speed" for k in slow]
     q = res.get("sane") or {}
     lost = [i for i, (a, b) in enumerate(zip(q.get("full", []), q.get(ours, []))) if a and not b]
     if lost:

@@ -8,8 +8,7 @@ import threading
 
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts")
 # every script the program runs, and what those import
-SCRIPTS = ("bits_pick.py", "expert_stats.py", "gguf_mix.py", "hess_hf.py", "imatrix_gaps.py", "iq_round.py", "parts_drift.py", "plain_correct.py", "plain_drift.py",
-           "plain_plan.py", "plain_probe.py", "plan_gate.py", "quant_many.py", "wick_mask.py")
+SCRIPTS = ("bits_pick.py", "gguf_mix.py", "hess_hf.py", "imatrix_gaps.py", "iq_round.py", "part_read.py", "part_sweep.cpp", "part_sweep.py", "plain_plan.py", "plan_gate.py", "wick_mask.py", "words.py")
 
 
 def folder():
@@ -52,9 +51,15 @@ def start(cmd, **kw):
     return _child
 
 
-def wait(p):
+def wait(p, look=None):
+    """look: called every few seconds while the command runs"""
     try:
-        rc = p.wait()
+        while True:
+            try:
+                rc = p.wait(5 if look else None)
+                break
+            except subprocess.TimeoutExpired:
+                look()
         if _stopping:
             os._exit(130)
         return rc
@@ -93,12 +98,12 @@ def tell(**what):
     print(json.dumps(what), flush=True)
 
 
-def run(cmd, log, env=None, ok=(0,)):
+def run(cmd, log, env=None, ok=(0,), look=None):
     """run a command with its output in a log file; stop with the log's last lines when it fails. Returns the exit code"""
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, "w", encoding="utf-8", errors="replace") as f:
         f.write("$ " + " ".join(map(str, cmd)) + "\n"); f.flush()
-        rc = wait(start(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **(env or {})}))
+        rc = wait(start(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **(env or {})}), look)
     if rc not in ok:
         with open(log, encoding="utf-8", errors="replace") as f:
             tail = "".join(f.readlines()[-12:])

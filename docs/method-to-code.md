@@ -3,13 +3,16 @@
 Where each step of [the method](method.md) is written, so you can read it without searching. All scripts are in
 [`src/wicktrim/scripts/`](../src/wicktrim/scripts). Each opens with a note on what it reads, what it writes and which function to start with.
 
-In a hurry, read three functions: `drift_one` (what a rounding error costs), `pick` (how the bytes are spent) and `Mat.codes` (how a
-finished file is rounded again). Together they are about 170 lines.
+In a hurry, read three functions: `lay_out` (every part and size that has to be tested), `pick` (how the bytes are spent) and `Mat.codes` (how a
+finished file is rounded again). Together they are about 150 lines.
 
 ## Read: what each weight sees, and what it affects
 
 | In the method | Script | Function |
 |---|---|---|
+| the pictures and their questions | `src/wicktrim/pictures.py` | `every` |
+| the model's answers to them | `words.py` | `ask_about` writes the prompts; the C++ program beside it answers them |
+| can the model see, and what is in its picture reader | `part_sweep.py` | `sees`, `eye_of`, `all_tensors` |
 | the text and the words that count | `src/wicktrim/text.py` | `answers` asks the model, `blend` mixes its answers with plain text and notes which letters it wrote |
 | the mask: only the model's own words | `wick_mask.py` | `weights` for a chat, `token_weights` for each token |
 | the pass over the text | `hess_hf.py` | `main`, and in it `read_text`: one piece forward, labels drawn from the model's own odds, one backward |
@@ -22,34 +25,32 @@ finished file is rounded again). Together they are about 170 lines.
 This is the Masked Job Fisher (MJF). The labels are drawn from the model's own odds, not taken from the text, which makes $`H_{out}`$ the
 curvature of the KL divergence at the full model.
 
-## Price: an estimate for every weight at every type
+## Sweep: the measured price of every part at every size
 
 | In the method | Script | Function |
 |---|---|---|
-| $`\frac{n}{2\cdot\mathrm{words}}\,\mathrm{tr}(H_{out}\,\Delta W\,H_{in}\,\Delta W^\top)`$ | `plain_drift.py` | `drift_one` |
-| the written weight, read back from the file llama-quantize made | `plain_drift.py` | `tensor` |
-| one expert's statistics, and the average for experts that were rarely picked | `expert_stats.py` | `expert_hessians` |
-| the output head: the real KL divergence with only the head squeezed | `parts_drift.py` | `head_cost` |
-| the word embeddings: from the gradient at each word read | `parts_drift.py` | `emb_cost` |
+| the model's own list of parts, and every size each one fits | `part_sweep.py` | `lay_out` |
+| squeezing one part inside the loaded model and reading the text | `part_sweep.py` | `cmd_build` builds the C++ program beside it |
+| cutting the texts, and the chat turn | `words.py` | `turn`, `written`, `cut` |
+| starting a test at the layer it changes | `part_read.py` | `Reader`, `Matrix`, `match` |
+| the count: what is tested, what is missing | `part_sweep.py` | `counted`, `cmd_count`, `complete` |
+| a part's price: its own score, nothing else | `part_sweep.py` | `prices`, `table_of` |
+| do the parts add up to real whole layouts | `part_sweep.py` | `foretold`, `judge`, `cmd_check` |
+| two halves of the layers, priced apart | `part_sweep.py` | `level`, `righted`, `front` |
+| the plan as a whole model against its forecast | `part_sweep.py` | `cmd_choose` |
+| do the two readers agree | `part_sweep.py` | `cmd_agree` |
+| nothing left out: of the tests, of a plan | `part_sweep.py` | `checked`, `cover` |
 | weights the importance matrix never saw | `imatrix_gaps.py` | the whole script |
-
-## Check: some parts for real
-
-| In the method | Script | Function |
-|---|---|---|
-| which layers to measure, and whether the prices rank them right | `plain_probe.py` | `main` |
-| the measurement: the KL divergence of a file | `kld_check.sh`, and `kld` in `src/wicktrim/measure.py` | both run llama.cpp's `llama-perplexity` |
-| putting the prices on the measured scale | `plain_correct.py` | `factors` |
+| the KL divergence of a finished file | `kld_check.sh`, and `kld` in `src/wicktrim/measure.py` | both run llama.cpp's `llama-perplexity` |
 
 ## Plan: the least drift for the exact bytes
 
 | In the method | Script | Function |
 |---|---|---|
+| no plan while a test is missing | `plain_plan.py` | `main`, which asks the sweep first and again after |
 | reading the prices, setting the budget | `plain_plan.py` | `read_err`, `plan` |
+| a plan that is foretold to lead on every text, not on their mean | `part_sweep.py`, `plain_plan.py` | `cmd_rivals`, `closest`, `ahead_everywhere` |
 | spending the bytes: hull walk, filling the gap, swaps | `bits_pick.py` | `pick`; `clean_ladder` and `hull` prepare the choices |
-| small joining matrices kept at 8 bits | `src/wicktrim/llama.py`, `src/wicktrim/make.py` | `joining` finds them, `settle` makes room for them |
-| the same plan, with writing speed counted | `plan_speed.py` | `fit` and `main`; used for one Glimmer file, not by the program |
-| weights that were squeezed without a plan | `plan_guard.py`, `squeezed` in `src/wicktrim/llama.py` | `left_out` |
 
 The planner is a good search, not a proof: `pick` never goes over the budget, but its answer may not be the best possible one.
 
@@ -57,11 +58,12 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 
 | In the method | Script | Function |
 |---|---|---|
-| are the prices right between groups of weights; if not, correct them and plan again | `plan_gate.py` | `check_prices`, `fit`, `corrected`, `make_plan` |
-| does the plan beat the best rival's types at the same bytes, on every text | `plan_gate.py` | `cmd_run`, `ahead` |
+| were all parts tested, and does the plan use only what was tested | `plan_gate.py` | `cmd_run`, `sweep_of` |
+| does the plan win against the rivals' finished files at the same size | `plan_gate.py` | `cmd_run`, `beats`, `won` |
+| what winning means: clearly overall, not worse on any text | `keep_rule.py` | `judged`, `paired` |
 | does the rounding help on three layers alone, on every text | `plan_gate.py` | `cmd_trial`, `trial_layers` |
 | is the judging text really unseen | `plan_gate.py` | `overlap` |
-| only the plan that passed may be rounded | `plan_gate.py` | `cmd_require` |
+| only the plan that passed may be rounded | `plan_gate.py` | `allow`: the rounding script asks it before it writes anything |
 
 ## Round: better codes, same bytes
 
@@ -73,10 +75,10 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 | the K types, which also have an offset | `iq_round.py` | `MatK` |
 | a type's bytes to codes and back | `iq_round.py` | `unpack`, `pack`, `unpack_k`, `pack_k` |
 
-A move is taken only if it lowers $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The rounding looks at the input side only; $`H_{out}`$ is used
-for the prices. The goal is the one GSQ has; the search is ours ([CREDITS.md](../CREDITS.md)).
+A move is taken only if it lowers $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The rounding looks at the input side only; $`H_{out}`$ was used
+for the calculated prices of our earlier files. The goal is the one GSQ has; the search is ours ([CREDITS.md](../CREDITS.md)).
 
-Two published files had one more step, which is not in the program: Glimmer's 10.67 and 11.50 GB files were scaled half-way back to length by [`stretch.py`](../runs/glimmer-two/stretch.py) with `--part 0.5`.
+Two published files had one more step, which is not in the program: Glimmer's 10.67 and 11.50 GB files were scaled half-way back to length by [`stretch.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/glimmer-two/stretch.py) with `--part 0.5`.
 
 ## Test: against llama.cpp's own files
 
@@ -91,20 +93,17 @@ Two published files had one more step, which is not in the program: Glimmer's 10
 `make` in [`src/wicktrim/make.py`](../src/wicktrim/make.py) is the program: it runs the steps above one after the other. The runs that
 made our published files are in [`runs/`](../runs), and [reproduce.md](reproduce.md) says how to repeat them.
 
-## Tune: the channels of a finished file
-
-Not part of the program. One file we published had it, Glimmer's WICK-3-RT, which has since been replaced.
-
-| In the method | Script | Function |
-|---|---|---|
-| how loud each channel is, in the full model and in ours | `forward_tune.py` | `probe` |
-| the gain for each channel, and where it can go for free | `forward_tune.py` | `gains`, `plan_edits` |
-| the gains folded into the norms and the blocks' scales | `forward_tune.py` | `apply_edits`, `scale_rows` |
-| a round stays only if the drift on other text falls | `forward_tune.py` | `main`, `paired` |
+## Other scripts
 
 | Also in the scripts folder | For |
 |---|---|
 | `calib_text.py`, `goal_chats.py`, `ultra_jobs.py` | the text of our large runs |
 | `hess_imatrix.py` | an importance matrix from statistics that were already read |
-| `quant_many.py`, `gguf_mix.py` | writing several files without doing the same work twice; swapping parts between files |
-| `hess_rehearse.py`, `hf_verify.py`, `plain_probe.sh`, `ll_parse_special.sh` | large rented runs: a rehearsal, a download check, the layer check as a shell step, chat markers in our engine's tools |
+| `gguf_mix.py` | swapping parts between files |
+| `hess_rehearse.py`, `hf_verify.py`, `ll_parse_special.sh` | large rented runs: a rehearsal, a download check, chat markers in our engine's tools |
+
+## How the earlier files were priced
+
+Until 24 December 2026 prices were calculated from $`H_{in}`$ and $`H_{out}`$ and checked on a few layers. That ranked parts wrongly too often, so those scripts are gone from here
+([how they looked](https://github.com/MouseWurX/WickTrim/tree/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/src/wicktrim/scripts)).
+The scripts that rebuilt those old plans went on 25 December. The price tables, plans and scores are still in [`runs/`](../runs/README.md).

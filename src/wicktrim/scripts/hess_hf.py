@@ -255,8 +255,8 @@ def match_segments(model, by_blk, used, lin, exp, rows, lshape, cos, log):
 
 class Parts:
     """The output head and the word embeddings, which sit outside the layers. For every position read, this keeps the last
-    hidden state (the head's input) and the gradient at the word's embedding, in main memory in 16 bits. parts_drift.py turns
-    them into a drift for each type, on plain_drift.py's scale.
+    hidden state (the head's input) and the gradient at the word's embedding, in main memory in 16 bits. They were
+    used to calculate prices until Dec 24 2026; part_sweep.py measures these two parts now.
     """
 
     def __init__(self, m):
@@ -694,7 +694,18 @@ class _Done(Exception):
     pass
 
 
-def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, mapped=()):
+def card_proof():
+    """--try-card: the real model, the real sizes and every piece of text went on the card, and this is the most it took. kit-common's kc_card_proof
+    reads the line. A rehearsal on a small model can't show this: two rented runs ended for want of memory at sizes theirs had never seen"""
+    if torch.cuda.is_available():
+        n = max(range(torch.cuda.device_count()), key=torch.cuda.max_memory_allocated)
+        print(f"PEAK {torch.cuda.max_memory_allocated(n) >> 20} of {torch.cuda.mem_get_info(n)[1] >> 20} MiB", flush=True)
+    else:
+        print("PEAK 0 of 0 MiB (no card)", flush=True)
+    raise SystemExit(0)
+
+
+def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, mapped=(), stop_after=0):
     """H_in only, on one card, however little spare memory it has. The whole text goes through the model once as one batch. Each
     layer runs it `rows` chunks at a time and writes its output over its input, so between layers the card holds only the
     hidden states. An expert block's sums are made when its layer starts and saved when it ends. The final norm and the odds
@@ -730,7 +741,7 @@ def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, 
     def wrap(i):
         def f(hidden_states, *args, **kw):
             t = time.time()
-            if cuda:
+            if cuda and i and not stop_after:  # the first layer's peak counts what putting the whole text on the card took
                 torch.cuda.reset_peak_memory_stats()
             for k in mine[i]:
                 start_rec(k)
@@ -769,6 +780,8 @@ def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, 
                 ),
                 flush=True,
             )
+            if i + 1 == stop_after:
+                card_proof()
             if i == len(layers) - 1:
                 raise _Done
             return hidden_states
@@ -873,7 +886,7 @@ def main():
         "--parts",
         default=None,
         metavar="FILE",
-        help="also save what parts_drift.py needs to price the output head and the word embeddings: "
+        help="also save the output head's input and the gradient at each word's embedding, for study: "
         "each position's last hidden state, its gradient at the word embedding, its word and its weight. Reads back to the embeddings, whatever --only says",
     )
     ap.add_argument("--no-out", action="store_true", help="H_in only (LDLQ/GPTQ), no backward pass")
@@ -908,6 +921,11 @@ def main():
         metavar="ROWS",
         help="H_in only, one card: every chunk goes through the model together, ROWS at a time inside each "
         "layer, and a layer's expert sums live only while it runs. One read of the text, however small the card's spare room",
+    )
+    ap.add_argument(
+        "--try-card",
+        action="store_true",
+        help="stop after the first piece (--by-layer: after two layers of every piece) and print the most card memory it took, at the run's real sizes",
     )
     ap.add_argument(
         "--group-names", default=None, help=argparse.SUPPRESS
@@ -1160,6 +1178,11 @@ def main():
         cfg = getattr(m.config, "text_config", None) or m.config
         return {"ple_input_ids": x} if getattr(cfg, "ple_layer_ids", None) else {}
 
+    import inspect
+
+    # without the backward pass nobody reads the odds, and on a small model they are a quarter of the work
+    last_only = {"logits_to_keep": 1} if "logits_to_keep" in inspect.signature(m.forward).parameters else {}
+
     def read_text(tag):
         for c in range(n):
             if a.half and c % 2 != (a.half == "B"):
@@ -1167,7 +1190,7 @@ def main():
             x = ids[c * a.ctx : (c + 1) * a.ctx][None].to(dev0)
             if a.no_out:
                 with torch.no_grad():
-                    m(input_ids=x)
+                    m(input_ids=x, **last_only)
             else:
                 # set before the forward: the experts pick their rows' types while it runs
                 if tkind is not None:
@@ -1213,6 +1236,8 @@ def main():
                 del loss, logits, e
             if cuda and c == 0:
                 print(f"hess_hf: {tag}: most card memory in use {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB", flush=True)
+            if a.try_card:
+                card_proof()
             if c % 8 == 0 or c == n - 1:
                 print(f"hess_hf: {tag}: chunk {c + 1}/{n} ({time.time() - t0:.0f} s)", flush=True)
 
@@ -1435,6 +1460,7 @@ def main():
             start_rec,
             save_rec,
             acc,
+            stop_after=2 if a.try_card else 0,
             flush=flush_dense,
             mapped=[*names, *seg_hf],
         )

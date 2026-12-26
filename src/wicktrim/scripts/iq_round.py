@@ -2,7 +2,10 @@
 """Better rounding inside a finished GGUF file: the same types, the same bytes and the same speed. Only the codes and scales
 inside each block change.
 
-  iq_round.py --ref ref-bf16.gguf --file PLANNED.gguf --hess hess/ --out ROUNDED.gguf [--match RE] [--sweeps 4] [--device cuda]
+  iq_round.py --gate GATE --ref ref-bf16.gguf --file PLANNED.gguf --hess hess/ --out ROUNDED.gguf [--match RE] [--sweeps 4] [--device cuda]
+
+GATE is plan_gate.py's folder. Nothing is rounded until every part of the model was tested alone at every size and this exact plan has beaten the
+rivals' real files (exit 3).
 
 llama-quantize rounds each block on its own, with one importance value per column (the diagonal of H_in). This script
 starts from its codes and lowers the layer's real output error, tr(D H_in D^T), where D = the written weight - the full
@@ -765,7 +768,7 @@ def begun(a, tmp, notes):
 
 def main():
     ap = argparse.ArgumentParser()
-    for k in ("ref", "file", "hess", "out"):
+    for k in ("gate", "ref", "file", "hess", "out"):
         ap.add_argument("--" + k, required=True)
     ap.add_argument("--match", default=r"^blk\.")
     ap.add_argument("--sweeps", type=int, default=4)
@@ -780,6 +783,11 @@ def main():
 
     if os.path.abspath(a.file) == os.path.abspath(a.out):
         sys.exit("iq_round: --out must be a new file")
+    import plan_gate
+
+    types = plan_gate.file_types(a.file)
+    lay = [plan_gate.NAME.match(n) for n in types if re.search(a.match, n)]
+    plan_gate.allow(a.gate, a.ref, types, {int(m[1]) for m in lay} if all(lay) else None)
     ref = {t.name: t for t in gguf.GGUFReader(a.ref).tensors}
     tmp, notes = a.out + ".part", a.out + ".part.jsonl"
     rows = begun(a, tmp, notes)

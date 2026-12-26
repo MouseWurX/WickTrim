@@ -1,48 +1,47 @@
 #!/usr/bin/env python3
-"""The gate before a full run: is this plan worth rounding and building? It stops the run when it is not.
+"""The gate before a full run: every part tested, and this exact plan ahead of the rivals' real files. There is no way past it.
 
-    plan_gate.py run   --out GATE --ref REF.gguf --imatrix IM --llama BIN --err prices.tsv ... --types plan.lines
-                       [--rival rival.lines] --plan-text wiki=FILE code=FILE --judge-text wiki=FILE code=FILE
-    plan_gate.py trial --out GATE --ref REF.gguf --llama BIN --hess DIR
-    plan_gate.py require --out GATE --types plan.lines [--override 'why']
+    plan_gate.py run     --out GATE --ref REF.gguf --imatrix IM.gguf --llama BIN --sweep SWEEP --prices prices.tsv --types plan.lines
+                         --rival-file RIVAL.gguf [...] [--rival-eye ITS-MMPROJ.gguf ... --read-eye EYE-32.gguf --judge-pictures Q.looks --seen-pictures Q.looks ...]
+                         --seen-text FILE-NAME=FILE ... --judge-text wiki=FILE code=FILE
+    plan_gate.py trial   --out GATE --ref REF.gguf --llama BIN --hess DIR
+    plan_gate.py require --out GATE --ref REF.gguf --types plan.lines
 
-Our first 3-bit Glimmer file cost a full run and came out behind another maker's file of the same size. Its prices had spent too
-much on attention and too little on feed-forward, and the rounding helped on wiki text but not on code. Three cheap checks:
+Our first 3-bit Glimmer file cost a full run and came out behind another maker's file of the same size, and eight Dory2 files planned from
+calculated prices came out 2 to 4 times worse than another maker's. Three checks, cheapest first:
 
- 1 prices. Groups of weights (front, middle and back of the model, attention or feed-forward, then each kind of matrix) are
-   squeezed one step further, one group at a time, and the real KL divergence is held against what the price tables say.
-   Where they disagree the tables are corrected and the plan is made again (GATE/prices-fixed.tsv). The new plan is used only
-   when it measures better than the first. GATE/plan.lines is the plan to build.
- 2 plan. The plan, with llama.cpp's ordinary rounding, must beat the best rival's types at the same bytes, rounded the same
-   way, on EVERY judge text. Without --rival give the stock file's types there.
- 3 trial. Our rounding on three layers alone must lower the drift on EVERY judge text.
+ 1 parts. part_sweep.py counts, from the model's own file and the raw scores, that every part was tested alone at every size, that the prices are
+   what those tests measured, and that this plan names every matrix at a size it was tested at. One missing test stops it.
+ 2 plan. The plan, with llama.cpp's ordinary rounding, must win against every rival's real, finished file: clearly overall, and not worse on ANY judge text (keep_rule.py). The files must be the
+   same size, within 1%. The judge texts must be code and something that is not code (one text's name has `code` in it), which nothing was
+   planned, priced or rounded on: name everything that was with --seen-text, and it refuses texts that share passages.
+   For a model that can see, a file is the model and its picture reader together: both count for the size, and there is one more judge text, questions about
+   pictures that nothing was planned on.
+ 3 trial. Our rounding on three layers alone must lower the drift by 2% on EVERY judge text.
 
-The judge texts must be text that nothing was planned, priced or rounded on: `run` compares them with every --plan-text and
-refuses if they share passages. Give the rounding text as a --plan-text too, or as --seen-text, which is compared but not scored.
+iq_round.py asks this gate itself (`allow`), so no file is rounded that has not passed 1 and 2, and no more than the trial's three layers before
+it has passed 3. Everything is worked out again from the scores each time: a "passed" written into gate.json by hand says nothing.
 
-Every result is in GATE/gate.json as soon as it exists, and a stopped run goes on where it was. The exit code is 0 for a pass, 3
-for a stop and 1 when something broke. `require` goes right before the rounding: it only passes for the exact plan that passed.
---override 'why' lets a stopped plan through; the reason is kept in gate.json.
-"""
+Every result is in GATE/gate.json as soon as it exists, and a stopped run goes on where it was. The exit code is 0 for a pass, 3 for a stop and 1
+when something broke."""
 
-import argparse, hashlib, json, math, os, re, subprocess, sys
+import argparse, hashlib, json, math, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, ".."))
-from bits_pick import clean_ladder, pick  # noqa: E402
+import keep_rule  # noqa: E402
+import part_sweep  # noqa: E402
+import words  # noqa: E402
 
 NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
-DEPTHS = ("front", "mid", "back")
-# bits a weight of the types a rival may use and a price table may lack
-BITS = {
-    "IQ1_S": 1.5625, "IQ1_M": 1.75, "IQ2_XXS": 2.0625, "IQ2_XS": 2.3125, "IQ2_S": 2.5625, "Q2_K": 2.625, "IQ3_XXS": 3.0625, "IQ3_S": 3.4375, "Q3_K": 3.4375,
-    "IQ4_XS": 4.25, "Q4_K": 4.5, "Q5_K": 5.5, "Q6_K": 6.5625, "Q8_0": 8.5, "Q2_0": 2.25, "MXFP4": 4.25, "IQ4_NL": 4.5, "Q4_0": 4.5, "Q4_1": 5.0,
-    "Q5_0": 5.5, "Q5_1": 6.0, "F16": 16.0, "BF16": 16.0, "F32": 32.0,
-}  # fmt: skip
 # the types iq_round.py works on
 ROUNDS = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "IQ4_XS", "Q2_0", "IQ4_NL", "MXFP4", "Q5_0", "Q4_K", "Q5_K", "Q6_K")
 STOP = 3
+# what it takes to beat a rival's file is in keep_rule.py. None of these is a setting
+GAIN = 0.02  # how much the rounding must take off on three layers, on every text
+SAME = 0.01  # the same size
+SHARED = 0.01  # passages a judge text may have in common with a text that was planned on: a licence header, no more
+WORDS = 65536  # word pieces scored a text, at least
 
 
 def say(*x):
@@ -69,28 +68,6 @@ def write_lines(path, types):
         f.writelines("^" + re.escape(n).replace("\\_", "_") + "$=" + t.lower() + "\n" for n, t in types.items())
 
 
-def read_err(paths):
-    """{weight: {TYPE: (bytes, drift)}}"""
-    out = {}
-    for p in paths:
-        for l in open(p, encoding="utf-8"):
-            f = l.rstrip("\r\n").split("\t")
-            if len(f) >= 4 and l[0] != "#" and NAME.match(f[0]):
-                out.setdefault(f[0], {})[f[1].upper()] = (int(f[2]), float(f[3]))
-    if not out:
-        sys.exit("plan_gate: no rows in the price tables")
-    return out
-
-
-def outside(paths):
-    """the rows of weights outside the layers (word embeddings, output layer), as they stand: the gate has no price check for them"""
-    for p in paths:
-        for l in open(p, encoding="utf-8"):
-            f = l.rstrip("\r\n").split("\t")
-            if len(f) >= 4 and l[0] != "#" and not NAME.match(f[0]):
-                yield "\t".join(f[:4]) + "\n"
-
-
 def read_kld(path):
     """{file: (KLD, margin)}"""
     out = {}
@@ -102,188 +79,55 @@ def read_kld(path):
     return out
 
 
+def contents(path):
+    """a rival's file by what is in it: makers replace files under the same name, at the same size"""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 24), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
 def key_of(types):
     return hashlib.sha256("\n".join(f"{n}={t}" for n, t in sorted(types.items())).encode()).hexdigest()[:16]
 
 
-# --- prices -----------------------------------------------------------------------------------------------------------
-
-
-def size(opts, t):
-    if t in opts:
-        return opts[t][0]
-    b, bits = next((opts[k][0], BITS[k]) for k in opts if k in BITS)
-    return round(b / bits * BITS[t]) if t in BITS else sys.exit(f"plan_gate: unknown type {t}")
-
-
-def price(opts, t):
-    """a weight's drift at a type. A type the table lacks sits between its neighbours by size, on a log scale"""
-    if t in opts:
-        return opts[t][1]
-    b, o = size(opts, t), sorted(opts.values())
-    for (b0, d0), (b1, d1) in zip(o, o[1:]):
-        if b0 <= b <= b1 and d0 > 0 and d1 > 0:
-            w = (b - b0) / (b1 - b0)
-            return math.exp((1 - w) * math.log(d0) + w * math.log(d1))
-    sys.exit(f"plan_gate: the price table can't tell what {t} costs")
-
-
-def lower(opts, t):
-    """one clear step down: the biggest priced type with at most 70% of the bytes, or the smallest there is"""
-    b = size(opts, t)
-    under = [k for k, (x, _) in opts.items() if x <= 0.7 * b]
-    low = max(under, key=lambda k: opts[k][0]) if under else min(opts, key=lambda k: opts[k][0])
-    return low if opts[low][0] < b else t
-
-
-def half(kind):
-    return "experts" if "_exps" in kind else "attn" if kind.startswith("attn") else "ffn" if kind.startswith("ffn") else "other"
-
-
-class Groups:
-    """the weights split two ways: by depth and half (front-attn ...) and by kind (ffn_down ...)"""
-
-    def __init__(self, names, cuts=None):
-        layers = sorted({int(NAME.match(n)[1]) for n in names})
-        a, b = cuts or (layers[len(layers) // 3], layers[2 * len(layers) // 3])
-        self.cell = {}
-        for n in names:
-            m = NAME.match(n)
-            self.cell[n] = (f"{DEPTHS[(int(m[1]) >= a) + (int(m[1]) >= b)]}-{half(m[2])}", m[2])
-
-    def of(self, group):
-        return [n for n, c in self.cell.items() if group in c]
-
-    def worth_measuring(self, T, types, share=0.03):
-        """groups with at least 3% of the bytes. A kind that is all of its half says nothing the depths don't"""
-        b = {n: size(T[n], types[n]) for n in self.cell}
-        whole, kinds = sum(b.values()), {}
-        for _, k in self.cell.values():
-            kinds.setdefault(half(k), set()).add(k)
-        ds = sorted({c[0] for c in self.cell.values()}, key=lambda g: (g.split("-")[1], DEPTHS.index(g.split("-")[0])))
-        ks = sorted({c[1] for c in self.cell.values() if len(kinds[half(c[1])]) > 1})
-        return [g for g in ds + ks if sum(b[n] for n in self.of(g)) >= share * whole]
-
-
-def said(T, base, low):
-    """{weight: drift the tables add when it goes from base to low}"""
-    return {n: price(T[n], low[n]) - price(T[n], base[n]) for n in T}
-
-
-def fit(cells, real):
-    """{cell: factor} so that the prices, times the factors, add up to every measured group: by depth, then by kind, again until
-    it settles, ending on the depths (the bigger and better measured groups). What was not measured keeps its neighbours' factor"""
-    f = {c: 1.0 for c in cells}
-    tot = lambda i, g: sum(cells[c] * f[c] for c in cells if c[i] == g)
-
-    def scale(i, g, x):
-        for c in cells:
-            if c[i] == g:
-                f[c] *= x
-
-    seen = [real[g] / tot(0, g) for g in {c[0] for c in cells} if g in real and tot(0, g) > 0]
-    middle = math.exp(sum(map(math.log, seen)) / len(seen))
-    for g in {c[0] for c in cells} - set(real):
-        scale(0, g, middle)
-    for h in {half(c[1]) for c in cells}:
-        ds = [g for g in {c[0] for c in cells if half(c[1]) == h} if g in real and tot(0, g) > 0]
-        ks = [k for k in {c[1] for c in cells if half(c[1]) == h} if k in real and tot(1, k) > 0]
-        for _ in range(200 if len(ks) > 1 else 1):
-            for g in ds:
-                scale(0, g, real[g] / tot(0, g))
-            if len(ks) > 1:
-                now, a, b = {k: tot(1, k) for k in ks}, sum(real[k] for k in ks), sum(tot(1, k) for k in ks)
-                for k in ks:
-                    scale(1, k, (real[k] / a) / (now[k] / b))
-        for g in ds:
-            scale(0, g, real[g] / tot(0, g))
-    return f
-
-
-def check_prices(T, base, low, G, scores, name="PLAN", off=1.3, small=0.05):
-    """scores: {text: {file: (KLD, margin)}}, with the base file's row called `name`. -> (rows, {cell: factor}, [groups that disagree])
-
-    Only the split matters for a plan, so each text's measured costs are first put on the tables' total. A group disagrees when even
-    the near edge of its margin is `off` times too high or too low; groups under `small` of the total don't count."""
-    one, rows, sums, bad = said(T, base, low), [], {}, []
-    groups = sorted({g for k in scores.values() for g in k if G.of(g)}, key=lambda g: ("-" not in g, g))
-    pred = {g: sum(one[n] for n in G.of(g)) for g in groups}
-    cells = {}
-    for n, d in one.items():
-        cells[G.cell[n]] = cells.get(G.cell[n], 0.0) + d
-    cells = {c: d for c, d in cells.items() if d > 0}
-    for text, k in scores.items():
-        b, pm = k[name]
-        got = {g: k[g][0] - b for g in groups if g in k and pred[g] > 0}
-        up = {g: v for g, v in got.items() if "-" in g and v > 0}
-        if not up:
-            sys.exit(f"plan_gate: squeezing the groups changed nothing on {text}: the measurement is not to be trusted")
-        # a cost lost in the noise counts as a twentieth of what the tables say, on the scale the measurements have
-        unit = sum(up.values()) / sum(pred[g] for g in got if "-" in g)
-        real = {g: max(v, 0.05 * unit * pred[g]) for g, v in got.items()}
-        for c, v in fit(cells, real).items():
-            sums.setdefault(c, []).append(v / b)  # in units of the plan's own drift, so the texts can be averaged
-        deep = [g for g in real if "-" in g]
-        s = sum(pred[g] for g in deep) / sum(real[g] for g in deep)
-        for g in real:
-            m = math.hypot(k[g][1], pm) * s
-            a, p, whole = real[g] * s, pred[g], sum(pred[x] for x in deep)
-            wrong = max(a, p) >= small * whole and ((a - m) > off * p or (a + m) < p / off)
-            rows.append({"text": text, "group": g, "said": p, "measured": real[g], "ratio": a / p, "disagrees": wrong})
-            if wrong and g not in bad:
-                bad.append(g)
-    f = {c: sum(v) / len(v) for c, v in sums.items()}
-    top = max(f.values())
-    return rows, {c: v / top for c, v in f.items()}, bad
-
-
-def corrected(T, G, factors, types=()):
-    """the tables with every weight's drift times its cell's factor, plus the in-between types a rival uses and we had not priced"""
-    out = {}
-    for n, opts in T.items():
-        have = {**opts, **{t: (size(opts, t), price(opts, t)) for t in types if t in BITS and between(opts, t)}}
-        out[n] = {t: (b, d * factors.get(G.cell[n], 1.0)) for t, (b, d) in have.items()}
-    return out
-
-
-def between(opts, t):
-    b = [x for x, _ in opts.values()]
-    return min(b) <= size(opts, t) <= max(b)
-
-
-def make_plan(T, budget):
-    parts = [{"name": n, "fixed": None, "ladder": clean_ladder([{"type": t, "bytes": b, "err": d} for t, (b, d) in o.items()])} for n, o in sorted(T.items())]
-    used = pick(parts, budget)
-    if used > budget:
-        sys.exit("plan_gate: the plan does not fit its bytes")
-    return {p["name"]: p["ladder"][p["pick"]]["type"] for p in parts}
-
-
-def cost(T, G, factors, types):
-    return sum(price(T[n], t) * factors.get(G.cell[n], 1.0) for n, t in types.items() if n in T)
-
-
-# --- the two verdicts ---------------------------------------------------------------------------------------------------
+# --- the verdicts ------------------------------------------------------------------------------------------------------
 
 
 def ahead(ours, theirs, need):
     """(all texts ahead by `need`, [a line a text]). ours, theirs: {text: (KLD, margin)}"""
     good, why = bool(ours), []
     for t in ours:
-        x = 1 - ours[t][0] / theirs[t][0]
-        good &= x >= need
+        x = 1 - ours[t][0] / theirs[t][0] if theirs[t][0] > 0 else -1.0
+        good &= x >= need and ours[t][0] == ours[t][0]
         why.append(f"{t}: {ours[t][0]:.4f} against {theirs[t][0]:.4f}, {abs(x):.1%} {'less' if x >= 0 else 'MORE'} drift" + ("" if x >= need else f" (needs {need:.0%} less)"))
     return good, why
+
+
+def beats(ours, theirs):
+    """keep_rule's answer for the plan against one rival's file -> (yes or no, [a line a text, and one for all together])"""
+    if not ours or set(ours) - set(theirs):
+        return False, ["it was not scored on the same texts"]
+    j, why = keep_rule.judged(ours, {t: theirs[t] for t in ours}), []
+    for t, x in j["texts"].items():
+        off = 1 - x["ratio"]
+        why.append(f"{t}: {ours[t][0]:.4f} against {theirs[t][0]:.4f}, " + (f"{abs(off):.1%} {'less' if off >= 0 else 'MORE'} drift" if off > -math.inf else "no usable score") +
+                   {"lost": " (worse, by more than the noise)", "unsure": f" (more than {keep_rule.SLACK:.0%} behind, though within the noise)"}.get(x["state"], ""))
+    return j["keep"], why + [keep_rule.said(j)]
 
 
 def overlap(judge, plan, words=12, most=4_000_000):
     """share of the judge text's 12-word passages that a planning text also has"""
 
-    def passages(path, step):
-        w = re.findall(r"\w+", open(path, encoding="utf-8", errors="replace").read(most))
+    def passages(path, step, scored=False):
+        t = open(path, encoding="utf-8", errors="replace").read()
+        if str(path).endswith(".json") and (L := json.loads(t)) and isinstance(L[0], dict):  # chats: only the assistant's words are scored, and tools send the same phrases back in all of them
+            t = "\n".join(m["content"] for c in L for m in c["messages"] if m["role"] == "assistant" or not scored)
+        w = re.findall(r"\w+", t[:most])
         return {" ".join(w[i : i + words]) for i in range(0, max(len(w) - words, 0), step)}
 
-    j = passages(judge, words)
+    j = passages(judge, words, scored=True)
     return len(j & passages(plan, 1)) / len(j) if j else sys.exit(f"plan_gate: {judge} is empty")
 
 
@@ -310,7 +154,7 @@ class Gate:
         say("\n" + "=" * 100 + f"\nGATE: STOP. The {check} check failed, so nothing more is spent on this plan.")
         for w in why:
             say("  " + w)
-        say(f"What to do: {fix}\nSaved: {self.path}\nTo go on anyway: plan_gate.py require --override 'why'\n" + "=" * 100)
+        say(f"What to do: {fix}\nSaved: {self.path}\n" + "=" * 100)
         sys.exit(STOP)
 
 
@@ -332,7 +176,8 @@ def python(script, *args):
 
 class Tools:
     def __init__(self, g, a):
-        self.g, self.ref, self.bin = g, a.ref, a.llama
+        self.g, self.ref, self.bin, self.reader, self.cut, self.exact = g, a.ref, a.llama, a.reader, a.cut, a.read_ref or a.ref
+        self.eyes, self.eye = getattr(a, "eyes", {}), getattr(a, "read_eye", None)   # {file's name: its picture reader}. A file without one gets the full one
         for x in ("files", "scores"):
             os.makedirs(g.p(x), exist_ok=True)
         self.how = ["-c", a.ctx, "--chunks", a.chunks, *a.offload.split()]
@@ -340,42 +185,67 @@ class Tools:
         if os.name != "nt":
             self.env["LD_LIBRARY_PATH"] = a.llama + ":" + os.environ.get("LD_LIBRARY_PATH", "")
 
-    def measure(self, d, text, name, file):
-        """one file on one text, as kld_check.sh does it, but without a shell. The full model's odds are saved once"""
+    def measure(self, d, text, name, file, cut=None):
+        """one file on one text. The full model's odds are saved once: by llama-perplexity from the plain text, or by our reader for words that are cut
+        already (words.py: a chat model's own turn). llama-perplexity scores the finished files either way, and reads the words from the saved odds"""
         os.makedirs(d, exist_ok=True)
+        how = self.how
+        if cut:  # long chats are cut into fewer and longer pieces
+            k, n = words.load(cut)[0].shape
+            how = ["-c", n, "--chunks", k, *self.how[4:]]
         exe, base, log = program(self.bin, "llama-perplexity"), os.path.join(d, "base.kld"), os.path.join(d, f"kld-{name}.log")
         if not os.path.isfile(base):
-            do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
+            if cut:
+                do([self.reader, "--ref", self.exact, "--words", f"text={cut}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), self.env)
+            else:
+                do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(base + ".part", base)
         for _ in range(2):  # llama-perplexity can end before its log thread has written the last lines
             if os.path.exists(log):
                 os.remove(log)
-            do([exe, "-m", file, *self.how, "--kl-divergence-base", base, "--kl-divergence"], log, self.env)
+            do([exe, "-m", file, *how, "--kl-divergence-base", base, "--kl-divergence"], log, self.env)
             said = open(log, encoding="utf-8", errors="replace").read()
             k = re.search(r"Mean\s+KLD:\s+(-?[\d.]+)\s+±\s+([\d.]+)", said)
             if k:
                 top = re.search(r"Same top p:\s+([\d.]+)", said)
                 with open(os.path.join(d, "kld.tsv"), "a", encoding="utf-8") as f:
-                    f.write(f"{name}\t{k[1]}\t{k[2]}\t{top[1] if top else ''}\n")
+                    x = words.scored(cut) if cut else 1
+                    f.write(f"{name}\t{float(k[1]) * x:.6f}\t{float(k[2]) * x:.6f}\t{min(100, float(top[1]) * x) if top else ''}\n")
                 return
 
-    def score(self, role, texts, name, file):
-        """{text: (KLD, margin)}"""
-        out = {}
+    def look(self, d, looks, name, file):
+        """one file, with its own picture reader, on questions about pictures"""
+        os.makedirs(d, exist_ok=True)
+        odds, one, log = os.path.join(d, "base.kld"), os.path.join(d, f"look-{name}.tsv"), os.path.join(d, f"look-{name}.log")
+        go = [self.reader, "--pictures", f"{part_sweep.PICTURES}={looks}", "--threads", os.cpu_count() or 4]
+        if not os.path.isfile(odds):
+            do([*go, "--ref", self.exact, "--mmproj", self.eye, "--keep-odds", odds + ".part"], os.path.join(d, "base.log"), self.env)
+            os.replace(odds + ".part", odds)
+        if os.path.exists(one):
+            os.remove(one)
+        do([*go, "--ref", file, "--mmproj", self.eyes.get(name) or self.eye, "--against", odds, "--as", name, "--out", one], log, self.env)
+        k, m, top = open(one, encoding="utf-8").read().split("\t")[2:5]
+        with open(os.path.join(d, "kld.tsv"), "a", encoding="utf-8") as f:
+            f.write(f"{name}\t{float(k):.6f}\t{float(m):.6f}\t{top}\n")
+
+    def score(self, role, texts, files):
+        """files: {name: path} -> {name: {text: (KLD, margin)}}. All files on one text, then the next text"""
+        out = {n: {} for n in files}
         for t, f in texts.items():
             d = self.g.p("scores", f"{role}-{t}")
-            if name not in read_kld(os.path.join(d, "kld.tsv")):
-                self.measure(d, f, name, file)
-            r = read_kld(os.path.join(d, "kld.tsv"))
-            if name not in r:
-                sys.exit(f"plan_gate: no score for {name} on {t}, see {d}")
-            out[t] = r[name]
-        say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in out.items()))
+            for name, file in files.items():
+                if name not in read_kld(os.path.join(d, "kld.tsv")):
+                    self.look(d, f, name, file) if t == part_sweep.PICTURES else self.measure(d, f, name, file, self.cut.get(t))
+                r = read_kld(os.path.join(d, "kld.tsv"))
+                if name in r:
+                    out[name][t] = r[name]
+                    continue
+                os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
+                sys.exit(f"plan_gate: no score for {name} on {t}, see {d}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
+            words.make_room(os.path.join(d, "base.kld"))
+        for name, s in out.items():
+            say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in s.items()))
         return out
-
-    def write(self, a, files):
-        do(python("quant_many.py", a.ref, a.imatrix, self.g.p("files"), program(self.bin, "llama-quantize"), a.threads,
-                  *(["--extra", *a.extra.split()] if a.extra else []), *[x for n in files for x in ("--file", f"{n}={self.g.p(n + '.lines')}")]), self.g.p("write.log"), self.env)  # fmt: skip
 
     def mix(self, base, out, other, names):
         rx = "^(" + "|".join(re.escape(n) for n in names) + ")$"
@@ -390,100 +260,122 @@ def texts(items):
     return out
 
 
+def file_types(path):
+    """{matrix: TYPE} of a finished file"""
+    return {n: t for n, (w, r, d, t) in part_sweep.tensors(path).items() if d > 1}
+
+
+def sweep_of(d, lines):
+    """what part_sweep.py wants to know, from what `run` was given"""
+    return argparse.Namespace(ref=d["ref"], imatrix=d["imatrix"], dir=d["sweep"], prices=d["prices"], lines=lines)
+
+
+def won(d):
+    """does the plan beat every rival's file, by the scores themselves? -> (yes or no, [why])"""
+    j, why, good = d.get("judge", {}), [], bool(d.get("judge", {}).get("rivals"))
+    for n, r in j.get("rivals", {}).items():
+        x, lines = beats(j["ours"], r["scores"])
+        same = abs(j["bytes"] / r["bytes"] - 1) <= SAME
+        why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: not the same size"])
+        good &= x and same
+    if x := lost_texts(j.get("ours", {}), d.get("sweep")):
+        good, why = False, why + [f"it was not judged on {x}"]
+    return good, why or ["the plan was never held against a rival's real file"]
+
+
+def lost_texts(names, sweep=None):
+    """the texts that every sweep is read on and these are not. A win must be shown on all of them, and on pictures if the model can see"""
+    return ", ".join(t for t in (*part_sweep.TEXTS, *([part_sweep.PICTURES] if sweep and part_sweep.asked(sweep).get("eye") else [])) if t not in names)
+
+
+def shown(looks):
+    """the pictures of these questions, by content"""
+    return {hashlib.sha256(open(p, "rb").read()).hexdigest() for f in looks for p, _, _ in words.load_looks(f)}
+
+
 def cmd_run(a):
-    g, T = Gate(a.out), read_err(a.err)
-    plan, planning, judge, seen = read_lines(a.types), texts(a.plan_text), texts(a.judge_text), texts(a.seen_text)
-    rest = {n: t for n, t in plan.items() if n not in T}  # weights nobody priced: the same in every file
-    plan = {n: plan.get(n) or sys.exit(f"plan_gate: {a.types} has no type for {n}") for n in T}
-    rival = read_lines(a.rival)
-    if lost := [n for n in T if n not in rival]:
-        sys.exit(f"plan_gate: {a.rival} has no type for {len(lost)} weights, e.g. {lost[0]}")
-    rival = {n: rival[n] for n in T}
-    key = hashlib.sha256(json.dumps([key_of(plan), key_of(rival), a.chunks, a.ctx, a.lead, a.off, sorted(planning), sorted(judge),
-                                     *[hashlib.sha256(open(f, "rb").read()).hexdigest() for f in [*a.err, *planning.values(), *judge.values(), *seen.values()]]]).encode()).hexdigest()[:16]  # fmt: skip
+    g, plan = Gate(a.out), read_lines(a.types)
+    judge, seen = texts(a.judge_text), texts(a.seen_text)
+    eye = part_sweep.asked(a.sweep).get("eye")
+    if bool(eye) != bool(a.judge_pictures) or eye and not (a.reader and a.read_eye and a.seen_pictures):
+        sys.exit("plan_gate: a model that can see is judged on pictures too: --judge-pictures, --seen-pictures, --read-eye and --reader" if eye else "plan_gate: --judge-pictures, but the sweep knows no picture reader")
+    if x := lost_texts([*judge, *([part_sweep.PICTURES] if eye else [])], a.sweep):
+        sys.exit(f"plan_gate: no judge text for {x}")
+    if a.chunks * a.ctx < WORDS:
+        sys.exit(f"plan_gate: judge on {WORDS} word pieces a text or more")
+    a.cut = texts(a.judge_words)
+    if a.cut and (set(a.cut) != set(judge) or not a.reader):
+        sys.exit("plan_gate: --judge-words wants every judge text, and --reader")
+    for t, f in a.cut.items():
+        if (n := words.load(f)[0].shape)[0] * n[1] < a.chunks * a.ctx or n[1] < a.ctx:
+            sys.exit(f"plan_gate: {f} holds {n[0]} pieces of {n[1]} words, less than {a.chunks} of {a.ctx}")
+    rivals = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in a.rival_file}
+    if lost := [f for f in rivals.values() if not (os.path.isfile(f) and f.endswith(".gguf"))]:
+        sys.exit(f"plan_gate: no finished rival file {lost[0]}")
+    if a.rival_eye and len(a.rival_eye) != len(rivals):
+        sys.exit("plan_gate: --rival-eye wants one picture reader for each rival file, in the same order")
+    a.eyes = dict(zip(rivals, map(os.path.abspath, a.rival_eye or [eye] * len(rivals)))) if eye else {}
+    if lost := [f for f in a.eyes.values() if not os.path.isfile(f)]:
+        sys.exit(f"plan_gate: no picture reader {lost[0]}")
+    given = {"ref": os.path.abspath(a.ref), "imatrix": os.path.abspath(a.imatrix), "sweep": os.path.abspath(a.sweep), "prices": os.path.abspath(a.prices)}
+    key = hashlib.sha256(json.dumps([key_of(plan), {n: contents(f) for n, f in rivals.items()}, *([{n: contents(f) for n, f in a.eyes.items()}] if eye else []), a.chunks, a.ctx, sorted(judge),
+                                     *[hashlib.sha256(open(f, "rb").read()).hexdigest() for f in [a.prices, *judge.values(), *seen.values(), *a.cut.values(), *([a.judge_pictures] if eye else [])]]]).encode()).hexdigest()[:16]  # fmt: skip
     if g.d.get("key", key) != key:
         sys.exit(f"plan_gate: {g.dir} holds the gate of another plan, rival, table or text. Use a new --out")
-    if g.d.get("judge", {}).get("pass") and os.path.isfile(g.d.get("file", "")):
-        return say(f"gate 1 and 2 passed before: {g.p('plan.lines')}")
     g.d.pop("stopped", None)
-    g.keep(key=key, need={"lead": a.lead, "off": a.off})
+    g.keep(key=key, plan={"key": key_of(plan)}, **given)
 
-    shared = {f"{j} and {p}": overlap(judge[j], f) for j in judge for p, f in [*planning.items(), *seen.items()]}
+    say("gate 1 of 3, parts: was everything tested?")
+    try:
+        part_sweep.cover(sweep_of(g.d, a.types))
+    except SystemExit:
+        g.stop("parts", ["see the count above"], "run the missing tests: part_sweep.py")
+    write_lines(g.p("plan.lines"), plan)
+
+    shared = {f"{j} and {p}": overlap(judge[j], f) for j in judge for p, f in seen.items()}
     g.keep(overlap=shared)
-    if bad := {k: v for k, v in shared.items() if v > 0.05}:
-        g.stop("text", [f"{k} share {v:.0%} of their passages" for k, v in bad.items()], "judge on text that nothing was planned, priced or rounded on")
+    if bad := {k: v for k, v in shared.items() if v > SHARED}:
+        g.stop("text", [f"{k} share {v:.1%} of their passages" for k, v in bad.items()], "judge on text that nothing was planned, priced or rounded on")
 
-    # 1 prices
-    G, tool = Groups(T), Tools(g, a)
-    low = {n: lower(T[n], t) for n, t in plan.items()}
-    for n, x in (("PLAN", plan), ("LOW", low), ("RIVAL", rival)):
-        write_lines(g.p(n + ".lines"), {**x, **rest})
-    say("gate 1 of 3, prices: every group one step down, held against the price tables")
-    tool.write(a, ["PLAN", "LOW", "RIVAL"])
-    scores = {t: {} for t in planning}
-    f = lambda n: g.p("files", n + ".gguf")
-    for t, r in tool.score("plan", planning, "PLAN", f("PLAN")).items():
-        scores[t]["PLAN"] = r
-    for grp in G.worth_measuring(T, plan):
-        have = {t: read_kld(g.p("scores", f"plan-{t}", "kld.tsv")) for t in planning}
-        if not all(grp in h for h in have.values()):
-            tool.mix(f("PLAN"), f(grp), f("LOW"), G.of(grp))
-        for t, r in tool.score("plan", planning, grp, f(grp)).items():
-            scores[t][grp] = r
-        if os.path.exists(f(grp)):
-            os.remove(f(grp))
-    rows, factors, bad = check_prices(T, plan, low, G, scores, off=a.off)
-    table(rows)
-    g.keep(prices={"rows": rows, "disagree": bad, "corrected": bool(bad)})
-    budget = sum(size(T[n], t) for n, t in plan.items())
-    name = "PLAN"
-    if bad:
-        F = corrected(T, G, factors, set(rival.values()))
-        with open(g.p("prices-fixed.tsv"), "w", encoding="utf-8") as o:
-            o.writelines(f"{n}\t{t}\t{b}\t{d:.6g}\n" for n, opts in F.items() for t, (b, d) in sorted(opts.items()))
-            o.writelines(outside(a.err))
-        new = make_plan(F, budget)
-        write_lines(g.p("NEW.lines"), {**new, **rest})
-        say(f"the tables disagree with the model on {', '.join(bad)}: prices corrected, plan made again")
-        tool.write(a, ["PLAN", "LOW", "RIVAL", "NEW"])
-        now = tool.score("plan", planning, "NEW", f("NEW"))
-        change = sum(now[t][0] / scores[t]["PLAN"][0] for t in planning) / len(planning) - 1
-        g.keep(remade={"change": change, "used": change < 0})
-        if change < 0:  # corrected prices are still an estimate: the new plan is only used when it measures better
-            plan, name = new, "NEW"
-        say(f"the new plan drifts {abs(change):.1%} {'less' if change < 0 else 'MORE'} than the first on the planning texts: {'used' if change < 0 else 'the first plan stays'}")
-    else:
-        F = T
-        say("the tables and the model agree: the plan stays")
-    write_lines(g.p("plan.lines"), {**plan, **rest})
-    g.keep(plan={"key": key_of({**plan, **rest}), "file": g.p("plan.lines"), "bytes": budget, "remade": name == "NEW"})
+    if eye and (both := shown([a.judge_pictures]) & shown(a.seen_pictures)):
+        g.stop("text", [f"{len(both)} pictures were read before"], "judge on pictures that nothing was planned or priced on")
 
-    # 2 the plan against the rival, at the rival's bytes
-    theirs = sum(size(T[n], t) for n, t in rival.items())
-    say("gate 2 of 3, plan: ours against the rival's types, both with ordinary rounding, on text nothing was planned on")
-    files = ["PLAN", "LOW", "RIVAL"] + (["NEW"] if bad else [])
-    judged = name
-    if abs(budget / theirs - 1) > 0.01:
-        judged = "MATCH"
-        write_lines(g.p("MATCH.lines"), {**make_plan(F if name == "NEW" else T, theirs), **rest})
-        files.append("MATCH")
-        say(f"our planned weights take {budget / 1e9:.2f} GB, the rival's {theirs / 1e9:.2f}: judged on a plan of ours at the rival's bytes")
-    tool.write(a, files)
-    ours, them = tool.score("judge", judge, judged, f(judged)), tool.score("judge", judge, "RIVAL", f("RIVAL"))
-    if name != judged:
-        tool.score("judge", judge, name, f(name))
-    if a.rival_file:
-        g.keep(rival_finished=tool.score("judge", judge, "RIVAL-DONE", a.rival_file))
-    good, why = ahead(ours, them, a.lead)
-    g.keep(judge={"pass": good, "ours": ours, "rival": them, "why": why, "at_rival_bytes": judged == "MATCH"}, judge_text=judge, file=f(name), chunks=a.chunks, ctx=a.ctx)
+    say("gate 2 of 3, plan: ours, with ordinary rounding, against the rivals' real files, on text nothing was planned on")
+    tool, ours, our_eye = Tools(g, a), g.p("files", "PLAN.gguf"), g.p("files", "PLAN-eye.gguf")
+    E = part_sweep.eye_of(a.sweep)
+    own, own_eye = part_sweep.apart(plan, E)
+    if eye:
+        write_lines(g.p("own.lines"), own), write_lines(g.p("eye.lines"), own_eye)
+        a.eyes["PLAN"] = our_eye
+        if not os.path.isfile(our_eye):
+            do([program(a.llama, "llama-quantize"), "--imatrix", part_sweep.asked(a.sweep)["eye_imatrix"], "--tensor-type-file", g.p("eye.lines"), eye, our_eye + ".part", "Q8_0", a.threads], g.p("write.log"), tool.env)
+            os.replace(our_eye + ".part", our_eye)
+    if not os.path.isfile(ours):
+        do([program(a.llama, "llama-quantize"), "--imatrix", a.imatrix, "--tensor-type-file", g.p("own.lines" if eye else "plan.lines"), *a.extra.split(), a.ref, ours + ".part", "Q8_0", a.threads], g.p("write.log"), tool.env)
+        os.replace(ours + ".part", ours)
+    wrote = {**file_types(ours), **(file_types(our_eye) if eye else {})}
+    if x := [n for n, t in plan.items() if n in wrote and norm(wrote[n]) != norm(t)]:
+        sys.exit(f"plan_gate: {ours} does not hold the plan: {x[0]} is {wrote[x[0]]}")
+    size = lambda n, f: os.path.getsize(f) + (os.path.getsize(a.eyes[n]) if eye else 0)   # the model and its picture reader
+    j = {"bytes": size("PLAN", ours), "rivals": {n: {"bytes": size(n, f)} for n, f in rivals.items()}}
+    judge = {**judge, **({part_sweep.PICTURES: a.judge_pictures} if eye else {})}
+    if x := [n for n, r in j["rivals"].items() if abs(j["bytes"] / r["bytes"] - 1) > SAME]:
+        g.stop("size", [f"{n} is {j['rivals'][n]['bytes'] / 1e9:.3f} GB, ours {j['bytes'] / 1e9:.3f}" for n in x], "plan at the rival's size: a win over another size says nothing")
+    s = tool.score("judge", judge, {"PLAN": ours, **rivals})
+    j["ours"] = s["PLAN"]
+    for n in rivals:
+        j["rivals"][n]["scores"] = s[n]
+    g.keep(judge=j, judge_text=judge, judge_words=a.cut, reader=a.reader, read_ref=a.read_ref, read_eye=a.read_eye, file=ours, chunks=a.chunks, ctx=a.ctx)
+    good, why = won(g.d)
     for w in why:
         say("  " + w)
     if not good:
-        g.stop("plan", why, "change the plan or the prices; the rounding would not make up for a worse layout")
-    for n in {"LOW", "MATCH", "RIVAL", "PLAN", "NEW"} - {name}:
-        if os.path.exists(f(n)):
-            os.remove(f(n))
-    say(f"GATE 1 and 2 PASSED. The plan: {g.p('plan.lines')}. Next: plan_gate.py trial (its layers: {' '.join(map(str, trial_layers(plan)))})")
+        g.stop("plan", why, "change the plan; the rounding is not there to make up for a worse layout")
+    say(f"GATE 1 and 2 PASSED. Next: plan_gate.py trial (its layers: {' '.join(map(str, trial_layers(plan)))})")
+
+
+def norm(t):
+    return {"Q4_K_M": "Q4_K", "Q5_K_M": "Q5_K", "Q3_K_M": "Q3_K"}.get(t.upper(), t.upper())
 
 
 def trial_layers(types):
@@ -500,9 +392,10 @@ def cmd_layers(a):
 
 def cmd_trial(a):
     g = Gate(a.out)
-    if not g.d.get("judge", {}).get("pass"):
+    if not won(g.d)[0]:
         sys.exit("plan_gate: the plan has not passed `run` yet")
-    a.chunks, a.ctx = g.d["chunks"], g.d["ctx"]
+    a.chunks, a.ctx, a.cut, a.reader, a.read_ref = g.d["chunks"], g.d["ctx"], g.d.get("judge_words", {}), g.d.get("reader"), g.d.get("read_ref")
+    a.read_eye = g.d.get("read_eye")
     tool, judge, types = Tools(g, a), texts(f"{k}={v}" for k, v in g.d["judge_text"].items()), read_lines(g.p("plan.lines"))
     L = trial_layers(types)
     rx = r"^blk\.(" + "|".join(map(str, L)) + r")\..*weight$"
@@ -511,7 +404,7 @@ def cmd_trial(a):
     rounded = g.p("files", "rounded.gguf")
     rep = g.p("round.json")
     if not (os.path.isfile(rounded) and os.path.isfile(rep)):
-        do(python("iq_round.py", "--ref", a.ref, "--file", g.d["file"], "--hess", a.hess, "--out", rounded, "--match", rx, "--report", rep, *a.round.split()), g.p("round.log"), tool.env)
+        do(python("iq_round.py", "--gate", g.dir, "--ref", a.ref, "--file", g.d["file"], "--hess", a.hess, "--out", rounded, "--match", rx, "--report", rep, *a.round.split()), g.p("round.log"), tool.env)
     done = [t["name"] for t in json.load(open(rep, encoding="utf-8"))["tensors"]]
     if not {int(NAME.match(n)[1]) for n in done} >= set(L):
         sys.exit(f"plan_gate: the rounding did not touch every one of the layers {L}: see {g.p('round.log')}")
@@ -521,101 +414,83 @@ def cmd_trial(a):
         have = {t: read_kld(g.p("scores", f"judge-{t}", "kld.tsv")) for t in judge}
         if not all(n in h for h in have.values()):
             tool.mix(a.ref, f, src, done)
-        r[n] = tool.score("judge", judge, n, f)
+        r[n] = tool.score("judge", judge, {n: f})[n]
         if os.path.exists(f):
             os.remove(f)
-    good, why = ahead(r["TRIAL-ROUNDED"], r["TRIAL-ORDINARY"], a.gain)
-    kept = {"pass": good, "layers": L, "rounded": r["TRIAL-ROUNDED"], "ordinary": r["TRIAL-ORDINARY"], "why": why}
-    if done_ := g.d.get("rival_finished"):  # what the finished file may score, if the whole model gains what the three layers did
-        kept["gain"] = good
-        kept["forecast"] = {t: [g.d["judge"]["ours"][t][0] * r["TRIAL-ROUNDED"][t][0] / r["TRIAL-ORDINARY"][t][0], done_[t][0]] for t in judge}
-        why = why + [f"{t}: our finished file should score about {x:.4f}, the rival's scores {y:.4f}" for t, (x, y) in kept["forecast"].items()]
-        kept["pass"] = good = good and all(x < y for x, y in kept["forecast"].values())
-    g.keep(trial=kept)
+    good, why = ahead(r["TRIAL-ROUNDED"], r["TRIAL-ORDINARY"], GAIN)
+    g.keep(trial={"layers": L, "rounded": r["TRIAL-ROUNDED"], "ordinary": r["TRIAL-ORDINARY"], "why": why})
     for w in why:
         say("  " + w)
-    if not good and kept.get("gain"):
-        g.stop("forecast", why, "the finished file would still lose to the rival's: ask for more bytes, or change the plan")
     if not good:
         g.stop("rounding", why, "change the rounding or the text it learns from, or publish the plan with ordinary rounding")
-    say("GATE PASSED: prices, plan and rounding. Right before the full rounding call plan_gate.py require")
+    say("GATE PASSED: parts, plan and rounding")
+
+
+def allow(folder, ref, types, layers=None):
+    """may these weights be rounded? ref: the model the rounding reads. types: {matrix: TYPE} of the file or the plan. layers: the only ones to be
+    rounded, if not all. Counts the tests again and works the win out again. Stops (exit 3) with what is missing"""
+    p = os.path.join(folder, "gate.json")
+    d, why = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}, []
+    if not d.get("sweep"):
+        why.append("the gate has not been run")
+    else:
+        plan = read_lines(os.path.join(folder, "plan.lines"))
+        E = part_sweep.eye_of(d["sweep"])   # the picture reader is a file of its own, and is not rounded
+        if d["plan"]["key"] != key_of(plan) or [n for n, t in plan.items() if n in types and norm(types[n]) != norm(t)] or [n for n, t in plan.items() if n not in types and n not in E and t not in ("F32", "F16", "BF16")]:
+            why.append("this is not the plan that was checked")
+        if os.path.abspath(ref) != d["ref"]:
+            why.append("this is not the model that was checked")
+        good, said = won(d)
+        why += [] if good else ["the plan has not beaten the rivals' real files", *said]
+        t = d.get("trial", {})
+        if not (layers is not None and set(layers) <= set(trial_layers(plan))) and not ("rounded" in t and "ordinary" in t and not lost_texts(t["rounded"], d["sweep"]) and ahead(t["rounded"], t["ordinary"], GAIN)[0]):
+            why.append("the rounding has not been shown to help on every text")
+        if not why:
+            part_sweep.cover(sweep_of(d, os.path.join(folder, "plan.lines")))
+    if why:
+        say("=" * 100 + "\nGATE: STOP. Nothing is rounded:\n  " + "\n  ".join(why) + "\n" + "=" * 100)
+        sys.exit(STOP)
+    say("GATE: this plan passed")
 
 
 def cmd_require(a):
-    g = Gate(a.out)
-    d, why = g.d, []
-    if not d:
-        why.append("the gate has not been run")
-    else:
-        if d.get("stopped"):
-            why += [f"it stopped at the {d['stopped']['check']} check", *d["stopped"]["why"]]
-        if not d.get("judge", {}).get("pass"):
-            why.append("the plan has not beaten the rival's types")
-        if not d.get("trial", {}).get("pass"):
-            why.append("the rounding has not been shown to help on every text")
-        if d.get("plan", {}).get("key") != key_of(read_lines(a.types)):
-            why.append(f"{a.types} is not the plan that was checked")
-    if not why:
-        say("GATE: this plan passed")
-    elif a.override and len(a.override.split()) >= 3:
-        g.keep(override={"reason": a.override, "types": key_of(read_lines(a.types)), "in_spite_of": why})
-        say("=" * 100 + f"\nGATE OVERRIDDEN: {a.override}\nIn spite of:\n  " + "\n  ".join(why) + "\n" + "=" * 100)
-    else:
-        say("=" * 100 + "\nGATE: STOP. No full run for this plan:\n  " + "\n  ".join(why))
-        say(("--override needs a reason of at least three words" if a.override else "To go on anyway: --override 'why'") + "\n" + "=" * 100)
-        sys.exit(STOP)
-
-
-def table(rows):
-    ts = list(dict.fromkeys(r["text"] for r in rows))
-    say(f"{'group':20}{'tables':>9}" + "".join(f"{t:>12}{'ratio':>7}" for t in ts))
-    for g in dict.fromkeys(r["group"] for r in rows):
-        R = {r["text"]: r for r in rows if r["group"] == g}
-        say(f"{g:20}{next(iter(R.values()))['said']:9.4f}" + "".join(f"{R[t]['measured']:12.4f}{R[t]['ratio']:7.2f}" for t in ts) + ("   disagrees" if any(r["disagrees"] for r in R.values()) else ""))
-
-
-def cmd_types(a):
-    """the types of a finished file, for --rival"""
-    import gguf
-
-    write_lines(a.to, {t.name: t.tensor_type.name for t in gguf.GGUFReader(a.file).tensors if sum(int(x) > 1 for x in t.shape) > 1})
+    allow(a.out, a.ref, read_lines(a.types))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = ap.add_subparsers(dest="cmd", required=True)
-    r, t, q, l, y = (s.add_parser(x) for x in ("run", "trial", "require", "layers", "types"))
+    r, t, q, l = (s.add_parser(x) for x in ("run", "trial", "require", "layers"))
     for x in (r, t, q):
         x.add_argument("--out", required=True, help="the gate's folder")
-    for x in (r, t):
         x.add_argument("--ref", required=True)
+    for x in (r, t):
         x.add_argument("--llama", required=True, help="folder with llama.cpp's programs")
         x.add_argument("--offload", default="-ngl 999", help="llama-perplexity's options for the card. '' lets llama.cpp fit the model by itself")
     r.add_argument("--imatrix", required=True)
-    r.add_argument("--err", nargs="+", required=True)
-    r.add_argument("--types", required=True)
-    r.add_argument("--rival", required=True, help="the best rival's types (or stock's), as `types` writes them")
-    r.add_argument("--rival-file", help="the rival's finished file: then `trial` also says whether ours should end up ahead of it")
-    r.add_argument("--plan-text", nargs="+", required=True, metavar="NAME=FILE")
+    r.add_argument("--sweep", required=True, help="part_sweep.py's folder")
+    r.add_argument("--prices", required=True, help="part_sweep.py's price table")
+    r.add_argument("--rival-file", nargs="+", required=True, help="the best files others made at this size, as they were published")
     r.add_argument("--judge-text", nargs="+", required=True, metavar="NAME=FILE")
-    r.add_argument("--seen-text", nargs="+", default=[], metavar="NAME=FILE", help="more text the plan or the rounding read: compared with the judge texts, not scored")
+    r.add_argument("--judge-words", nargs="*", default=[], metavar="NAME=FILE.words", help="the judge texts as words.py cut them, for a model that reads text inside a chat turn")
+    r.add_argument("--reader", help="part_sweep, built: it writes the full model's odds on --judge-words")
+    r.add_argument("--rival-eye", nargs="*", default=[], help="the rivals' picture readers (mmproj), in the order of --rival-file. Without them, the full 16-bit one")
+    r.add_argument("--read-eye", help="this model's own picture reader in full, for --reader")
+    r.add_argument("--judge-pictures", help="questions about pictures with the full model's answers (words.py ask, part_sweep --answer)")
+    r.add_argument("--seen-pictures", nargs="*", default=[], help="all of them that were priced or calibrated on")
+    r.add_argument("--read-ref", help="the same full model in 32 bits, for --reader on a processor")
+    r.add_argument("--seen-text", nargs="+", required=True, metavar="NAME=FILE", help="every text that was priced, planned, calibrated or rounded on")
     r.add_argument("--threads", type=int, default=os.cpu_count() or 4)
-    r.add_argument("--extra", default="", help="more llama-quantize options for quant_many.py, e.g. 'output-tensor-type=q5_K'")
+    r.add_argument("--extra", default="", help="more llama-quantize options, e.g. '--output-tensor-type q5_k'")
     r.add_argument("--chunks", type=int, default=32)
     r.add_argument("--ctx", type=int, default=2048)
-    r.add_argument("--lead", type=float, default=0.02, help="how much less drift than the rival the plan needs on every text (0.02 is 2%%)")
-    r.add_argument("--off", type=float, default=1.3, help="how many times too high or low a group's price may be")
     t.add_argument("--hess", required=True, help="the input sums, at least of the layers that `layers` names")
     t.add_argument("--round", default="", help="more iq_round.py options, the same as the full run will use")
-    t.add_argument("--gain", type=float, default=0.02, help="how much the rounding must take off on every text")
-    for x in (q, l):
+    for x in (r, q, l):
         x.add_argument("--types", required=True)
-    q.add_argument("--override", default="")
     l.add_argument("--regex", action="store_true")
-    y.add_argument("file")
-    y.add_argument("to")
     a = ap.parse_args()
-    {"run": cmd_run, "trial": cmd_trial, "require": cmd_require, "layers": cmd_layers, "types": cmd_types}[a.cmd](a)
+    {"run": cmd_run, "trial": cmd_trial, "require": cmd_require, "layers": cmd_layers}[a.cmd](a)
 
 
 if __name__ == "__main__":
