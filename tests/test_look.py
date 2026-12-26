@@ -7,7 +7,7 @@ import urllib.error
 
 import pytest
 
-from wicktrim import cli, limit, look, rivals, save
+from wicktrim import cli, limit, look, make, rivals, save
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = 'TEXT_MODEL_MAP: dict[str, str] = {\n    "Qwen3ForCausalLM": "qwen",\n    "Llama": "llama",\n}\n\nMMPROJ_MODEL_MAP: dict[str, str] = {\n    "Eye": "eye",\n}\n'
@@ -137,6 +137,13 @@ def test_files_that_are_found_go_in_as_if_they_were_named(monkeypatch, tmp_path)
     got = []
     cli.main(["make", "o/M", "--out", str(tmp_path), "--beat", "find"]), cli.main(["make", "o/M", "--out", str(tmp_path), "--beat", "find", "--size", "3"])
     assert got == [(None, ["4.gguf"]), (None, ["3.gguf"])]
+
+
+def test_a_found_file_of_another_model_is_left_out(monkeypatch):
+    ours = {f"blk.{i}.a.weight": ("F16", 1, [64, 64]) for i in range(4)}
+    monkeypatch.setattr(make, "tensors", lambda f: ours if f == "good" else {n: ("Q4_K", 1, [32, 64]) for n in ours})
+    said = []
+    assert make.only_of(ours, ["bad", "good"], said.append) == ["good"] and "another shape" in said[0]
 
 
 sh = pytest.mark.skipif(os.name == "nt" or not shutil.which("bash"), reason="a Linux script")

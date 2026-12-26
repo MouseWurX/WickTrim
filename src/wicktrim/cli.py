@@ -82,7 +82,7 @@ def make(a):
         if os.path.isdir(a.model) or seen["sees"]:   # which picture reader goes with a file can't be told from its page
             say("looking for files to beat works for models on Hugging Face that can't see. Only llama.cpp's own files are there to beat. Name others with --beat")
         elif found := rivals.find(a.model, a.size, seen["weights"], os.path.join(os.path.abspath(a.out), "work"), os.environ.get("HF_TOKEN"), say=say):
-            a.beat, a.size = found, None
+            a.beat, a.size, a.found_near = found, None, a.size
     info = {}
     code = run(a, info)
     if where and info:

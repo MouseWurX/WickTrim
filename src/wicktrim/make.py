@@ -254,6 +254,9 @@ def make(a, say=print, tell=None):
     step("convert to GGUF", ["one output"] + ["picture reader"] * sees, [ref, exact] + [eye, exact_eye] * sees, convert)
     if sees:
         say(f"  this model can see. Its picture reader ({os.path.getsize(eye) / 1e9:.2f} GB in 16 bits) is tested and planned too, and sizes are of both files together")
+    if a.beat and getattr(a, "found_near", None):   # looked up, not named by you: one that turns out to be another model is left out and doesn't end the run
+        a.beat = only_of(tensors(ref), a.beat, say)
+        want, limit = (None, to_beat(a.beat)) if a.beat else parse_size(a.found_near)
     if a.beat:
         say(f"size: that of {', '.join(map(os.path.basename, a.beat))}, {limit / 1e9:.3g} GB")
         for f in a.beat:
@@ -719,6 +722,17 @@ def not_of(ours, theirs, layer=r"blk\.\d+\."):
         return f"{bad[0]} has another shape"
     if lost := [n for n in layers if n not in theirs]:
         return f"it has no {lost[0]}" if len(lost) > len(layers) / 10 else None
+
+
+def only_of(ours, files, say):
+    """the files that are of this model"""
+    good = []
+    for f in files:
+        if why := not_of(ours, tensors(f)):
+            say(f"  {f} is left out, it is not a file of this model: {why}")
+        else:
+            good.append(f)
+    return good
 
 
 def price_table(path):
