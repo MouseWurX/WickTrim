@@ -62,7 +62,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 50 | [Prices from real tests or from a calculation](#50-prices-from-real-tests-or-from-a-calculation) | Qwen3 0.6B | 25 Dec | **better**: with one test a part, 21% less drift than from a simple calculation, and 74% less than Unsloth's files |
 | 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
-| 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 2.4 GB; at 2.7 and 3.0 GB better on average, **worse** on Wikipedia text |
+| 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
 
 ## 1. Better rounding on trellis codes
 
