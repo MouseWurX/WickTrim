@@ -280,6 +280,7 @@ We did score every finished file. No file you can download comes from a run that
 Yes, please. **We're desperate for feedback**, and we can only be as good as the community behind us. You don't need to write code: a result from your own computer, won or lost, is the most useful thing you can send.
 
 - **Tell us how it went:** [open an issue](https://github.com/MouseWurX/WickTrim/issues/new), or start a discussion on the Hugging Face page of the model you used ([all our models](https://huggingface.co/MouseWurX)). Say which file, card and app you used.
+- **Reach me directly:** I'm MouseWurX on both [GitHub](https://github.com/MouseWurX) and [Hugging Face](https://huggingface.co/MouseWurX). Tag @MouseWurX in any issue or discussion.
 - **Send a change:** [CONTRIBUTING.md](CONTRIBUTING.md) has the steps. Ideas and clearer wording count too.
 - **Find your way around, with or without an AI model:** [method to code](docs/method-to-code.md) names the function behind each step, and the table at the bottom of this page says what each folder holds.
 
