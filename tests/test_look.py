@@ -184,7 +184,7 @@ def start(tmp_path, *args, code=0, **env):
     for t in ("python", "pip", "vastai", "wicktrim"):
         (v / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\nexit {code if t == "wicktrim" else 0}\n')
         (v / t).chmod(0o755)
-    e = {"PATH": f"{b}:/usr/bin:/bin", "HOME": str(home), "WICKTRIM_GRACE": "0", **{k: str(x) for k, x in env.items()}}
+    e = {"PATH": f"{b}:/usr/bin:/bin", "HOME": str(home), "WICKTRIM_GRACE": "0", "WICKTRIM_FIRST_ENV": "/dev/null", **{k: str(x) for k, x in env.items()}}
     r = subprocess.run(["bash", os.path.join(HERE, "start.sh"), *args, "--folder", str(home / "wicktrim")], env=e, capture_output=True, text=True, timeout=60)
     calls = (tmp_path / "calls").read_text() if (tmp_path / "calls").exists() else ""
     return r.returncode, r.stdout + r.stderr, calls
@@ -230,6 +230,13 @@ def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp
     assert "careful" in said and "NOT switching" in said and "pod stop" not in calls
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", RUNPOD_POD_ID="p")
     assert "runpodctl pod stop p" in calls
+
+
+@sh
+def test_a_rented_machine_is_known_over_ssh_too(tmp_path):
+    (tmp_path / "environ").write_bytes(b"A=1\0CONTAINER_ID=7\0CONTAINER_API_KEY=k=\0")
+    code, said, calls = start(tmp_path, "a/b", WICKTRIM_FIRST_ENV=tmp_path / "environ")
+    assert "vastai stop instance 7 --api-key k=" in calls
 
 
 @sh

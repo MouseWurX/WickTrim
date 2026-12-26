@@ -112,7 +112,19 @@ switch_off() {
 # as a pod's start command, ending would start the pod, and this script, all over again
 hold() { if [ "$$" = 1 ] || [ "$PPID" = 1 ]; then sleep infinity; fi; }
 
+# over ssh, a rented machine's own settings are often missing: they were given to its first process only
+first_env() {
+  local n v
+  for n in RUNPOD_POD_ID RUNPOD_API_KEY CONTAINER_ID CONTAINER_API_KEY HF_TOKEN; do
+    [ -n "${!n:-}" ] && continue
+    v=$( { tr '\0' '\n' <"${WICKTRIM_FIRST_ENV:-/proc/1/environ}" | sed -n "s/^$n=//p" | head -1; } 2>/dev/null )
+    [ -n "$v" ] && export "$n=$v"
+  done
+  return 0
+}
+
 main() {
+  first_env
   MODEL="" STAY=0 SAVED=0 LOOK=0 HOME_DIR="" RENTED=0
   local more=() saves=0 beats=0 update=0 code
   while [ $# -gt 0 ]; do
