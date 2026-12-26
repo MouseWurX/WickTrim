@@ -298,6 +298,14 @@ def shown(looks):
     return {hashlib.sha256(open(p, "rb").read()).hexdigest() for f in looks for p, _, _ in words.load_looks(f)}
 
 
+def by_name(files):
+    """{name: file}: scores go by name, so two files of one name would be read as one"""
+    d = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in files}
+    if len(d) < len({os.path.abspath(f) for f in files}):
+        sys.exit("plan_gate: two rival files have the same name. Rename one, so that both are read")
+    return d
+
+
 def cmd_run(a):
     g, plan = Gate(a.out), read_lines(a.types)
     judge, seen = texts(a.judge_text), texts(a.seen_text)
@@ -314,7 +322,7 @@ def cmd_run(a):
     for t, f in a.cut.items():
         if (n := words.load(f)[0].shape)[0] * n[1] < a.chunks * a.ctx or n[1] < a.ctx:
             sys.exit(f"plan_gate: {f} holds {n[0]} pieces of {n[1]} words, less than {a.chunks} of {a.ctx}")
-    rivals = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in a.rival_file}
+    rivals = by_name(a.rival_file)
     if lost := [f for f in rivals.values() if not (os.path.isfile(f) and f.endswith(".gguf"))]:
         sys.exit(f"plan_gate: no finished rival file {lost[0]}")
     if a.rival_eye and len(a.rival_eye) != len(rivals):

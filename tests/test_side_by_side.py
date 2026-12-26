@@ -108,6 +108,20 @@ def test_a_finished_file_counts_by_what_is_in_it(d):
     assert "another finished file" in join(d, "s1.tsv", "s3.tsv")[1]
 
 
+def test_memory_ahead_stays_in_the_rented_part(tmp_path, monkeypatch):
+    real = open
+    monkeypatch.setattr(sbs, "LIMITS", str(tmp_path))
+    monkeypatch.setattr("builtins.open", lambda f, *a, **k: real(tmp_path / "meminfo" if f == "/proc/meminfo" else f, *a, **k))
+    (tmp_path / "meminfo").write_text("MemTotal: 900000000 kB\nMemAvailable: 800000000 kB\n")
+    (tmp_path / "memory").mkdir()
+    (tmp_path / "memory" / "memory.limit_in_bytes").write_text("40000000000\n")
+    assert sbs.hold(["part_sweep-1"], 2) == ["--hold", "10.00"]
+    (tmp_path / "memory" / "memory.limit_in_bytes").write_text("9223372036854771712\n")
+    assert sbs.hold(["part_sweep-1"], 2) == ["--hold", "204.80"]
+    (tmp_path / "memory.max").write_text("8000000000\n")
+    assert sbs.hold(["part_sweep-1"], 2) == ["--hold", "2.00"]
+
+
 def test_time_and_cost():
     T = {n: (h, x) for n, h, x in sbs.costs(1000, 3.6, 2.0, 0, 30)}
     assert T[1] == (1.5, 3.0) and abs(T[10][0] - 0.602) < 1e-9 and abs(T[10][1] - 12.04) < 1e-9

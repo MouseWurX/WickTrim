@@ -37,6 +37,7 @@ from cores import cores
 
 CONTROLS = 2      # tests that every reader reads, to see that they agree
 NEAR = 0.02       # how far two readers' scores of the same test may be apart
+LIMITS = "/sys/fs/cgroup"
 OWN = {"--threads", "--cache", "--hold", "--device"}   # these change how fast it goes, not what is read
 
 
@@ -253,9 +254,10 @@ def hold(cmd, n):
     try:
         with open("/proc/meminfo", encoding="utf-8") as f:
             free = int(re.search(r"MemAvailable:\s+(\d+)", f.read())[1]) * 1024
-        with open("/sys/fs/cgroup/memory.max", encoding="utf-8") as f:
-            cap = f.read().strip()
-        free = min(free, int(cap)) if cap != "max" else free
+        for f in ("memory.max", "memory/memory.limit_in_bytes"):   # a rented part of a computer, in the newer way and the older
+            if os.path.isfile(p := os.path.join(LIMITS, f)):
+                with open(p, encoding="utf-8") as g:
+                    free = min(free, int(x)) if (x := g.read().strip()) != "max" else free
     except (OSError, TypeError):
         free = 0
     return ["--hold", f"{free / 2 / n / 1e9:.2f}"]
