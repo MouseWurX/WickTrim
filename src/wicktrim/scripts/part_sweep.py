@@ -640,7 +640,7 @@ def cmd_cover(a):
 
 def cmd_build(a):
     inc = [f"-I{os.path.join(a.llama, d)}" for d in ("include", "ggml/include", "src", "common")]
-    cmd = ["g++", "-O3", "-std=c++17", *inc, os.path.join(HERE, "part_sweep.cpp"), "-o", a.out, "-L" + a.bin, "-lllama", "-lggml", "-lggml-base", "-lpthread", "-Wl,-rpath," + os.path.abspath(a.bin)]
+    cmd = ["g++", "-O3", "-fno-trapping-math", "-std=c++17", *inc, os.path.join(HERE, "part_sweep.cpp"), "-o", a.out, "-L" + a.bin, "-lllama", "-lggml", "-lggml-base", "-lpthread", "-Wl,-rpath," + os.path.abspath(a.bin)]
     if a.pictures:
         cmd += ["-DPICTURES", "-lmtmd", f"-I{os.path.join(a.llama, 'tools/mtmd')}"]
     r = subprocess.run(cmd, capture_output=True, text=True)

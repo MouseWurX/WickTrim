@@ -1,7 +1,7 @@
 // part_sweep.cpp: squeeze one part of a model at a time and measure what it does to the next-word odds, in llama.cpp itself.
 //
 //   part_sweep --ref REF.gguf --arms arms.tsv --out sweep.tsv --words wiki=FILE.words --words code=FILE.words [--ngl 99] [--threads N]
-//              [--kv KEY=INT] [--cpu REGEX] [--noise] [--imatrix IM.gguf] [--cache DIR]
+//              [--kv KEY=INT] [--cpu REGEX] [--noise] [--imatrix IM.gguf] [--cache DIR] [--hold GB]
 //              [--mmproj EYE.gguf --pictures NAME=FILE.looks]            a model that can see: pictures with questions and answers (pictures.py), a text
 //                                                                        like the others. A weight that sits in EYE.gguf can be tested as well
 //   part_sweep --ref REF --mmproj EYE --pictures NAME=ASK.looks --answer OUT.looks [--most 128]    the model's own answers to questions about pictures
@@ -13,7 +13,7 @@
 //
 // The full model (BF16, F16 or F32) is loaded once. arms.tsv has a line a weight: ARM <tab> TENSOR <tab> @TYPE (or a finished
 // GGUF to take the weight from). An arm is one test: its weights are squeezed as llama-quantize would with the same --imatrix, turned
-// back to numbers and put in the place of the full ones, the texts are read, and the full weights go back. So a test costs one reading of the text and no file is written or loaded. A whole
+// back to numbers and put in the place of the full ones, the texts are read, and the full weights go back (--hold: memory for plans made ahead). So a test costs one reading of the text and no file is written or loaded. A whole
 // plan is an arm too: one line for every weight.
 //
 // The texts come cut in pieces of words (words.py: a chat model reads each inside a turn of its own), and which guesses count is written there: the
@@ -70,7 +70,13 @@ template <class F> static void parallel(int64_t n, int threads, F f) {
 }
 
 using rows_fn = std::function<void(int64_t row, int64_t rows, const float * x)>;
-static constexpr int64_t SLAB = 64 << 20;  // numbers in hand at once: a word table of 20 billion never sits in memory twice
+static constexpr int64_t SLAB = 16 << 20;  // numbers in hand at once: a word table of 20 billion never sits in memory twice
+
+// room for numbers that is kept from one weight to the next: asking the system for it each time, and having it wiped, took longer than the work
+template <class T> struct room {
+    std::unique_ptr<T[]> p; size_t n = 0;
+    T * get(size_t k) { if (k > n) { p.reset(); p.reset(new T[k]); n = k; } return p.get(); }
+};
 
 struct file {
     std::string path;
@@ -95,19 +101,19 @@ struct file {
         const auto to = ggml_get_type_traits(type)->to_float;
         if (type != GGML_TYPE_F32 && !to) die(std::string("no way back from ") + ggml_type_name(type));
         const int64_t slab = std::max<int64_t>(1, SLAB / w);
-        std::vector<uint8_t> raw; std::vector<float> x;
+        static thread_local room<uint8_t> raw_; static thread_local room<float> x_;
         if (fseeko(f, at, SEEK_SET)) die("seek in " + who);
         for (int64_t r0 = 0; r0 < rows; r0 += slab) {
             const int64_t k = std::min(slab, rows - r0);
-            raw.resize(k * rs); x.resize(k * w);
-            if (fread(raw.data(), 1, raw.size(), f) != raw.size()) die("short read in " + who);
+            uint8_t * raw = raw_.get(k * rs); float * x = x_.get(k * w);
+            if (fread(raw, 1, k * rs, f) != k * rs) die("short read in " + who);
             parallel(k, threads, [&](int64_t a, int64_t b) {
                 for (int64_t r = a; r < b; r++) {
                     if (type == GGML_TYPE_F32) memcpy(&x[r * w], &raw[r * rs], rs);
                     else to(&raw[r * rs], &x[r * w], w);
                 }
             });
-            fn(r0, k, x.data());
+            fn(r0, k, x);
         }
     }
     std::vector<float> all(const std::string & n) const { const ggml_tensor * t = find(n); std::vector<float> o(ggml_nelements(t)); each(n, 1, [&](int64_t r, int64_t k, const float * x) { memcpy(&o[r * t->ne[0]], x, k * t->ne[0] * 4); }); return o; }
@@ -131,16 +137,20 @@ struct item { std::string tensor, from; };
 struct arm  { std::string name; std::vector<item> items, seen; };  // seen: the weights that sit in the picture reader's file
 
 // rows of numbers into the engine's own weight (BF16 to 32-bit and back is exact, so the full weight comes back to the bit)
+static void as_engine(const ggml_tensor * t, int64_t n, const float * x, void * y, int threads) {
+    if (t->type != GGML_TYPE_F32 && t->type != GGML_TYPE_BF16 && t->type != GGML_TYPE_F16) die(std::string(t->name) + " is " + ggml_type_name(t->type) + " in the reference: it must be BF16, F16 or F32");
+    parallel(n, threads, [&](int64_t a, int64_t b) {
+        if (t->type == GGML_TYPE_F32) memcpy((float *) y + a, x + a, (b - a) * 4);
+        else if (t->type == GGML_TYPE_BF16) ggml_fp32_to_bf16_row(x + a, (ggml_bf16_t *) y + a, b - a);
+        else ggml_fp32_to_fp16_row(x + a, (ggml_fp16_t *) y + a, b - a);
+    });
+}
 static void put(ggml_tensor * t, int64_t row, int64_t rows, const float * x, int threads) {
     const int64_t w = t->ne[0], n = rows * w; const size_t rs = ggml_row_size(t->type, w);
     if (t->type == GGML_TYPE_F32) { ggml_backend_tensor_set(t, x, row * rs, rows * rs); return; }
-    if (t->type != GGML_TYPE_BF16 && t->type != GGML_TYPE_F16) die(std::string(t->name) + " is " + ggml_type_name(t->type) + " in the reference: it must be BF16, F16 or F32");
-    static std::vector<uint16_t> y; y.resize(n);
-    parallel(n, threads, [&](int64_t a, int64_t b) {
-        if (t->type == GGML_TYPE_BF16) ggml_fp32_to_bf16_row(x + a, (ggml_bf16_t *) &y[a], b - a);
-        else ggml_fp32_to_fp16_row(x + a, (ggml_fp16_t *) &y[a], b - a);
-    });
-    ggml_backend_tensor_set(t, y.data(), row * rs, rows * rs);
+    static room<uint16_t> y_; uint16_t * y = y_.get(n);
+    as_engine(t, n, x, y, threads);
+    ggml_backend_tensor_set(t, y, row * rs, rows * rs);
 }
 
 static ggml_type type_of(const std::string & s) {
@@ -154,6 +164,13 @@ struct shop {  // where an arm's weights come from
     std::string kept_as(const std::string & n, const std::string & from) const { return cache.empty() || from.size() < 2 || from[0] != '@' ? "" : cache + "/" + n + "." + ggml_type_name(type_of(from.substr(1))); }
     // from: "@TYPE" (squeezed here, exactly as llama-quantize does it), a finished GGUF, or "" for the full weight
     void move(const std::vector<ggml_tensor *> & to, const std::string & n, const std::string & from) {
+        const ggml_tensor * r = from.empty() ? ref.find(n) : nullptr;
+        if (r && std::all_of(to.begin(), to.end(), [&](const ggml_tensor * t) { return t->type == r->type; })) {   // the full weight, as it stands in the file
+            const size_t all = ggml_nbytes(r), most = 64 << 20; static room<uint8_t> b_; uint8_t * b = b_.get(std::min(all, most));
+            if (fseeko(ref.f, (off_t) (gguf_get_data_offset(ref.g) + gguf_get_tensor_offset(ref.g, gguf_find_tensor(ref.g, n.c_str()))), SEEK_SET)) die("seek in " + ref.path);
+            for (size_t at = 0; at < all; at += most) { const size_t k = std::min(most, all - at); if (fread(b, 1, k, ref.f) != k) die("short read in " + ref.path); for (auto * t : to) ggml_backend_tensor_set(t, b, at, k); }
+            return;
+        }
         move([&](int64_t r, int64_t k, const float * x) { for (auto * t : to) put(t, r, k, x, threads); }, n, from);
     }
     void move(const rows_fn & into, const std::string & n, const std::string & from) {
@@ -170,28 +187,42 @@ struct shop {  // where an arm's weights come from
         if (!kept.empty()) if (FILE * f = fopen(kept.c_str(), "rb")) { file::rows_of(f, 0, ty, w, rows, threads, into, kept); fclose(f); return; }
         const std::vector<float> imp = ggml_is_quantized(ty) ? importance(im.get(), r) : std::vector<float>();
         if (ggml_quantize_requires_imatrix(ty) && imp.empty()) die(n + " has no importance data, which " + from + " needs");
-        FILE * f = kept.empty() ? nullptr : fopen((kept + ".part").c_str(), "wb"); std::vector<uint8_t> q; std::vector<float> y; const auto back = ggml_get_type_traits(ty)->to_float;
+        FILE * f = kept.empty() ? nullptr : fopen((kept + ".part").c_str(), "wb"); static thread_local room<uint8_t> q_; static thread_local room<float> y_; const auto back = ggml_get_type_traits(ty)->to_float;
         ggml_quantize_init(ty);
         ref.each(n, threads, [&](int64_t r0, int64_t k, const float * x) {
-            q.resize(k * rs); y.resize(k * w);
+            uint8_t * q = q_.get(k * rs); float * y = y_.get(k * w);
             parallel(k, threads, [&](int64_t a, int64_t b) {
                 for (int64_t i = a; i < b; i++) {
                     ggml_quantize_chunk(ty, x + i * w, &q[i * rs], 0, 1, w, imp.empty() ? nullptr : &imp[(r0 + i) / r->ne[1] * w]);
                     back(&q[i * rs], &y[i * w], w);
                 }
             });
-            if (f && fwrite(q.data(), 1, q.size(), f) != q.size()) die("writing " + kept);
-            into(r0, k, y.data());
+            if (f && fwrite(q, 1, k * rs, f) != k * rs) die("writing " + kept);
+            into(r0, k, y);
         });
         if (f) { fclose(f); rename((kept + ".part").c_str(), kept.c_str()); }
     }
 };
 
+// how much memory is free for us, in bytes: a rented machine shows all of its memory, and what we may have stands elsewhere
+static size_t free_memory() {
+    double most = 0; std::ifstream f("/proc/meminfo"); std::string l;
+    while (std::getline(f, l)) if (l.rfind("MemAvailable:", 0) == 0) most = atof(l.c_str() + 13) * 1024;
+    std::ifstream g("/sys/fs/cgroup/memory.max"), s("/sys/fs/cgroup/memory.stat"); std::string cap, k; double v, anon = 0;
+    if (g >> cap && cap != "max") { while (s >> k >> v) if (k == "anon" || k == "shmem") anon += v; most = std::min(most, std::max(0.0, atof(cap.c_str()) - anon)); }
+    return (size_t) most;
+}
+
 // Squeezing is processor work and slow (41 s a billion weights at IQ3_XXS with 14 threads), reading is card work: so the next arms are
-// squeezed into the cache while the card reads this one. A squeezed weight is deleted after the last arm that wants it
+// squeezed into the cache while the card reads this one. A squeezed weight is deleted after the last arm that wants it.
+// A whole plan also takes long to turn back into numbers (Dory2: 32 of 37 s a plan, with the card idle), so that is done ahead too, in memory, as far as
+// half of the free memory goes. A plan that doesn't fit there is turned back when its turn comes, as before
 struct helper {
-    std::vector<const arm *> todo; shop * own = nullptr; size_t ahead = 4, made = 0, at = 0; std::map<std::string, int> uses;
+    std::vector<const arm *> todo; shop * own = nullptr; size_t ahead = 4, made = 0, at = 0, room_for = 0, held = 0; std::map<std::string, int> uses;
+    std::map<std::string, std::vector<ggml_tensor *>> * have = nullptr;
+    std::map<std::pair<size_t, std::string>, std::unique_ptr<uint8_t[]>> ready;   // (arm, weight): the numbers as the engine holds them
     std::mutex mu; std::condition_variable cv; std::thread th; bool quit = false;
+    size_t bytes(size_t k) const { size_t s = 0; for (auto & i : todo[k]->items) s += ggml_nbytes(have->at(i.tensor)[0]); return s; }
     void start() {
         for (auto * a : todo) for (auto & i : a->items) uses[own->kept_as(i.tensor, i.from)]++;
         th = std::thread([this] {
@@ -202,11 +233,27 @@ struct helper {
                     if (FILE * h = fopen(f.c_str(), "rb")) { fclose(h); continue; }
                     own->move(std::vector<ggml_tensor *>{}, i.tensor, i.from);
                 }
+                const size_t b = todo[k]->items.size() > 1 ? bytes(k) : 0;   // one weight alone is quick
+                if (b && b <= room_for) {
+                    { std::unique_lock<std::mutex> l(mu); cv.wait(l, [&] { return quit || held + b <= room_for; }); if (quit) return; held += b; }
+                    std::map<std::string, std::unique_ptr<uint8_t[]>> now;
+                    for (auto & i : todo[k]->items) {
+                        const auto & to = have->at(i.tensor); const ggml_tensor * t = to[0];
+                        if (std::any_of(to.begin(), to.end(), [&](const ggml_tensor * x) { return x->type != t->type; })) continue;
+                        std::unique_ptr<uint8_t[]> y(new uint8_t[ggml_nbytes(t)]); const size_t rs = ggml_row_size(t->type, t->ne[0]);
+                        own->move([&](int64_t r, int64_t n, const float * x) { as_engine(t, n * t->ne[0], x, y.get() + r * rs, own->threads); }, i.tensor, i.from);
+                        now[i.tensor] = std::move(y);
+                    }
+                    std::lock_guard<std::mutex> l(mu); for (auto & x : now) ready[{ k, x.first }] = std::move(x.second);
+                }
                 { std::lock_guard<std::mutex> l(mu); made = k + 1; } cv.notify_all();
             }
         });
     }
     double wait(size_t k) { const double t = now(); std::unique_lock<std::mutex> l(mu); cv.wait(l, [&] { return made > k; }); return now() - t; }
+    // this weight's numbers for arm k, if they were made ahead
+    std::unique_ptr<uint8_t[]> take(size_t k, const std::string & n) { std::lock_guard<std::mutex> l(mu); auto x = ready.find({ k, n }); if (x == ready.end()) return nullptr; auto y = std::move(x->second); ready.erase(x); return y; }
+    void loaded(size_t k) { { std::lock_guard<std::mutex> l(mu); if (const size_t b = todo[k]->items.size() > 1 ? bytes(k) : 0) if (b <= room_for) { for (auto x = ready.begin(); x != ready.end();) x = x->first.first == k ? ready.erase(x) : std::next(x); held -= b; } } cv.notify_all(); }
     void finished(size_t k) {
         for (auto & i : todo[k]->items) { const std::string f = own->kept_as(i.tensor, i.from); if (!f.empty() && --uses[f] == 0) remove(f.c_str()); }
         { std::lock_guard<std::mutex> l(mu); at = k + 1; } cv.notify_all();
@@ -214,12 +261,60 @@ struct helper {
     ~helper() { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); if (th.joinable()) th.join(); }
 };
 
-static void log_softmax(const float * l, float * o, int n) {
-    const float top = *std::max_element(l, l + n);
-    double s = 0;
-    for (int i = 0; i < n; i++) s += exp((double) (l[i] - top));
-    const float z = top + (float) log(s);
-    for (int i = 0; i < n; i++) o[i] = l[i] - z;
+// The odds of a guess take e^x of every word in the vocabulary, twice: 1.4 billion words a test on Dory2, which was as slow as the card itself.
+// So this is written for the compiler to do several at a time, and built for each kind of processor. e^x is right to about 1 part in 10^15
+#if defined(__x86_64__) && defined(__linux__) && defined(__GNUC__) && !defined(__clang__)
+#define WIDE __attribute__((target_clones("avx512f", "avx2", "default")))
+#else
+#define WIDE
+#endif
+static constexpr int LANE = 256;
+static inline double small_exp(double x) {  // x at most about 0, or a little over
+    x = x < -700 ? -700 : x;
+    const double shift = 6755399441055744.0, k = x * 1.4426950408889634 + shift, n = k - shift, r = (x - n * 0.693147180369123816490) - n * 1.90821492927058770002e-10;
+    double p = 1.0 / 6227020800.0;
+    p = p * r + 1.0 / 479001600.0; p = p * r + 1.0 / 39916800.0; p = p * r + 1.0 / 3628800.0; p = p * r + 1.0 / 362880.0;
+    p = p * r + 1.0 / 40320.0; p = p * r + 1.0 / 5040.0; p = p * r + 1.0 / 720.0; p = p * r + 1.0 / 120.0;
+    p = p * r + 1.0 / 24.0; p = p * r + 1.0 / 6.0; p = p * r + 0.5; p = p * r + 1.0;
+    p = p * r + 1.0;
+    int64_t a, b; memcpy(&a, &k, 8); memcpy(&b, &shift, 8); a = (a - b + 1023) << 52; double two; memcpy(&two, &a, 8);
+    return p * two;
+}
+WIDE static float highest(const float * l, int n) {
+    float m[16]; int i = 0; for (float & x : m) x = l[0];
+    for (; i + 16 <= n; i += 16) for (int j = 0; j < 16; j++) m[j] = l[i + j] > m[j] ? l[i + j] : m[j];
+    float t = m[0]; for (float x : m) t = x > t ? x : t;
+    for (; i < n; i++) t = l[i] > t ? l[i] : t;
+    return t;
+}
+static double total(const double * y) { double s[8] = {}; for (int i = 0; i < LANE; i += 8) for (int j = 0; j < 8; j++) s[j] += y[i + j]; double t = 0; for (double x : s) t += x; return t; }
+// what to take off every number of l so that they are the logs of odds
+WIDE static float level(const float * l, int n) {
+    const float top = highest(l, n); double s = 0, y[LANE];
+    for (int i = 0; i < n; i += LANE) {
+        const int k = std::min(LANE, n - i);
+        for (int j = 0; j < k; j++) y[j] = small_exp((double) (l[i + j] - top));
+        for (int j = k; j < LANE; j++) y[j] = 0;
+        s += total(y);
+    }
+    return top + (float) log(s);
+}
+// the divergence of l from the full model's logs of odds p
+WIDE static double away(const float * p, const float * l, float z, int n) {
+    double s = 0, y[LANE];
+    for (int i = 0; i < n; i += LANE) {
+        const int k = std::min(LANE, n - i);
+        for (int j = 0; j < k; j++) { const double a = p[i + j], d = a - (double) (float) (l[i + j] - z), e = small_exp(a); y[j] = a > -30 ? e * d : 0; }
+        for (int j = k; j < LANE; j++) y[j] = 0;
+        s += total(y);
+    }
+    return s;
+}
+WIDE static int first_at(const float * l, int n, float x) {
+    int i = 0;
+    for (; i + LANE <= n; i += LANE) { int hit = 0; for (int j = 0; j < LANE; j++) hit |= l[i + j] == x; if (hit) break; }
+    for (; i < n; i++) if (l[i] == x) return i;
+    return -1;
 }
 
 // The experts each word goes to, a list a layer and piece of text. The full model writes them down; a held test gets them back.
@@ -253,15 +348,11 @@ struct score {
 static void weigh(score & r, text & t, int c, size_t before, const std::vector<const float *> & l, const std::vector<llama_token> & next, size_t counted, int nv, int threads, bool first) {
     std::vector<double> kl(l.size()); std::vector<char> same(l.size());
     parallel((int64_t) l.size(), threads, [&](int64_t x, int64_t y) {
-        std::vector<float> o(nv);
         for (int64_t q = x; q < y; q++) {
-            float * p = &t.base[(before + q) * nv];
-            if (first) { log_softmax(l[q], p, nv); continue; }
-            log_softmax(l[q], o.data(), nv);
-            double d = 0;
-            for (int i = 0; i < nv; i++) if (p[i] > -30) d += exp((double) p[i]) * ((double) p[i] - o[i]);
-            kl[q] = d;
-            same[q] = std::max_element(p, p + nv) - p == std::max_element(o.begin(), o.end()) - o.begin();
+            float * p = &t.base[(before + q) * nv]; const float z = level(l[q], nv);
+            if (first) { for (int i = 0; i < nv; i++) p[i] = l[q][i] - z; continue; }
+            kl[q] = away(p, l[q], z, nv);
+            same[q] = first_at(p, nv, highest(p, nv)) == first_at(l[q], nv, highest(l[q], nv));
         }
     });
     // how well the full model itself guesses the text: a price measured on text it can't read says little
@@ -550,7 +641,7 @@ static void save_base(llama_context * ctx, const text & t, int nv, int threads, 
 
 int main(int argc, char ** argv) {
     std::string ref, arms_file, out, imatrix, cache, base, mmproj, eye_im, sums, odds, against, as, said; std::vector<std::pair<std::string, std::string>> tx, px; std::vector<llama_model_kv_override> kv; std::vector<std::string> cpu;
-    int ngl = 99, n_ctx = 0, threads = 4, most = 128; bool noise = false;
+    int ngl = 99, n_ctx = 0, threads = 4, most = 128; bool noise = false; double hold = -1;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto v = [&]() -> std::string { if (++i >= argc) die(a + " needs a value"); return argv[i]; };
@@ -558,7 +649,7 @@ int main(int argc, char ** argv) {
         if (a == "--ref") ref = v(); else if (a == "--arms") arms_file = v(); else if (a == "--out") out = v(); else if (a == "--imatrix") imatrix = v(); else if (a == "--cache") cache = v();
         else if (a == "--words") tx.push_back(pair()); else if (a == "--pictures") px.push_back(pair()); else if (a == "--mmproj") mmproj = v();
         else if (a == "--eye-imatrix") eye_im = v(); else if (a == "--eye-sums") sums = v(); else if (a == "--keep-odds") odds = v(); else if (a == "--against") against = v(); else if (a == "--as") as = v(); else if (a == "--answer") said = v(); else if (a == "--most") most = atoi(v().c_str()); else if (a == "--ngl") ngl = atoi(v().c_str()); else if (a == "--base") base = v();
-        else if (a == "--threads") threads = atoi(v().c_str()); else if (a == "--noise") noise = true; else if (a == "--cpu") cpu.push_back(v());
+        else if (a == "--threads") threads = atoi(v().c_str()); else if (a == "--noise") noise = true; else if (a == "--hold") hold = atof(v().c_str()); else if (a == "--cpu") cpu.push_back(v());
         else if (a == "--kv") { auto p = pair(); llama_model_kv_override o = {}; o.tag = LLAMA_KV_OVERRIDE_TYPE_INT; snprintf(o.key, sizeof o.key, "%s", p.first.c_str()); o.val_i64 = atoll(p.second.c_str()); kv.push_back(o); }
         else die("what is " + a + "?");
     }
@@ -699,13 +790,28 @@ int main(int argc, char ** argv) {
     for (auto & a : arms) for (auto & t : texts) if (!done.count(a.name + "\t" + t.name)) { h.todo.push_back(&a); break; }
     if (!cache.empty()) {
         aside.threads = threads; aside.cache = cache; if (!imatrix.empty()) aside.im = std::make_unique<file>(imatrix);
-        h.own = &aside; h.start();
+        h.own = &aside; h.have = &have; h.room_for = hold >= 0 ? (size_t) (hold * 1e9) : free_memory() / 2; h.start();
     }
+    // what each weight holds now, if not its full numbers. A weight that the next arm changes too is not put back in between
+    std::map<std::string, std::string> holds;
+    const auto put_back = [&](const arm * next) {
+        std::set<std::string> stay; if (next) for (auto & i : next->items) stay.insert(i.tensor);
+        for (auto x = holds.begin(); x != holds.end();) if (stay.count(x->first)) ++x; else { src.move(have[x->first], x->first, ""); x = holds.erase(x); }
+    };
     t0 = now(); double idle = 0;
     for (size_t k = 0; k < h.todo.size(); k++) {
         const arm & a = *h.todo[k]; const double s = now();
+        put_back(&a);
         if (h.own) idle += h.wait(k);
-        for (auto & i : a.items) src.move(have[i.tensor], i.tensor, i.from);
+        for (auto & i : a.items) {
+            const auto was = holds.find(i.tensor);
+            if (was != holds.end() && was->second == i.from) continue;
+            const auto y = h.own ? h.take(k, i.tensor) : nullptr;
+            if (y) for (auto * t : have[i.tensor]) ggml_backend_tensor_set(t, y.get(), 0, ggml_nbytes(t));
+            else src.move(have[i.tensor], i.tensor, i.from);
+            holds[i.tensor] = i.from;
+        }
+        if (h.own) h.loaded(k);
 #ifdef PICTURES
         if (!a.seen.empty()) eyes->test(a.seen);
 #endif
@@ -713,11 +819,11 @@ int main(int argc, char ** argv) {
 #ifdef PICTURES
         if (!a.seen.empty()) eyes->back();
 #endif
-        for (auto & i : a.items) src.move(have[i.tensor], i.tensor, "");
         if (h.own) h.finished(k);
         printf("part_sweep: %zu/%zu %s:%s (%.1f s, %.1f of them reading text), about %.0f min left\n", k + 1, h.todo.size(), a.name.c_str(), l.c_str(), now() - s, s2 - s1, (now() - t0) / (k + 1) * (h.todo.size() - k - 1) / 60); fflush(stdout);
     }
     // and at the end the full weights must be back
+    put_back(nullptr);
     { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the full weights did not come back: throw this sweep away"); }
     fclose(o); fclose(op); printf("part_sweep: done, %zu arms in %.0f s, %.0f of them waiting for squeezed weights\n", h.todo.size(), now() - t0, idle);
 #ifdef PICTURES
