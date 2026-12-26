@@ -10,12 +10,13 @@ import sys
 import time
 from math import prod
 
-from . import core, measure, net, pictures, report, text
+from . import core, disk, measure, net, pictures, report, text
 from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
 from .scripts.bits_pick import clean_ladder
 from .scripts.cores import cores, free as free_memory, memory as ram
+from .look import COPIES
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -61,6 +62,8 @@ class Steps:
         self.tell(step=name, state="running")
         t = time.time()
         r = fn()
+        if not disk.takes(os.path.dirname(self.path), 2 ** 26):   # not every program says so when a full disk cuts its file short
+            raise SystemExit(f"wicktrim: no room on the disk is left after this step, so what it wrote can't be trusted: {name}")
         self.done[name] = {"key": key, "seconds": round(time.time() - t, 1), "result": r}
         with open(self.path + ".part", "w", encoding="utf-8") as f:
             json.dump(self.done, f, indent=1)
@@ -226,9 +229,8 @@ def make(a, say=print, tell=None):
     if not fits(size, mem, ram()):
         raise SystemExit(f"wicktrim: this model is {size / 1e9:.0f} GB and the statistics need about {size * (1.25 if mem else 2.5) / 1e9:.0f} GB of "
                          f"{'graphics' if mem else 'main'} memory; this computer has {(sum(mem) if mem else ram()) / 1e9:.0f} GB. Use a smaller model or a bigger computer.")
-    on_disk = shutil.disk_usage(work).free
-    if on_disk < 7 * size and not step.done:
-        warn(f"a run needs about {7 * size / 1e9:.0f} GB of free disk, and this one has {on_disk / 1e9:.0f} GB")
+    if not step.done and not disk.takes(work, COPIES * size):
+        warn(f"a run needs about {COPIES * size / 1e9:.0f} GB of free disk, and there is less in {work}")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
     # llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do (0.00005 to 0.00008 on Qwen3 0.6B).
     # So the full model is read from a 32-bit copy. On cards too small for that, the 16-bit file is multiplied in 32 bits (Llama.env)
@@ -618,6 +620,12 @@ def make(a, say=print, tell=None):
     gate = Gate(W("gate"), W("logs"), ll)
 
     def do_gate():
+        # the full model's odds on one text at a time, and for the try-out of the rounding a full-size file and a small one beside them
+        disk.clear(work)
+        need = disk.odds([cut(n + "-test") for n in kinds], vocab) + os.path.getsize(ref) + os.path.getsize(plan)
+        if not disk.takes(work, need):
+            raise SystemExit(f"wicktrim: the check of the plan needs {need / 1e9:.0f} GB of free disk, and there is less in {work}. Everything measured so far is kept. "
+                             "Make room or take a bigger volume, and run this again: it goes on from here")
         texts = {"seen": {"read": read, **{"sweep-" + n: t["valid"] for n, t in kinds.items()}}, "judge": {n: t["test"] for n, t in kinds.items()}, "words": {n: cut(n + "-test") for n in kinds}}
         if "yours" in parted:
             texts["seen"]["yours"] = W("yours.json")

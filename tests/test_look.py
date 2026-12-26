@@ -188,8 +188,8 @@ def start(tmp_path, *args, code=0, **env):
     b, home = tmp_path / "bin", tmp_path / "me"
     b.mkdir(exist_ok=True), home.mkdir(exist_ok=True)
     for t in ("git", "cmake", "make", "g++", "curl", "python3", "runpodctl", "vastai", "mountpoint"):
-        rc = env.get("LOOK_CODE", 0) if t == "python3" else 1 if t == "mountpoint" else 0
-        (b / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\ncase "$*" in *wicktrim*) exit {rc};; esac\nexit {1 if t == "mountpoint" else 0}\n')
+        rc = env.get("LOOK_CODE", 0) if t == "python3" else 0
+        (b / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\ncase "$*" in *wicktrim*) exit {rc};; esac\nexit {env.get("MOUNT", 1) if t == "mountpoint" else 0}\n')
         (b / t).chmod(0o755)
     (tmp_path / "fails").write_text("x\n" * env.pop("FAILS", 0))
     (b / "git").write_text(f'''#!/bin/sh
@@ -257,6 +257,32 @@ def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp
     done.mkdir(), (done / "b-WickTrim-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p")
     assert "NOT switching" in said and "pod stop" not in calls
+
+
+@sh
+def test_why_a_run_ended_is_in_its_own_log(tmp_path):
+    odds = tmp_path / "me" / "wicktrim" / "b" / "work" / "gate" / "scores" / "judge-wiki" / "base.kld"
+    odds.parent.mkdir(parents=True), odds.touch()
+    start(tmp_path, "a/b", code=3, CONTAINER_ID=7, CONTAINER_API_KEY="k")
+    assert "ended without a file worth using" in (tmp_path / "me" / "wicktrim" / "b.log").read_text().splitlines()[-1]
+    assert not odds.exists()   # gigabytes that could leave no room for that line
+
+
+@sh
+@pytest.mark.parametrize("volume, mount, folder, gone", [("v", 0, "/workspace/wicktrim", True), ("", 0, "/workspace/wicktrim", False), ("v", 1, "/workspace/wicktrim", False), ("v", 0, "/root/wicktrim", False)])
+def test_a_pod_that_cannot_be_stopped_is_deleted_only_if_everything_is_on_its_network_volume(tmp_path, volume, mount, folder, gone):
+    with open(os.path.join(HERE, "start.sh"), encoding="utf-8") as f:
+        parts = f.read().rsplit("main ", 1)[0]   # its functions, without the run
+    (tmp_path / "parts.sh").write_text(parts + f"""
+runpodctl() {{ echo "runpodctl $*"; [ "$2" = delete ]; }}
+curl() {{ return 1; }}
+mountpoint() {{ return {mount}; }}
+STAY=0 SAVED=1 HOME_DIR={folder} OUT={tmp_path}/b
+switch_off
+""")
+    e = {"PATH": "/usr/bin:/bin", "WICKTRIM_GRACE": "0", "RUNPOD_POD_ID": "p", "RUNPOD_VOLUME_ID": volume}
+    said = subprocess.run(["bash", str(tmp_path / "parts.sh")], env=e, capture_output=True, text=True, timeout=60).stdout
+    assert ("pod delete p" in said) == gone and ("COULDN'T SWITCH IT OFF" in said) == (not gone)
 
 
 @sh

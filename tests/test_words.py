@@ -304,15 +304,6 @@ def test_only_what_the_assistant_says_counts_in_a_score(tmp_path):
         words.scored(p)
 
 
-def test_the_odds_go_when_the_next_ones_have_no_room(tmp_path, monkeypatch):
-    f = tmp_path / "base.kld"
-    f.write_bytes(b"x" * 100)
-    for free, there in ((500, True), (150, False)):
-        monkeypatch.setattr(words.shutil, "disk_usage", lambda d: type("D", (), {"free": free}))
-        words.make_room(str(f))
-        assert f.exists() == there
-
-
 def test_in_long_chats_only_what_is_said_deep_in_them_counts():
     said = lambda k, a: [("q" * 10, "a" * a)] * k   # Letters: a letter a word
     ids, count = words.deep(Letters(), [said(2, 5), said(20, 5), said(20, 30)], 200, 2)   # the first is shorter than a piece

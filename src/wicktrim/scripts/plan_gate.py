@@ -243,7 +243,8 @@ class Tools:
                     continue
                 os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
                 sys.exit(f"plan_gate: no score for {name} on {t}, see {d}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
-            words.make_room(os.path.join(d, "base.kld"))
+            if os.path.isfile(base := os.path.join(d, "base.kld")):  # 5 to 20 GB, and the next text needs the room. A volume's limit doesn't show in the system's count of free bytes
+                os.remove(base)
         for name, s in out.items():
             say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in s.items()))
         return out

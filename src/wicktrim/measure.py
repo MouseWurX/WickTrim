@@ -61,7 +61,8 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
         if str(text).endswith(".words"):
             x = words.scored(text)
             out[label].update(kld=out[label]["kld"] * x, pm=out[label]["pm"] * x, same_top=min(100, out[label]["same_top"] * x) if out[label]["same_top"] is not None else None)
-    words.make_room(base)
+    if os.path.isfile(base):   # 5 to 20 GB, and the next text needs the room
+        os.remove(base)
     return out
 
 
@@ -83,7 +84,8 @@ def look(ll, ref, eye, looks, pairs, work, name, known=None):
         with open(one, encoding="utf-8") as h:
             k, pm, top = map(float, h.read().split("\t")[2:5])
         out[label] = {"kld": k, "pm": pm, "same_top": top}
-    words.make_room(odds)
+    if os.path.isfile(odds):
+        os.remove(odds)
     return {k: out[k] for k in pairs}
 
 
