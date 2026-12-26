@@ -28,6 +28,8 @@
 - **`wicktrim compare` reads every text raw**, outside the model's chat format. `make` puts them inside a chat turn, but `compare` has only the GGUF files. A chat model that reads plain text badly, as Hy4.1 flash does, gets scores there that
   say little.
 - **What our published files were scored on was raw text.** Scores that `make` prints for a chat model are made inside a turn and can't be held against the ones on our model pages.
+- **The start script is new.** It set up a bare Linux container and ran there, on a processor with a two-layer model. On RunPod, Vast.ai, Hugging Face Jobs or any graphics card it is unproven in our lab, as we have yet to test, and so is switching a rented machine off.
+- **The first look counts from file names.** It came out at exactly the 197 parts and 4,728 tests of Qwen3 0.6B. For designs that llama.cpp splits or joins on the way to a GGUF the count can be off. It gives no time: only real tests can.
 - **The program doesn't look for rivals.** Unless you name another maker's file, it tests against llama.cpp's own files only.
 - **A level text can fail a good plan by luck.** A plan may be at most 2% behind on any text ([the rule](method.md#the-rule-for-winning)). On saved scores of 32 pieces a text, two different plans of one size have a noise of about 2% on
   one text, so a text that is truly level comes out over 2% behind about one time in six. The plan is then turned down, never let through. More judging text would cure it. The program doesn't read more by itself yet, and says when this is why it stopped.
