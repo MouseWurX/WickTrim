@@ -194,7 +194,7 @@ def start(tmp_path, *args, code=0, **env):
     (tmp_path / "fails").write_text("x\n" * env.pop("FAILS", 0))
     (b / "git").write_text(f'''#!/bin/sh
 echo "git $*" >>"{tmp_path}/calls"
-case "$*" in *fetch*) if [ -s "{tmp_path}/fails" ]; then sed -i 1d "{tmp_path}/fails"; exit 1; fi;; esac
+case "$*" in *fetch*) if [ -s "{tmp_path}/fails" ]; then tail -n +2 "{tmp_path}/fails" >"{tmp_path}/left"; mv "{tmp_path}/left" "{tmp_path}/fails"; exit 1; fi;; esac
 ''')
     v = home / "wicktrim" / "python" / "bin"
     v.mkdir(parents=True, exist_ok=True)
