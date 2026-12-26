@@ -304,9 +304,10 @@ def make(a, say=print, tell=None):
                 turn = None
         return turn
 
+    if not os.path.isfile(reader):   # not a step's output: work that was carried to another machine may come without it
+        part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader, *["--pictures"] * sees)
+
     def make_text():
-        if not os.path.isfile(reader):
-            part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader, *["--pictures"] * sees)
         shutil.rmtree(W("words"), ignore_errors=True)
         turn, all_of = chat_turn(), []
         for n in prose:
