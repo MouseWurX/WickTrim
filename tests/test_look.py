@@ -168,6 +168,18 @@ def test_a_rented_part_of_a_computer_is_not_the_whole_computer(tmp_path):
     assert cores.cores(str(tmp_path)) == whole >= 1
 
 
+@pytest.mark.parametrize("old", [False, True])
+def test_free_memory_is_what_is_left_of_the_rent(tmp_path, old):
+    d = tmp_path / "memory" if old else tmp_path
+    d.mkdir(exist_ok=True)
+    (tmp_path / "meminfo").write_text("MemTotal: 900000 kB\nMemAvailable: 500000 kB\n")
+    assert cores.free(str(tmp_path), str(tmp_path / "meminfo")) == 512000000
+    (d / ("memory.limit_in_bytes" if old else "memory.max")).write_text("9000000\n")
+    (d / "memory.stat").write_text("cache 5\ntotal_rss 1000000\n" if old else "anon 1000000\nfile 7000000\n")
+    assert cores.free(str(tmp_path), str(tmp_path / "meminfo")) == 8000000
+    assert cores.free(str(tmp_path), str(tmp_path / "none")) is None
+
+
 sh = pytest.mark.skipif(os.name == "nt" or not shutil.which("bash"), reason="a Linux script")
 
 

@@ -15,7 +15,7 @@ from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
 from .scripts.bits_pick import clean_ladder
-from .scripts.cores import cores
+from .scripts.cores import cores, free
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -118,15 +118,6 @@ def together(need, room):
         groups[-1].append(name)
         left -= n
     return groups
-
-
-def free_ram():
-    """bytes of main memory that a new program can have; None where the system doesn't say"""
-    try:
-        with open("/proc/meminfo", encoding="utf-8") as f:
-            return int(re.search(r"MemAvailable:\s+(\d+) kB", f.read())[1]) * 1024
-    except (OSError, TypeError):
-        return None
 
 
 def same_words(sweep, now):
@@ -442,8 +433,8 @@ def make(a, say=print, tell=None):
             return core.run(spread([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), *texts_in]),
                             W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
         # the reader also needs the odds of a whole piece, twice, and, without a card, the model. A third stays free for the rest
-        free, longest = free_ram(), max(words.load(f)[0].shape[1] for f in parted.values())
-        room = float("inf") if free is None else 0.67 * free / max(1, len(at_once)) - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
+        spare, longest = free(), max(words.load(f)[0].shape[1] for f in parted.values())
+        room = float("inf") if spare is None else 0.67 * spare / max(1, len(at_once)) - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
         groups, logs = [[EYE]] if on_pictures else together(odds, room), []
         while groups:   # scores are kept by test and text, so each round adds its own
             names, told[0], rounds_left[0] = groups[0], 0, len(groups) - 1
