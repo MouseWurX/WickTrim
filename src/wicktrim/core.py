@@ -8,7 +8,7 @@ import threading
 
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts")
 # every script the program runs, and what those import
-SCRIPTS = ("bits_pick.py", "gguf_mix.py", "hess_hf.py", "imatrix_gaps.py", "iq_round.py", "part_read.py", "part_sweep.cpp", "part_sweep.py", "plain_plan.py", "plan_gate.py", "wick_mask.py", "words.py")
+SCRIPTS = ("bits_pick.py", "cores.py", "gguf_mix.py", "hess_hf.py", "imatrix_gaps.py", "iq_round.py", "part_read.py", "part_sweep.cpp", "part_sweep.py", "plain_plan.py", "plan_gate.py", "side_by_side.py", "wick_mask.py", "words.py")
 
 
 def folder():
@@ -27,12 +27,14 @@ class StepFailed(SystemExit):
 
 
 _child = None      # the command that is running, so that a stop reaches it
+_starting = threading.RLock()   # held while a command starts: a stop from the window's thread in that moment waits, and doesn't miss it
 _stopping = False  # the window asked for a stop: a command that ends now didn't fail, it was ended
 
 
 def stop_child():
     """end the running command and everything it started"""
-    p = _child
+    with _starting:
+        p = _child
     if p is None or p.poll() is not None:
         return
     if os.name == "nt":
@@ -47,7 +49,8 @@ def stop_child():
 def start(cmd, **kw):
     """Popen in a group of its own (see stop_child)"""
     global _child
-    _child = subprocess.Popen([str(c) for c in cmd], **({} if os.name == "nt" else {"start_new_session": True}), **kw)
+    with _starting:
+        _child = subprocess.Popen([str(c) for c in cmd], **({} if os.name == "nt" else {"start_new_session": True}), **kw)
     return _child
 
 

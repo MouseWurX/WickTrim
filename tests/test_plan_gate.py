@@ -88,6 +88,15 @@ def test_what_is_missing_stops_it(model, what):
     assert rc == pg.STOP and "STOP" in said, said
 
 
+def test_a_smaller_file_may_be_judged_but_still_has_to_win(model):
+    d, ref = model
+    g, a = passed(d, ref, "Q5_0")
+    edit(g.path, lambda x: x["judge"]["rivals"]["other"].update(bytes=round(x["judge"]["bytes"] * 1.03)))
+    assert require(g, a)[0] == 0
+    edit(g.path, lambda x: x["judge"]["rivals"]["other"].update(scores=dict.fromkeys(pg.part_sweep.TEXTS, [0.08, 0])))
+    assert require(g, a)[0] == pg.STOP
+
+
 def test_there_is_no_way_past_it(model):
     d, ref = model
     g, a = passed(d, ref, "Q5_0", trial=False)
@@ -106,6 +115,12 @@ def test_before_the_trial_only_its_own_layers_may_be_rounded(model):
         with pytest.raises(SystemExit) as e:
             pg.allow(g.dir, ref, types, layers)
         assert e.value.code == pg.STOP
+
+
+def test_two_rivals_of_one_name_are_not_read_as_one():
+    assert list(pg.by_name(["a/x.gguf", "a/y.gguf", "a/x.gguf"])) == ["x", "y"]
+    with pytest.raises(SystemExit):
+        pg.by_name(["a/x.gguf", "b/x.gguf"])
 
 
 def test_the_layers_of_the_trial():

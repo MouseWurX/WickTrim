@@ -98,6 +98,22 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     assert a == b
     assert not list(tmp_path.glob("*.part*"))
 
+    # by three programs at once, and by two computers of which one is lost: the same file
+    side = [sys.executable, os.path.join(SCRIPTS, "side_by_side.py"), "round", "--readers"]
+    own = [sys.executable, os.path.join(SCRIPTS, "iq_round.py"), "--gate", "gate", "--ref", "ref.gguf", "--file", "file.gguf", "--hess", "hess", "--device", "cpu", "--out"]
+    p = subprocess.run([*side, "3", "--", *own, "three.gguf", "--report", "three.gguf.json"], cwd=tmp_path, capture_output=True, text=True)
+    assert p.returncode == 0 and p.stdout.count("is there from a share") == 3, p.stdout + p.stderr
+    assert (tmp_path / "three.gguf").read_bytes() == whole and not (tmp_path / "three.gguf.shares").exists()
+    assert json.loads((tmp_path / "three.gguf.json").read_text()) == a
+    assert subprocess.run([*side, "1", "--share", "2/2", "--", *own, "two.gguf"], cwd=tmp_path, capture_output=True).returncode == 0
+    raw = sorted((tmp_path / "two.gguf.shares").glob("*.raw"))
+    assert len(raw) == 1 and not (tmp_path / "two.gguf").exists()
+    assert "is there from a share" in go("two.gguf") and (tmp_path / "two.gguf").read_bytes() == whole
+    # a share that was damaged on its way is not used
+    assert subprocess.run([*side, "1", "--share", "2/2", "--", *own, "two.gguf"], cwd=tmp_path, capture_output=True).returncode == 0
+    raw[0].write_bytes(bytes(len(raw[0].read_bytes())))
+    assert "is there from a share" not in go("two.gguf") and (tmp_path / "two.gguf").read_bytes() == whole
+
     # other settings: nothing of the old work is used
     killed()
     said = go("again.gguf", "--sweeps", "1")

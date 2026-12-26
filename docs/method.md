@@ -50,8 +50,10 @@ squeezed alone at every size like the rest, and every matrix of the model is tes
 
 **The reader.** Squeezing a matrix of layer 20 changes nothing before layer 20, so a test starts at the layer it changes ([`part_read.py`](../src/wicktrim/scripts/part_read.py)). It runs in PyTorch, squeezes with llama.cpp's own library, and
 uses 32-bit arithmetic: in 16 bits the reading alone added more error than many parts do. On Qwen3 0.6B and four processor cores a test takes about 7 seconds. It took 80 when llama.cpp read four times as many words from the
-start. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
-([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. On a processor llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits.
+start. A graphics card keeps the full model's reading of as many texts as fit, so that each matrix is squeezed once and not once a text, and the next ones are squeezed while it reads. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
+([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits, on a processor
+and on a graphics card. On an RTX 4090 that alone added 0.00005 to 0.00008 to every score of Qwen3 0.6B, as much as some whole parts cost at 4 bits. A card too small for the 32-bit copy is told to multiply the 16-bit file in 32 bits (`GGML_CUDA_CUBLAS_COMPUTE_TYPE`);
+whether that gives the same scores is unproven in our lab, as we have yet to test.
 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone.
@@ -116,7 +118,7 @@ drift per byte until the budget is spent, and then tries swaps. The budget is th
 another maker's file of its size. Three checks, in this order:
 
 1. The tests are counted again from the files. One missing, or one plan entry at a size that was not tested, and the run stops.
-2. With ordinary rounding, the plan must win against each rival's finished file, the file itself, at the same size (within 1%). It has to win clearly overall and may not be worse on any text ([the rule](#the-rule-for-winning)).
+2. With ordinary rounding, the plan must win against each rival's finished file, the file itself, at the same size. The plan's file may be at most 1% bigger; it may be smaller, which gets it no help. It has to win clearly overall and may not be worse on any text ([the rule](#the-rule-for-winning)).
 3. Our rounding, on three layers alone, must take off at least 2% on every text. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script

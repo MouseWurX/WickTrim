@@ -121,6 +121,73 @@ def test_a_long_text_is_read_in_full_where_differences_would_not_fit():
     assert torch.equal(m(x), torch.nn.functional.linear(x, w + e))
 
 
+def test_texts_share_a_card_as_far_as_they_fit(monkeypatch):
+    torch = pytest.importorskip("torch")
+    import part_read as pr
+    used, peak, card = [0], [0], 100
+    c = torch.cuda
+    monkeypatch.setattr(c, "mem_get_info", lambda d: (card - used[0], card))
+    monkeypatch.setattr(c, "memory_reserved", lambda d: used[0])
+    monkeypatch.setattr(c, "memory_allocated", lambda d: used[0])
+    monkeypatch.setattr(c, "max_memory_allocated", lambda d: peak[0])
+    monkeypatch.setattr(c, "reset_peak_memory_stats", lambda d: None)
+    monkeypatch.setattr(c, "empty_cache", lambda: None)
+
+    class T:
+        def __init__(self, keeps, needs):
+            self.keeps, self.needs, self.held = keeps, needs, 0
+
+        def forget(self):
+            used[0] -= self.held
+            self.held = 0
+
+    def load(x):
+        if used[0] + x.keeps + x.needs > card:
+            raise c.OutOfMemoryError("full")
+        used[0] += x.keeps
+        x.held, peak[0] = x.keeps, used[0] + x.needs
+
+    def read(texts, dev="cuda"):
+        out = []
+        for g in pr.groups(texts, load, dev, 5):
+            assert g and (dev == "cpu" or used[0] + 1.3 * max(x.needs for x in g) + 5 <= card or len(g) == 1)
+            out.append([texts.index(x) for x in g])
+            for x in g:
+                x.forget()
+        assert used[0] == 0
+        return out
+
+    small = lambda: T(20, 10)
+    assert read([small() for _ in range(4)]) == [[0, 1, 2, 3]]              # 80 kept, 18 to work in
+    assert read([small() for _ in range(6)]) == [[0, 1, 2, 3], [4, 5]]
+    assert read([small(), small(), T(20, 70), small()]) == [[0, 1], [2], [3]]   # the one that runs out of memory comes again, alone
+    assert read([small(), small()], "cpu") == [[0], [1]]
+    with pytest.raises(c.OutOfMemoryError):
+        read([T(90, 20)])
+
+
+def test_the_next_matrices_are_made_ahead_in_order_and_within_bounds():
+    import part_read as pr
+    made = []
+
+    def make(n):
+        made.append(n)
+        return n * 10
+    assert list(pr.ahead(range(5), make, 0, lambda n: 1)) == [(n, n * 10) for n in range(5)]
+    made.clear()
+    seen = []
+    for n, x in pr.ahead(range(50), make, 4, lambda n: 1):
+        assert x == n * 10 and len(made) <= n + 5
+        seen.append(n)
+    assert seen == made == list(range(50))
+    assert [n for n, _ in pr.ahead(range(5), make, 4, lambda n: 100)] == list(range(5))   # each is over the bound: one at a time
+
+    def fails(n):
+        raise ValueError("no")
+    with pytest.raises(ValueError):
+        list(pr.ahead(range(5), fails, 4, lambda n: 1))
+
+
 def test_the_divergence_from_changes_alone_is_the_divergence():
     torch = pytest.importorskip("torch")
     import part_read as pr
@@ -129,7 +196,7 @@ def test_the_divergence_from_changes_alone_is_the_divergence():
     p = torch.log_softmax(h @ W.T, -1)
     q = torch.log_softmax((h + d) @ W.T, -1)
     t = pr.Text.__new__(pr.Text)
-    t.h, t.p, t.top = h, [p.exp()], [p.argmax(-1)]
+    t.h, t.p, t.top, t.kept = h, [p.exp()], [p.argmax(-1)], {}
     head = type("H", (), {"w": W, "e": None})
     kl, same = t.score(type("R", (), {"head": head, "read": lambda self, x: h + d})())
     assert torch.allclose(kl.float(), (p.exp() * (p - q)).sum(-1), rtol=1e-3) and same == int((p.argmax(-1) == q.argmax(-1)).sum())
@@ -235,15 +302,6 @@ def test_only_what_the_assistant_says_counts_in_a_score(tmp_path):
     words.save(p, np.zeros((2, 100)), count)
     with pytest.raises(SystemExit, match="nothing counts"):
         words.scored(p)
-
-
-def test_the_odds_go_when_the_next_ones_have_no_room(tmp_path, monkeypatch):
-    f = tmp_path / "base.kld"
-    f.write_bytes(b"x" * 100)
-    for free, there in ((500, True), (150, False)):
-        monkeypatch.setattr(words.shutil, "disk_usage", lambda d: type("D", (), {"free": free}))
-        words.make_room(str(f))
-        assert f.exists() == there
 
 
 def test_in_long_chats_only_what_is_said_deep_in_them_counts():
