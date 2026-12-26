@@ -19,6 +19,8 @@ LLAMA_FROM=${LLAMA_FROM:-https://github.com/ggml-org/llama.cpp}
 LLAMA_REF=${LLAMA_REF:-de66854b32405bd7a174e32a4b7f6782cc960ed9}   # the one WickTrim was tried with. Its reader is built against llama.cpp's own source
 
 say() { echo "start: $*"; }
+# how a run ended also goes into its own log, which outlives the machine if the folder does
+note() { say "$*"; echo "start: $(date -u '+%Y-%m-%d %H:%M UTC'): $*" >>"$OUT.log"; }
 # a rented machine that can't start is switched off too: it costs the same as one that works
 die() { say "$*"; [ "${RENTED:-0}" = 1 ] && RENTED=0 && switch_off; exit 1; }
 
@@ -107,6 +109,14 @@ safe() {
   return 0
 }
 
+runpod_api() { curl -fsS -X POST "https://api.runpod.io/v2/pods/$RUNPOD_POD_ID/action" -H "Authorization: Bearer ${RUNPOD_API_KEY:-}" -H "Content-Type: application/json" -d "{\"action\":\"$1\"}"; }
+
+# is everything on a RunPod network volume? It outlives the pod, and any other pod can open it. RunPod may only let such a pod be deleted, not stopped
+on_network() {
+  [ -n "${RUNPOD_VOLUME_ID:-}" ] && mountpoint -q /workspace && case "$HOME_DIR" in /workspace/*) return 0 ;; esac
+  return 1
+}
+
 switch_off() {
   local where=""
   if [ -n "${RUNPOD_POD_ID:-}" ]; then where=RunPod; elif [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ]; then where=Vast.ai; else return 0; fi
@@ -118,13 +128,21 @@ switch_off() {
     fi
     say "no file is finished, and this machine has no volume that would keep the tests. It is switched off all the same, so that it doesn't go on costing you"
   fi
-  local wait=${WICKTRIM_GRACE:-120}
+  local wait=${WICKTRIM_GRACE:-120} file
+  file=$(ls "$OUT"/Wicked-*.gguf 2>/dev/null | head -1)
+  if [ -n "$file" ] && [ "$SAVED" = 0 ]; then   # time to fetch it, so that the machine needn't be started again for that
+    wait=${WICKTRIM_GRACE:-900}
+    say "your file is $file. Fetch it now, before this machine is off"
+    [ "$where" = RunPod ] && say "open a second terminal on this pod and run: runpodctl send $file. It prints the line that fetches the file, to paste on your own computer (needs runpodctl there too)"
+  fi
   say "switching this $where machine off in $((wait / 60)) minutes. Ctrl+C keeps it on"
   sleep "$wait"
   say "switching off now"
   if [ "$where" = RunPod ]; then
-    runpodctl pod stop "$RUNPOD_POD_ID" || runpodctl stop pod "$RUNPOD_POD_ID" ||
-      curl -fsS -X POST "https://api.runpod.io/v2/pods/$RUNPOD_POD_ID/action" -H "Authorization: Bearer ${RUNPOD_API_KEY:-}" -H "Content-Type: application/json" -d '{"action":"stop"}'
+    # the runpodctl on RunPod's own images is an older one, with its words the other way round. What the ways say that don't work is only of use if none does
+    local said
+    said=$({ runpodctl stop pod "$RUNPOD_POD_ID" || runpodctl pod stop "$RUNPOD_POD_ID" || runpod_api stop ||
+      { on_network && { runpodctl remove pod "$RUNPOD_POD_ID" || runpodctl pod delete "$RUNPOD_POD_ID" || runpod_api terminate; }; }; } 2>&1) || { echo "$said"; false; }
   else
     command -v vastai >/dev/null || "$VENV/bin/pip" install -q vastai </dev/null
     PATH="$VENV/bin:$PATH" vastai stop instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY"
@@ -138,7 +156,7 @@ hold() { if [ "$$" = 1 ] || [ "$PPID" = 1 ]; then sleep infinity; fi; }
 # over ssh, a rented machine's own settings are often missing: they were given to its first process only
 first_env() {
   local n v
-  for n in RUNPOD_POD_ID RUNPOD_API_KEY CONTAINER_ID CONTAINER_API_KEY HF_TOKEN; do
+  for n in RUNPOD_POD_ID RUNPOD_API_KEY RUNPOD_VOLUME_ID CONTAINER_ID CONTAINER_API_KEY HF_TOKEN; do
     [ -n "${!n:-}" ] && continue
     v=$( { tr '\0' '\n' <"${WICKTRIM_FIRST_ENV:-/proc/1/environ}" | sed -n "s/^$n=//p" | head -1; } 2>/dev/null )
     [ -n "$v" ] && export "$n=$v"
@@ -180,6 +198,9 @@ main() {
   if [ $LOOK = 0 ] && [ $STAY = 0 ] && [ -n "${RUNPOD_POD_ID:-}" ] && [ -z "${RUNPOD_API_KEY:-}" ]; then
     say "careful: RunPod gave this pod no key of its own (RUNPOD_API_KEY), so it may not be able to switch itself off. Look at your pods page when it is done"
   fi
+  if [ $LOOK = 0 ] && [ -n "${RUNPOD_POD_ID:-}" ] && ! on_network; then
+    say "careful: this pod has no network volume. Once it is switched off, somebody else may rent its card, and then what is on its disk is hard to get at. A network volume opens on any pod"
+  fi
   trap '' HUP   # a closed browser tab or terminal doesn't end the run
 
   tools
@@ -208,11 +229,13 @@ main() {
   wait $run
   code=$?
   trap - INT TERM
+  # the full model's saved odds: gigabytes that are of no more use. On a full disk, how it ended could not be written down without this
+  find "$OUT/work" -name 'base.kld*' -type f -delete 2>/dev/null
   case $code in
-    0) say "done: $OUT"; [ $saves = 1 ] && SAVED=1 ;;
-    3) say "ended without a file worth using. The reason is above" ;;
-    5) say "stopped at the time limit. The same line with a higher --max-hours goes on from here" ;;
-    *) say "the run failed. The reason is above. The same line tries again from there" ;;
+    0) note "done: $OUT"; [ $saves = 1 ] && SAVED=1 ;;
+    3) note "ended without a file worth using. The reason is above" ;;
+    5) note "stopped at the time limit. The same line with a higher --max-hours goes on from here" ;;
+    *) note "the run failed. The reason is above. The same line tries again from there" ;;
   esac
   switch_off
   exit $code

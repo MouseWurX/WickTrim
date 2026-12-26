@@ -644,3 +644,42 @@ def test_a_finished_file_says_what_it_is():
     assert make.called("Big-33B-Instruct", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-Instruct-14.3GB-MXFP4.gguf"
     assert make.called("Big-33B-A3B", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-14.3GB-MXFP4.gguf"
     assert make.called("Big", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-14.3GB-MXFP4.gguf"
+
+
+def test_a_volume_is_asked_and_not_only_counted(tmp_path, monkeypatch):
+    from wicktrim import disk
+    assert disk.takes(str(tmp_path), 1000) and not disk.takes(str(tmp_path), 10 ** 18) and not list(tmp_path.iterdir())
+    answer = {"r": None}
+    monkeypatch.setattr(disk.subprocess, "run", lambda *a, **k: answer["r"])
+    for code, said, room in ((1, "fallocate failed: No space left on device", False), (1, "fallocate failed: Disk quota exceeded", False), (1, "Operation not supported", True), (0, "", True)):
+        answer["r"] = type("R", (), {"returncode": code, "stderr": said})
+        assert disk.takes(str(tmp_path), 1000) == room
+
+
+def test_what_a_full_disk_may_have_cut_short_is_not_done(tmp_path, monkeypatch):
+    from wicktrim import disk
+    monkeypatch.setattr(disk, "takes", lambda *a: False)
+    with pytest.raises(SystemExit, match="can't be trusted"):
+        make.Steps(str(tmp_path), say=lambda *_: None)("importance matrix", [], [], lambda: None)
+    monkeypatch.setattr(disk, "takes", lambda *a: True)
+    s, ran = make.Steps(str(tmp_path), say=lambda *_: None), []
+    s("importance matrix", [], [], lambda: ran.append(1))
+    assert ran
+
+
+def test_a_full_disk_is_named_as_the_reason_and_makes_room_for_it(tmp_path, monkeypatch, capsys):
+    from wicktrim import cli, disk, make as program
+    work = tmp_path / "work"
+    kept = work / "gate" / "scores" / "judge-wiki" / "kld.tsv"
+    for f in (kept, kept.with_name("base.kld"), work / "kld-test-wiki" / "base.kld.part"):
+        f.parent.mkdir(parents=True, exist_ok=True), f.write_text("x")
+    def fails(*a, **k): raise core.StepFailed("wicktrim: plan_gate.py stopped (exit 1)")
+    monkeypatch.setattr(program, "make", fails)
+    args = type("A", (), {"out": str(tmp_path), "progress": False})
+    monkeypatch.setattr(disk, "takes", lambda *a: False)
+    with pytest.raises(SystemExit, match="the disk is full.*\n.*plan_gate.py stopped"):
+        cli.run(args, {})
+    assert kept.exists() and not list(tmp_path.rglob("base.kld*"))
+    monkeypatch.setattr(disk, "takes", lambda *a: True)
+    with pytest.raises(core.StepFailed, match="^wicktrim: plan_gate"):
+        cli.run(args, {})

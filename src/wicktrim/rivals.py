@@ -7,6 +7,7 @@ import shutil
 import urllib.parse
 
 from . import net
+from .gate import digest
 from .look import HUB, get
 from .llama import parse_size
 
@@ -85,7 +86,16 @@ def find(model, size, weights, work, token=None, fetch=get, say=print, download=
     if download is None:
         from huggingface_hub import hf_hub_download
         download = lambda r, n, to: net.again(lambda: hf_hub_download(r, n, local_dir=to, token=token), n, say)
-    return [with_maker(download(r, n, os.path.join(work, "rivals", r.replace("/", "--"))), r.split("/")[0]) for r, n in picked]
+    seen, out = {}, []
+    for r, n in picked:
+        f = with_maker(download(r, n, os.path.join(work, "rivals", r.replace("/", "--"))), r.split("/")[0])
+        what = digest([f])
+        if what in seen:   # a copy of another page's file: a win over both is one win
+            say(f"{r}'s file is a copy of {seen[what]}'s, so it is not tested again")
+        else:
+            seen[what] = r
+            out.append(f)
+    return out
 
 
 def with_maker(path, maker):

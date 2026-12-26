@@ -125,10 +125,10 @@ You rent on your own account. We never see your account or your keys. The first 
 | Where | How |
 |---|---|
 | Hugging Face Jobs | from any computer with the `hf` program: `hf jobs run --flavor t4-small --timeout 12h --secrets HF_TOKEN pytorch/pytorch:2.14.1-cuda12.6-cudnn9-devel bash -c "curl -fsSL https://raw.githubusercontent.com/MouseWurX/WickTrim/main/start.sh \| bash -s -- Qwen/Qwen3-0.6B --save yourname/my-model"`. It ends by itself. It keeps nothing, so `--save` is needed, and a job that hits its time limit starts from zero |
-| RunPod | a PyTorch pod with a volume of 50 GB or more at `/workspace`. Paste the line in its terminal. Without a volume it stops at once, because your file would be lost |
+| RunPod | a PyTorch pod with a network volume of 50 GB or more (it sits at `/workspace`). Paste the line in its terminal. The pod's own volume disk works too, but you may not get at it for a while after the pod is switched off, if somebody else has rented its card. Without any volume it stops at once, because your file would be lost |
 | Vast.ai | a `pytorch/pytorch` image ending in `-devel`. Paste the line in its terminal or as the on-start script |
 
-When it is done, the script switches a RunPod or Vast.ai machine off, also after a run that failed. It leaves it on only if a finished file would be lost, and says so. `--stay-on` leaves it running. A machine that is switched off still costs a little for its disk: delete it once you have your file.
+When it is done, the script switches a RunPod or Vast.ai machine off, also after a run that failed. It leaves it on only if a finished file would be lost, and says so. If a file is finished and `--save` was not used, it waits 15 minutes first and says how to fetch the file; otherwise 2. `--stay-on` leaves it running. A RunPod pod that can't be stopped because it has a network volume is deleted instead; everything is on the volume, and any other pod can open it. A machine that is switched off, and a network volume, still cost a little for the disk: delete them once you have your file. If a run ended without a file, the reason is at the end of its log, next to the folder it worked in.
 
 It looks for up to three files of about the same size from other makers on Hugging Face, and yours has to beat them. `--beat` names your own choice.
 
@@ -136,7 +136,8 @@ It looks for up to three files of about the same size from other makers on Huggi
 finished file to a private Hugging Face page of yours; it needs your token in `HF_TOKEN`.
 
 > [!IMPORTANT]
-> This start script is new. It has been tried from a bare Linux container on a tiny model, on a processor. A rented machine and a graphics card are unproven in our lab, as we have yet to test.
+> This start script is new. It has made one real model on a rented RunPod pod with an RTX 4090: Qwen3 0.6B at 368 MB, with 52% less drift than llama.cpp's own planner's file and 66% less than Unsloth's ([study 55](docs/studies.md#55-from-one-pasted-line-on-a-rented-card)).
+> The whole run takes about 3 hours, about $2.75 at $0.89 an hour. That is an estimate: ours was done in two parts, after a fault that is fixed now. Bigger models, Vast.ai and Hugging Face Jobs are unproven in our lab, as we have yet to test.
 
 ### Setting it up by hand
 
@@ -221,7 +222,7 @@ Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-
 | A run needs | |
 |---|---|
 | Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience. The tests keep over 1 GB of odds a text in main memory; when there is no room for all seven, they are read in rounds. Scoring a finished file on long chats takes up to about 5 GB more |
-| Disk | about 5 times the model's size, and up to 20 GB for the tests |
+| Disk | about 9 times the model's size, and 30 GB for the programs and the tests |
 | Model | the original weights, not a GGUF. Both llama.cpp and `transformers` have to support the model |
 | System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: testing the parts needs g++ |
 

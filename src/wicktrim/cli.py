@@ -55,8 +55,11 @@ def look(a):
     print("\n".join(l.words(info, a.model, l.default_size(info["weights"]), machines)))
     if a.here and not info["no"]:
         import shutil
+        from . import disk
         from .scripts.cores import memory
-        gone = l.room(info, l.cards_here(), memory(), shutil.disk_usage(a.here).free)
+        gone = l.room(info, l.cards_here(), memory(), free := shutil.disk_usage(a.here).free)
+        if free >= info["disk"] and not disk.takes(a.here, info["disk"]):
+            gone.append(f"it needs {info['disk'] / 1e9:.0f} GB of free disk, and {a.here} can't take that much: its volume has a limit below what the system counts as free")
         print("This computer is big enough." if not gone else "This computer is too small:\n" + "\n".join(f"  - {x}" for x in gone))
         return 3 if gone else 0
     return 3 if info["no"] else 0
@@ -96,7 +99,23 @@ def run(a, info):
     from . import core
     from .gate import Stopped
     from .limit import OVER, Over
-    from .make import make as go
+    from .make import make
+
+    def go(*args, **kw):
+        """a full disk also swallows the line that says so: make room first, then say why"""
+        from . import disk
+        work = os.path.join(os.path.abspath(a.out), "work")
+        try:
+            return make(*args, **kw)
+        except (Stopped, Over):
+            disk.clear(work)
+            raise
+        except (Exception, SystemExit) as e:
+            full = not disk.takes(work, 2 ** 28) if os.path.isdir(work) else False
+            disk.clear(work)
+            if full:
+                raise SystemExit(f"wicktrim: the disk is full. Everything measured so far is kept. Make room in {work}, or take a bigger volume, and run this again.\n{e}") from e
+            raise
     if a.progress:
         core.stop_with_parent()
         try:

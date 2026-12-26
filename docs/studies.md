@@ -62,6 +62,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 50 | [Prices from real tests or from a calculation](#50-prices-from-real-tests-or-from-a-calculation) | Qwen3 0.6B | 25 Dec | **better**: with one test a part, 21% less drift than from a simple calculation, and 74% less than Unsloth's files |
 | 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
+| 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
 
 ## 1. Better rounding on trellis codes
 
@@ -1234,6 +1235,32 @@ Three ideas for better prices, on the models and texts of studies 50 and 51.
 - **Make eight files and keep the best.** On 8 short pieces of text the pick looked up to 8% better. On 30 fresh ones it was 0.3% better, within the error.
 
 One dense model and one model with experts, both small. Whether any of this carries over to a large model is unproven in our lab, as we have yet to test. Scores and plans: [`runs/plan-method`](../runs/plan-method).
+
+## 55. From one pasted line, on a rented card
+
+*26 December 2026.* Can somebody without our tools or our computers run the whole method? We rented one RTX 4090 on RunPod, pasted the line from the [README](../README.md#can-i-make-my-own) and named nothing but the model, Qwen3 0.6B, and a time limit.
+The program picked 4 bits, found other makers' files of that size, tested all 197 parts alone at 24 types on seven kinds of text, planned, checked the plan, rounded and tested the file. KL divergence from the full model on 65,536 tokens of each text, the second half of every piece scored, inside the model's own chat turn. Lower is closer.
+No price, plan or rounding was made on these pieces, but the check before the rounding read the same ones, as pass or fail.
+
+| Text | Ours, with our rounding | Ours, ordinary rounding | llama.cpp's own planner | Unsloth IQ4_XS | llama.cpp's stock IQ4_XS |
+|---|---|---|---|---|---|
+| Wikipedia | **0.0358** | 0.0485 | 0.0629 | 0.0870 | 0.0883 |
+| code | **0.0237** | 0.0330 | 0.0467 | 0.0663 | 0.0665 |
+| medicine | **0.0269** | 0.0387 | 0.0505 | 0.0716 | 0.0717 |
+| science and engineering | **0.0272** | 0.0380 | 0.0511 | 0.0737 | 0.0740 |
+| math | **0.0175** | 0.0254 | 0.0356 | 0.0533 | 0.0514 |
+| tool calls | **0.0082** | 0.0124 | 0.0213 | 0.0299 | 0.0304 |
+| long chats | **0.0196** | 0.0296 | 0.0502 | 0.0677 | 0.0707 |
+
+- **It won on all seven texts:** 52% less drift than llama.cpp's planner's file and 66% less than Unsloth's, every text counting the same. All files are 368 MB, and all write at about 800 tokens a second on that card.
+- **The plan alone, without our rounding, was 31% ahead of llama.cpp's planner.** The rounding is the rest. That planner's file has ordinary rounding.
+- **One rival, not three.** The program also picked files from openwalrus and Jeney. They are copies of Unsloth's file, to the byte. The report still lists all three; the program now counts such copies once.
+- **The parts added up:** the plan's whole model came out at 1.00 times the sum of its parts, and between 0.91 and 1.08 on single texts.
+- **It took four tries.** The first died on one dropped download. In the second llama.cpp's 16-bit arithmetic on the card blurred the small tests, so the fast reader was turned down and the run stopped at its time limit. The third tested every part and then filled its volume with temporary files. The fourth took up the third's saved tests on a new pod and finished. All three faults are fixed.
+- **Time and cost.** The steps took 2.6 hours together: 1.5 for the part tests, half an hour for the check of the plan, 17 minutes for the rounding. With setting up and the wait at the end, a run from scratch should take about 3 hours, about $2.75 at $0.89 an hour. That is an estimate, because no single run went from start to end.
+- **The pod switched itself off** at the end.
+- **What it doesn't show.** One small model at one size, on one kind of card. This is closeness, not jobs.
+- Tests, prices, plan and report: [`runs/qwen06-one-line`](../runs/qwen06-one-line).
 
 ## Tried, with no result
 

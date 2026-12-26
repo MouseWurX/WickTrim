@@ -16,7 +16,8 @@ CONVERTS = "https://raw.githubusercontent.com/ggml-org/llama.cpp/master/conversi
 OWN = ("dory2",)   # model types that WickTrim brings a PyTorch class for
 FLOAT = {"F64": 8, "F32": 4, "BF16": 2, "F16": 2}
 CARD = 14e9        # bytes of a file that leaves a 16 GB card room to work: the default size
-SPARE = 20e9       # disk for the tests, beside the model's own copies
+COPIES = 9         # what the work folder holds beside the odds, in sizes of the model: 7.8 were counted at the last check on Qwen3 0.6B, and that check writes one more
+SPARE = 30e9       # disk for PyTorch, llama.cpp and the full model's odds on one text (10 GB for 150,000 words), beside the model's own copies
 
 
 class Cant(SystemExit):
@@ -124,7 +125,7 @@ def look(config, W, designs, knows=pytorch_knows):
         no.append("its weights are squeezed already. Give the original model that it was made from")
     first = [n for n in ("audio_config", "video_config") if n in config]
     return {"design": design, "type": kind, "weights": weights, "bytes": size, "parts": len(P), "tests": tests, "readings": tests * (len(TEXTS) + eye), "experts": any(".experts" in n for n in P), "sees": eye,
-            "hears": bool(first), "card": 1.25 * size, "ram": 2.5 * size, "disk": 7 * size + SPARE, "no": no}
+            "hears": bool(first), "card": 1.25 * size, "ram": 2.5 * size, "disk": COPIES * size + SPARE, "no": no}
 
 
 def default_size(weights):

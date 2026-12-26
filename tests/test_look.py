@@ -136,6 +136,18 @@ def test_a_run_that_goes_on_has_the_same_rivals(tmp_path):
     assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=None, download=took, say=lambda *_: None) == [str(tmp_path / "rivals" / "a--M-GGUF" / "a--M-IQ4_XS.gguf")]
 
 
+def test_two_makers_with_the_same_file_are_one_rival(tmp_path):
+    (tmp_path / "rivals.json").write_text(json.dumps([["a/M", "x.gguf"], ["b/M", "x.gguf"], ["c/M", "x.gguf"]]))
+    def took(r, n, to):
+        os.makedirs(to, exist_ok=True)
+        with open(os.path.join(to, n), "w") as f:
+            f.write("other" if r == "b/M" else "same")
+        return os.path.join(to, n)
+    said = []
+    got = rivals.find("o/M", "4", 1e9, str(tmp_path), download=took, say=said.append)
+    assert [os.path.basename(f) for f in got] == ["a--x.gguf", "b--x.gguf"] and "c/M's file is a copy of a/M's" in said[-1]
+
+
 def test_files_that_are_found_go_in_as_if_they_were_named(monkeypatch, tmp_path):
     monkeypatch.setattr(look, "model", lambda *_: {"weights": 1e9, "sees": False})
     monkeypatch.setattr(rivals, "find", lambda model, size, *_, **__: [f"{size}.gguf"])
@@ -188,8 +200,8 @@ def start(tmp_path, *args, code=0, **env):
     b, home = tmp_path / "bin", tmp_path / "me"
     b.mkdir(exist_ok=True), home.mkdir(exist_ok=True)
     for t in ("git", "cmake", "make", "g++", "curl", "python3", "runpodctl", "vastai", "mountpoint"):
-        rc = env.get("LOOK_CODE", 0) if t == "python3" else 1 if t == "mountpoint" else 0
-        (b / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\ncase "$*" in *wicktrim*) exit {rc};; esac\nexit {1 if t == "mountpoint" else 0}\n')
+        rc = env.get("LOOK_CODE", 0) if t == "python3" else 0
+        (b / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\ncase "$*" in *wicktrim*) exit {rc};; esac\nexit {env.get("MOUNT", 1) if t == "mountpoint" else 0}\n')
         (b / t).chmod(0o755)
     (tmp_path / "fails").write_text("x\n" * env.pop("FAILS", 0))
     (b / "git").write_text(f'''#!/bin/sh
@@ -241,22 +253,56 @@ def test_a_rented_machine_is_switched_off(tmp_path, run_code):
 
 
 @sh
+def test_a_finished_file_can_be_fetched_before_the_machine_is_off(tmp_path):
+    done = tmp_path / "me" / "wicktrim" / "b"
+    done.mkdir(parents=True), (done / "Wicked-b-0.6B-0.37GB-IQ4_XS.gguf").touch(), (done / "mmproj-Wicked-b-0.6B-0.37GB-IQ4_XS.gguf").touch()
+    code, said, calls = start(tmp_path, "a/b", CONTAINER_ID=7, CONTAINER_API_KEY="k")
+    assert f"your file is {done}/Wicked-b-0.6B-0.37GB-IQ4_XS.gguf. Fetch it now" in said and "vastai stop instance 7" in calls
+
+
+@sh
 def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp_path):
     assert "stop" not in start(tmp_path, "a/b", "--stay-on", CONTAINER_ID=7, CONTAINER_API_KEY="k")[2]
     (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", RUNPOD_POD_ID="p")
-    assert code == 1 and "no volume" in said and "wicktrim make" not in calls and "pod stop p" in calls   # before anything is paid for
+    assert code == 1 and "no volume" in said and "wicktrim make" not in calls and "stop pod p" in calls   # before anything is paid for
     (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", RUNPOD_POD_ID="p")
-    assert "no key of its own" in said and "runpodctl pod stop p" in calls
+    assert "no key of its own" in said and "runpodctl stop pod p" in calls
     (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p", RUNPOD_API_KEY="k")   # it failed: nothing is there to lose
-    assert "no key" not in said and "pod stop p" in calls
+    assert "no key" not in said and "stop pod p" in calls
     (tmp_path / "calls").unlink()
     done = tmp_path / "me" / "wicktrim" / "b"
     done.mkdir(), (done / "Wicked-b-1.2GB-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p")
-    assert "NOT switching" in said and "pod stop" not in calls
+    assert "NOT switching" in said and "stop pod" not in calls and "pod stop" not in calls
+
+
+@sh
+def test_why_a_run_ended_is_in_its_own_log(tmp_path):
+    odds = tmp_path / "me" / "wicktrim" / "b" / "work" / "gate" / "scores" / "judge-wiki" / "base.kld"
+    odds.parent.mkdir(parents=True), odds.touch()
+    start(tmp_path, "a/b", code=3, CONTAINER_ID=7, CONTAINER_API_KEY="k")
+    assert "ended without a file worth using" in (tmp_path / "me" / "wicktrim" / "b.log").read_text().splitlines()[-1]
+    assert not odds.exists()   # gigabytes that could leave no room for that line
+
+
+@sh
+@pytest.mark.parametrize("volume, mount, folder, gone", [("v", 0, "/workspace/wicktrim", True), ("", 0, "/workspace/wicktrim", False), ("v", 1, "/workspace/wicktrim", False), ("v", 0, "/root/wicktrim", False)])
+def test_a_pod_that_cannot_be_stopped_is_deleted_only_if_everything_is_on_its_network_volume(tmp_path, volume, mount, folder, gone):
+    with open(os.path.join(HERE, "start.sh"), encoding="utf-8") as f:
+        parts = f.read().rsplit("main ", 1)[0]   # its functions, without the run
+    (tmp_path / "parts.sh").write_text(parts + f"""
+runpodctl() {{ echo "runpodctl $*" >>{tmp_path}/said; [ "$2" = delete ]; }}
+curl() {{ return 1; }}
+mountpoint() {{ return {mount}; }}
+STAY=0 SAVED=1 HOME_DIR={folder} OUT={tmp_path}/b
+switch_off
+""")
+    e = {"PATH": "/usr/bin:/bin", "WICKTRIM_GRACE": "0", "RUNPOD_POD_ID": "p", "RUNPOD_VOLUME_ID": volume}
+    said = subprocess.run(["bash", str(tmp_path / "parts.sh")], env=e, capture_output=True, text=True, timeout=60).stdout + (tmp_path / "said").read_text()
+    assert ("pod delete p" in said) == gone and ("COULDN'T SWITCH IT OFF" in said) == (not gone)
 
 
 @sh
