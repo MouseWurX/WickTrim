@@ -1258,7 +1258,35 @@ The first full use of the method on a model we published: a looped 4B model by N
 - **Speed** on one A40: 105, 99 and 100% of Xylolabs' files.
 - We have not tested real tasks, long chats, home cards or other loop counts.
 
-The tests, plans and scores, and a script that makes the three plans again: [`runs/dory2`](../runs/dory2).
+### Smaller, from the same tests
+
+The same 12,632 tests also made plans for five smaller sizes that day. Two things changed. Types our rounding can't improve cost a third more, and at each size we also tried a plan where Wikipedia counts twice. The candidates were read whole on the picking text, and the best one at each size was kept: Wikipedia twice at 1.5, 1.8 and 2.1 GB, every text once at 1.3 and 1.6 GB. We wrote a limit down before that reading. With ordinary rounding, a plan may have at most 1.25 times the error of Xylolabs' finished file, or must beat llama.cpp's own mix where Xylolabs have no file.
+
+| file | average KLD | Wikipedia | code | medicine | science | math | tool calls |
+|---|---|---|---|---|---|---|---|
+| ours, 2.1 GB | **0.0223** | 0.0328 | **0.0248** | **0.0224** | **0.0234** | **0.0184** | **0.0122** |
+| Xylolabs IQ3_M, 2.1 GB | 0.0263 | **0.0312** | 0.0305 | 0.0277 | 0.0288 | 0.0240 | 0.0157 |
+| our 2.1 GB plan, ordinary rounding | 0.0317 | 0.0438 | 0.0337 | 0.0332 | 0.0329 | 0.0281 | 0.0184 |
+| ours, 1.8 GB | **0.0420** | 0.0622 | **0.0456** | **0.0413** | **0.0437** | **0.0355** | **0.0237** |
+| Xylolabs IQ3_XXS, 1.8 GB | 0.0493 | **0.0577** | 0.0564 | 0.0540 | 0.0556 | 0.0449 | 0.0274 |
+| our 1.8 GB plan, ordinary rounding | 0.0582 | 0.0819 | 0.0616 | 0.0613 | 0.0595 | 0.0502 | 0.0349 |
+| ours, 1.6 GB | **0.0724** | **0.1065** | **0.0777** | **0.0718** | **0.0797** | **0.0584** | **0.0401** |
+| llama.cpp's own IQ3_XXS mix, 1.7 GB | 0.1127 | 0.1550 | 0.1215 | 0.1159 | 0.1196 | 0.0948 | 0.0695 |
+| our 1.6 GB plan, ordinary rounding | 0.0884 | 0.1260 | 0.0903 | 0.0913 | 0.0960 | 0.0734 | 0.0535 |
+| ours, 1.5 GB | **0.1035** | **0.1522** | **0.1089** | **0.1057** | **0.1134** | **0.0839** | **0.0568** |
+| llama.cpp's own IQ2_S mix, 1.5 GB | 0.3270 | 0.4439 | 0.3319 | 0.3618 | 0.3521 | 0.2810 | 0.1910 |
+| our 1.5 GB plan, ordinary rounding | 0.1267 | 0.1759 | 0.1316 | 0.1336 | 0.1369 | 0.1041 | 0.0779 |
+| ours, 1.3 GB, not published | **0.2572** | **0.3913** | **0.2679** | **0.2634** | **0.2740** | **0.2036** | **0.1429** |
+| llama.cpp's own IQ2_XXS mix, 1.3 GB | 0.5515 | 0.7373 | 0.5864 | 0.5880 | 0.5976 | 0.4808 | 0.3189 |
+| our 1.3 GB plan, ordinary rounding | 0.2830 | 0.3967 | 0.2883 | 0.3011 | 0.3027 | 0.2392 | 0.1698 |
+
+- **Xylolabs' files of the same size:** ours has 15% less error at 2.1 and at 1.8 GB, and 5% and 8% more on Wikipedia, so by our own rule these two are losses as well. We published them with the loss on the page.
+- **The plan and the rounding do different work.** With ordinary rounding on both sides, our plans had 4% (2.1 GB) and 9% (1.8 GB) less error than Xylolabs' types. Their finished files were still ahead of our plans until ours were rounded too. Their rounding takes 31 to 34% off on Wikipedia, ours took 24 to 25% there and 26 to 35% on the other texts.
+- **Our rounding gives less at the smallest sizes:** 28 to 30% off at 1.8 and 2.1 GB, 19% at 1.5 and 1.6 GB, 10% at 1.3 GB.
+- **1.3 GB broke down.** It has less than half the error of llama.cpp's own mix of that size, and still repeated itself in 5 of 40 long answers and got 2 of 12 short questions wrong. The other four never got stuck, had all 12 right, and lost at most one of 48 tool calls against the full model. So it isn't published, and a low error next to a rival doesn't show that a file works.
+- **Five other makers:** none of their 11 files between 1.7 and 2.2 GB was closer than ours of about the same size on any text. They had 1.9 to 5.5 times the error on average. A twelfth file, alder-ai's PV2, uses a type our engine can't read.
+
+The tests, plans and scores, and a script that makes the seven published plans again: [`runs/dory2`](../runs/dory2).
 
 ## Tried, with no result
 
