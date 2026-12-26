@@ -8,6 +8,7 @@ import subprocess
 
 from . import core
 from .scripts import keep_rule, words
+from .scripts.cores import cores
 from .pictures import ALL_KINDS
 
 PROMPTS = (("The capital of France is", r"\bParis\b"), ("Two plus two equals", r"\b(4|four)\b"))
@@ -37,7 +38,7 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
     def odds():
         if not os.path.isfile(base):
             if str(text).endswith(".words"):
-                core.run([ll.reader, "--ref", ref, "--words", f"text={text}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), env)
+                core.run([ll.reader, "--ref", ref, "--words", f"text={text}", "--base", base + ".part", "--threads", cores()], os.path.join(d, "base.log"), env)
             else:
                 core.run([exe, "-m", ref, "-f", text, "-c", ctx, "--chunks", chunks, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), env)
             os.replace(base + ".part", base)
@@ -60,7 +61,8 @@ def kld(ll, ref, text, files, work, chunks, ctx, name, known=None):
         if str(text).endswith(".words"):
             x = words.scored(text)
             out[label].update(kld=out[label]["kld"] * x, pm=out[label]["pm"] * x, same_top=min(100, out[label]["same_top"] * x) if out[label]["same_top"] is not None else None)
-    words.make_room(base)
+    if os.path.isfile(base):   # 5 to 20 GB, and the next text needs the room
+        os.remove(base)
     return out
 
 
@@ -68,7 +70,7 @@ def look(ll, ref, eye, looks, pairs, work, name, known=None):
     """kld() on questions about pictures. pairs: {label: (file, its picture reader)}. ref, eye: the full ones"""
     d, out = os.path.join(work, f"kld-{name}"), dict(known or {})
     os.makedirs(d, exist_ok=True)
-    odds, go, env = os.path.join(d, "base.kld"), [ll.reader, "--pictures", f"pictures={looks}", "--threads", os.cpu_count() or 4], ll.env("llama-perplexity")
+    odds, go, env = os.path.join(d, "base.kld"), [ll.reader, "--pictures", f"pictures={looks}", "--threads", cores()], ll.env("llama-perplexity")
     for i, (label, (f, e)) in enumerate(pairs.items()):
         if label in out:
             continue
@@ -82,7 +84,8 @@ def look(ll, ref, eye, looks, pairs, work, name, known=None):
         with open(one, encoding="utf-8") as h:
             k, pm, top = map(float, h.read().split("\t")[2:5])
         out[label] = {"kld": k, "pm": pm, "same_top": top}
-    words.make_room(odds)
+    if os.path.isfile(odds):
+        os.remove(odds)
     return {k: out[k] for k in pairs}
 
 

@@ -224,7 +224,7 @@ def test_texts_are_read_in_rounds_that_fit_in_memory():
     assert make.together(need, 100) == [["wiki", "code", "math", "tools"]] == make.together(need, float("inf"))
     assert make.together(need, 6) == [["wiki", "code"], ["math"], ["tools"]]
     assert make.together(need, -5) == [["wiki"], ["code"], ["math"], ["tools"]]   # never a text left out
-    assert make.free_ram() is None or make.free_ram() > 0
+    assert make.free_memory() is None or make.free_memory() > 0
 
 
 def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):
@@ -303,10 +303,12 @@ def test_gguf_input_is_refused(tmp_path):
         make.get_model("x.gguf", str(tmp_path))
 
 
-def test_command_line_needs_a_size(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["make", "a/b", "--out", "x"])
-    assert "--size" in capsys.readouterr().err
+def test_a_size_is_optional_but_not_two(capsys, monkeypatch):
+    from wicktrim import look
+    monkeypatch.setattr(look, "model", lambda *_: {"weights": 6e8})
+    monkeypatch.setattr(cli, "run", lambda a, info: 0)
+    assert cli.main(["make", "a/b", "--out", "x"]) == 0
+    assert "size: 4 bits, picked for you" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         cli.main(["make", "a/b", "--out", "x", "--size", "3", "--beat", "y.gguf"])
     assert "not both" in capsys.readouterr().err
@@ -422,6 +424,18 @@ def test_how_far_the_tests_are(tmp_path):
     assert make.sweep_progress(str(f)) == (0, 0, 0)
     f.write_text("part_sweep: 80/110 one|a|Q4_K: wiki 0.1 (15.7 s, 14.9 of them reading text), about 8 min left\npart_sweep: 81/110 one|b|Q4_K: wiki 0.1 (1 s, 1 of them reading text), about 95 min left\n")
     assert make.sweep_progress(str(f)) == (81, 110, 95) and make.hours(95) == "1 h 35 min"
+    f.write_text("part_read: 12/110 one|a|Q4_K: wiki 0.1 code 0.2 (1.5 s, 1.4 of them reading text), about 3 min left\n")
+    assert make.sweep_progress(str(f)) == (12, 110, 3)      # the fast reader's, or its hours are not told and not held to --max-hours
+
+
+def test_a_card_reads_the_full_model_in_32_bits(tmp_path):
+    from wicktrim.llama import Llama
+    gb = 10**9
+    assert make.fits_exact(1.5 * gb, [24 * gb]) and not make.fits_exact(9 * gb, [24 * gb])
+    assert make.fits_exact(9 * gb, [48 * gb, 48 * gb]) and not make.fits_exact(20 * gb, [24 * gb] * 3)
+    ll = Llama(str(tmp_path))
+    assert ll.env("llama-perplexity")["GGML_CUDA_CUBLAS_COMPUTE_TYPE"] == ll.env()["GGML_CUDA_CUBLAS_COMPUTE_TYPE"] == "f32"
+    assert "GGML_CUDA_CUBLAS_COMPUTE_TYPE" not in ll.env("llama-bench")
 
 
 def test_the_program_has_no_way_past_the_checks(capsys):
@@ -618,3 +632,42 @@ def test_no_test_of_a_part_is_missing_in_study_49():
         done = {tuple(line.split("\t")[:2]) for line in f}
     parts, types, texts = ({k[0].split("|")[1] for k in done}, {k[0].split("|")[2] for k in done}, {k[1] for k in done})
     assert (len(parts), len(types), texts, len(done)) == (197, 24, {"wiki", "code"}, 197 * 24 * 2)
+
+
+def test_a_volume_is_asked_and_not_only_counted(tmp_path, monkeypatch):
+    from wicktrim import disk
+    assert disk.takes(str(tmp_path), 1000) and not disk.takes(str(tmp_path), 10 ** 18) and not list(tmp_path.iterdir())
+    answer = {"r": None}
+    monkeypatch.setattr(disk.subprocess, "run", lambda *a, **k: answer["r"])
+    for code, said, room in ((1, "fallocate failed: No space left on device", False), (1, "fallocate failed: Disk quota exceeded", False), (1, "Operation not supported", True), (0, "", True)):
+        answer["r"] = type("R", (), {"returncode": code, "stderr": said})
+        assert disk.takes(str(tmp_path), 1000) == room
+
+
+def test_what_a_full_disk_may_have_cut_short_is_not_done(tmp_path, monkeypatch):
+    from wicktrim import disk
+    monkeypatch.setattr(disk, "takes", lambda *a: False)
+    with pytest.raises(SystemExit, match="can't be trusted"):
+        make.Steps(str(tmp_path), say=lambda *_: None)("importance matrix", [], [], lambda: None)
+    monkeypatch.setattr(disk, "takes", lambda *a: True)
+    s, ran = make.Steps(str(tmp_path), say=lambda *_: None), []
+    s("importance matrix", [], [], lambda: ran.append(1))
+    assert ran
+
+
+def test_a_full_disk_is_named_as_the_reason_and_makes_room_for_it(tmp_path, monkeypatch, capsys):
+    from wicktrim import cli, disk, make as program
+    work = tmp_path / "work"
+    kept = work / "gate" / "scores" / "judge-wiki" / "kld.tsv"
+    for f in (kept, kept.with_name("base.kld"), work / "kld-test-wiki" / "base.kld.part"):
+        f.parent.mkdir(parents=True, exist_ok=True), f.write_text("x")
+    def fails(*a, **k): raise core.StepFailed("wicktrim: plan_gate.py stopped (exit 1)")
+    monkeypatch.setattr(program, "make", fails)
+    args = type("A", (), {"out": str(tmp_path), "progress": False})
+    monkeypatch.setattr(disk, "takes", lambda *a: False)
+    with pytest.raises(SystemExit, match="the disk is full.*\n.*plan_gate.py stopped"):
+        cli.run(args, {})
+    assert kept.exists() and not list(tmp_path.rglob("base.kld*"))
+    monkeypatch.setattr(disk, "takes", lambda *a: True)
+    with pytest.raises(core.StepFailed, match="^wicktrim: plan_gate"):
+        cli.run(args, {})

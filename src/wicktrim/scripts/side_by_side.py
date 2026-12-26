@@ -33,6 +33,8 @@ import subprocess
 import sys
 import time
 
+from cores import cores
+
 CONTROLS = 2      # tests that every reader reads, to see that they agree
 NEAR = 0.02       # how far two readers' scores of the same test may be apart
 LIMITS = "/sys/fs/cgroup"
@@ -365,7 +367,7 @@ def cmd_round(a, cmd):
     if len(cards) > 1 or n > 1:
         todo = []
         for i, c in enumerate(cards, 1):
-            env = {**os.environ, **({"CUDA_VISIBLE_DEVICES": c} if c is not None else {"OMP_NUM_THREADS": str(max(1, (os.cpu_count() or 4) // len(cards)))})}
+            env = {**os.environ, **({"CUDA_VISIBLE_DEVICES": c} if c is not None else {"OMP_NUM_THREADS": str(max(1, cores() // len(cards)))})}
             todo.append(subprocess.Popen([*cmd, "--share", f"{(k - 1) * len(cards) + i}/{n * len(cards)}"], stdin=subprocess.DEVNULL, env=env, preexec_fn=die_with_me if os.name == "posix" else None))
         rc = [p.wait() for p in todo]
         if any(rc):
@@ -437,7 +439,7 @@ def main():
         P[n].add_argument("--cards", help="how many, or which: 0,1,3. Two cards for one reader: 0,1;2,3. All that are there if not given")
         P[n].add_argument("--readers", type=int, default=0, help="this many programs on the processor, without a card")
         P[n].add_argument("--share", default="1/1", help="K/N: this computer is the K-th of N")
-    P["run"].add_argument("--threads", type=int, default=os.cpu_count() or 4, help="for all readers together")
+    P["run"].add_argument("--threads", type=int, default=cores(), help="for all readers together")
     P["join"].add_argument("shares", nargs="+")
     for x, need in (("tests", True), ("seconds", True), ("price", True), ("hours", False), ("start", False), ("alone", False)):
         P["plan"].add_argument("--" + x, type=int if x == "tests" else float, required=need, default=None if need else 0)

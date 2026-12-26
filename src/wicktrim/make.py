@@ -10,10 +10,13 @@ import sys
 import time
 from math import prod
 
-from . import core, measure, pictures, report, text
+from . import core, disk, measure, net, pictures, report, text
+from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
 from .scripts.bits_pick import clean_ladder
+from .scripts.cores import cores, free as free_memory, memory as ram
+from .look import COPIES
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -59,6 +62,8 @@ class Steps:
         self.tell(step=name, state="running")
         t = time.time()
         r = fn()
+        if not disk.takes(os.path.dirname(self.path), 2 ** 26):   # not every program says so when a full disk cuts its file short
+            raise SystemExit(f"wicktrim: no room on the disk is left after this step, so what it wrote can't be trusted: {name}")
         self.done[name] = {"key": key, "seconds": round(time.time() - t, 1), "result": r}
         with open(self.path + ".part", "w", encoding="utf-8") as f:
             json.dump(self.done, f, indent=1)
@@ -118,15 +123,6 @@ def together(need, room):
     return groups
 
 
-def free_ram():
-    """bytes of main memory that a new program can have; None where the system doesn't say"""
-    try:
-        with open("/proc/meminfo", encoding="utf-8") as f:
-            return int(re.search(r"MemAvailable:\s+(\d+) kB", f.read())[1]) * 1024
-    except (OSError, TypeError):
-        return None
-
-
 def same_words(sweep, now):
     """tests on other words, of another model or with another importance matrix say nothing about these: they go. now: {text: what its tests hang on}"""
     p, scores = os.path.join(sweep, "words.json"), os.path.join(sweep, "sweep.tsv")
@@ -174,8 +170,8 @@ def get_model(model, work):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", model):
         raise SystemExit(f"wicktrim: no folder {model}")
     from huggingface_hub import snapshot_download
-    return snapshot_download(model, local_dir=os.path.join(work, "model"),
-                             allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja", "*.tiktoken", "LICENSE*"])
+    return net.again(lambda: snapshot_download(model, local_dir=os.path.join(work, "model"),
+                                               allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja", "*.tiktoken", "LICENSE*"]), "the model's download")
 
 
 def fits(bytes_, mem, ram=None):
@@ -183,14 +179,14 @@ def fits(bytes_, mem, ram=None):
     return sum(mem) >= 1.25 * bytes_ if mem else ram is None or ram >= 2.5 * bytes_
 
 
-def ram():
-    try:
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    except (ValueError, OSError, AttributeError):
-        return None
+def fits_exact(bytes_, mem):
+    """is there room for a 32-bit copy, twice the size of the 16-bit one, and work beside it in every lot of cards that reads?"""
+    return bool(at_once := lots(bytes_, mem)) and all(sum(mem[int(i)] for i in lot.split(",")) >= 2.5 * bytes_ + 2e9 for lot in at_once)
 
 
 def make(a, say=print, tell=None):
+    limit_of_time = Limit(getattr(a, "max_hours", None), getattr(a, "price", None))
+    limit_of_time.watch()
     out, work = os.path.abspath(a.out), os.path.join(os.path.abspath(a.out), "work")
     os.makedirs(work, exist_ok=True)
     W = lambda *p: os.path.join(work, *p)
@@ -204,7 +200,7 @@ def make(a, say=print, tell=None):
     if prompts:
         ll["llama-server"]
     ctx, chunks, (tctx, tchunks), (_, pchunks) = 2048, 128, JUDGE, PROBE
-    step, jobs = Steps(work, say, tell), os.cpu_count() or 4
+    step, jobs = Steps(work, say, tell), cores()
     tell_all, warnings = step.tell, []
 
     def warn(what):
@@ -217,6 +213,8 @@ def make(a, say=print, tell=None):
     step.tell(steps=steps(False))
 
     # the model
+    if not os.path.isdir((step.done.get("get the model") or {}).get("result") or ""):   # saved work that was carried to another machine without the model
+        step.done.pop("get the model", None)
     hf = step("get the model", [a.model], [], lambda: get_model(a.model, work))
     mem, size = cards(), weight_bytes(hf)
     if not size:
@@ -225,26 +223,28 @@ def make(a, say=print, tell=None):
     if sees and (gone := ll.eyes_missing()):
         raise SystemExit(f"wicktrim: this model can see, so its picture reader has to be tested too. {gone}")
     step.tell(steps=steps(sees))
+    # all that has to be downloaded comes first: a line that is down for good ends the run here, and not after hours
+    kinds = text.every(a.text or W("text"))
+    asked = pictures.every(a.text or W("text")) if sees else {}
     if a.beat_eye and not sees:
         raise SystemExit("wicktrim: --beat-eye, but this model's config names no part that looks at pictures")
     if not fits(size, mem, ram()):
         raise SystemExit(f"wicktrim: this model is {size / 1e9:.0f} GB and the statistics need about {size * (1.25 if mem else 2.5) / 1e9:.0f} GB of "
                          f"{'graphics' if mem else 'main'} memory; this computer has {(sum(mem) if mem else ram()) / 1e9:.0f} GB. Use a smaller model or a bigger computer.")
-    free = shutil.disk_usage(work).free
-    if free < 7 * size and not step.done:
-        warn(f"a run needs about {7 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
+    if not step.done and not disk.takes(work, COPIES * size):
+        warn(f"a run needs about {COPIES * size / 1e9:.0f} GB of free disk, and there is less in {work}")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
-    # on a processor llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do. So there the
-    # full model is read from a 32-bit copy. A graphics card multiplies in 32 bits either way
+    # llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do (0.00005 to 0.00008 on Qwen3 0.6B).
+    # So the full model is read from a 32-bit copy. On cards too small for that, the 16-bit file is multiplied in 32 bits (Llama.env)
     ref, frame = W("full.gguf"), W("q8.gguf")
-    exact = ref if mem else W("full-32.gguf")
+    exact = ref if mem and not fits_exact(size, mem) else W("full-32.gguf")
     eye, exact_eye = (W("eye.gguf"), W("eye-32.gguf")) if sees else (None, None)   # the picture reader is a file of its own: llama.cpp calls it mmproj
     stock_eye = W("eye-q8.gguf") if sees else None   # goes with llama.cpp's own files: nearly as good as 16 bits at half the size, so the harder one to beat
     pair = lambda f, e: os.path.getsize(f) + (os.path.getsize(e) if sees else 0)   # what a file weighs: the model and its picture reader
 
     def convert():
         first, once = W("converted.gguf"), False
-        for to, kind in [(ref, "bf16"), (exact, "f32")][:1 if mem else 2]:
+        for to, kind in [(ref, "bf16"), (exact, "f32")][:1 if exact == ref else 2]:
             core.run([sys.executable, ll.converter, hf, "--outtype", kind, "--outfile", first], W("logs", f"convert-{kind}.log"), ll.env())
             once = core.python("gguf_mix.py", [first, to, "--one-output"], W("logs", "one-output.log"), ll.env(), ok=(0, 4)) == 0
             if not once:
@@ -259,6 +259,9 @@ def make(a, say=print, tell=None):
     step("convert to GGUF", ["one output"] + ["picture reader"] * sees, [ref, exact] + [eye, exact_eye] * sees, convert)
     if sees:
         say(f"  this model can see. Its picture reader ({os.path.getsize(eye) / 1e9:.2f} GB in 16 bits) is tested and planned too, and sizes are of both files together")
+    if a.beat and getattr(a, "found_near", None):   # looked up, not named by you: one that turns out to be another model is left out and doesn't end the run
+        a.beat = only_of(tensors(ref), a.beat, say)
+        want, limit = (None, to_beat(a.beat)) if a.beat else parse_size(a.found_near)
     if a.beat:
         say(f"size: that of {', '.join(map(os.path.basename, a.beat))}, {limit / 1e9:.3g} GB")
         for f in a.beat:
@@ -274,8 +277,6 @@ def make(a, say=print, tell=None):
     step("8-bit copy", [], [frame] + [stock_eye] * sees, eighth)
 
     # the text
-    kinds = text.every(a.text or W("text"))
-    asked = pictures.every(a.text or W("text")) if sees else {}
     looks = lambda n: W("looks", n + ".looks")
     read, spans, held, cut = W("read.txt"), W("read.spans.json"), W("held-back.json"), lambda n: W("words", n + ".words")
     made_by = [sha256(core.script(x))[:12] for x in ("part_sweep.cpp", "part_sweep.py", "part_read.py", "words.py")]   # a newer WickTrim builds its own reader and prices; finished tests are kept
@@ -303,9 +304,10 @@ def make(a, say=print, tell=None):
                 turn = None
         return turn
 
+    if not os.path.isfile(reader):   # not a step's output: work that was carried to another machine may come without it
+        part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader, *["--pictures"] * sees)
+
     def make_text():
-        if not os.path.isfile(reader):
-            part("build", "--llama", ll.root, "--bin", os.path.dirname(ll["llama-perplexity"]), "--out", reader, *["--pictures"] * sees)
         shutil.rmtree(W("words"), ignore_errors=True)
         turn, all_of = chat_turn(), []
         for n in prose:
@@ -411,12 +413,15 @@ def make(a, say=print, tell=None):
     odds = {n: 4 * vocab * int(words.load(f)[1].sum()) for n, f in parted.items()}   # bytes of the full model's odds, a number a word of its vocabulary
 
     def read_arms(arms, to, log, step_name, fast=False, on_pictures=False):
-        told = [0]
+        told, rounds_left = [0], [0]
         eyes = ["--mmproj", exact_eye, "--eye-imatrix", eye_im, "--pictures", f"{EYE}={looks('parts')}"]
 
         def look():
             done, of, left = sweep_progress(W("logs", log))
             if of:
+                if step_name == "test every part at every size" and not log.startswith("sweep-agree") and (what := limit_of_time.forecast(done, left, rounds_left[0], left * of / max(1, of - done))):
+                    say("  " + what)
+                    tell_all(step=step_name, note=what)
                 tell_all(step=step_name, note=f"{done:,} of {of:,} tests, about {hours(left)} left")
                 if done * 10 // of > told[0]:
                     told[0] = done * 10 // of
@@ -432,11 +437,11 @@ def make(a, say=print, tell=None):
             return core.run(spread([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), *texts_in]),
                             W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
         # the reader also needs the odds of a whole piece, twice, and, without a card, the model. A third stays free for the rest
-        free, longest = free_ram(), max(words.load(f)[0].shape[1] for f in parted.values())
-        room = float("inf") if free is None else 0.67 * free / max(1, len(at_once)) - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
+        spare, longest = free_memory(), max(words.load(f)[0].shape[1] for f in parted.values())
+        room = float("inf") if spare is None else 0.67 * spare / max(1, len(at_once)) - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
         groups, logs = [[EYE]] if on_pictures else together(odds, room), []
         while groups:   # scores are kept by test and text, so each round adds its own
-            names, told[0] = groups[0], 0
+            names, told[0], rounds_left[0] = groups[0], 0, len(groups) - 1
             if len(names) < len(parted) and names != [EYE]:
                 say(f"  memory for {len(names)} of the {len(parted)} texts at a time. Now: {', '.join(names)}")
             try:
@@ -503,6 +508,8 @@ def make(a, say=print, tell=None):
         part("arms", *given, "--config", os.path.join(hf, "config.json"), *(["--eye", eye, "--eye-imatrix", eye_im] if sees else []), "--texts", *parted)
         arms, scores, name = os.path.join(sweep, "text-arms.tsv"), os.path.join(sweep, "sweep.tsv"), "test every part at every size"
         by = sha256(ref) + sha256(im)   # the importance matrix steers how a part is squeezed
+        if mem:   # tests read on a card before it was told to multiply in 32 bits are a little too high
+            by += "32-bit file" if exact != ref else "16-bit file in 32 bits"
         same_words(sweep, {**{n: sha256(f) + by for n, f in parted.items()}, **({EYE: sha256(looks("parts")) + by + sha256(eye) + sha256(eye_im)} if sees else {})})
         fast = quickly(arms, scores, name)
         if not fast:
@@ -616,6 +623,12 @@ def make(a, say=print, tell=None):
     gate = Gate(W("gate"), W("logs"), ll)
 
     def do_gate():
+        # the full model's odds on one text at a time, and for the try-out of the rounding a full-size file and a small one beside them
+        disk.clear(work)
+        need = disk.odds([cut(n + "-test") for n in kinds], vocab) + os.path.getsize(ref) + os.path.getsize(plan)
+        if not disk.takes(work, need):
+            raise SystemExit(f"wicktrim: the check of the plan needs {need / 1e9:.0f} GB of free disk, and there is less in {work}. Everything measured so far is kept. "
+                             "Make room or take a bigger volume, and run this again: it goes on from here")
         texts = {"seen": {"read": read, **{"sweep-" + n: t["valid"] for n, t in kinds.items()}}, "judge": {n: t["test"] for n, t in kinds.items()}, "words": {n: cut(n + "-test") for n in kinds}}
         if "yours" in parted:
             texts["seen"]["yours"] = W("yours.json")
@@ -696,7 +709,7 @@ def sweep_progress(log):
         return 0, 0, 0
     with open(log, "rb") as f:
         f.seek(max(0, os.path.getsize(log) - 4096))
-        m = re.findall(r"part_sweep: (\d+)/(\d+) .*about (\d+) min left", f.read().decode("utf-8", "replace"))
+        m = re.findall(r"part_(?:sweep|read): (\d+)/(\d+) .*about (\d+) min left", f.read().decode("utf-8", "replace"))
     return tuple(map(int, m[-1])) if m else (0, 0, 0)
 
 
@@ -714,6 +727,9 @@ def to_beat(paths, eyes=None):
     """the size of the files to beat: the smallest one's, and the others must be the same within 1%. eyes: their picture readers, which count too"""
     if eyes and len(eyes) != len(paths):
         raise SystemExit("wicktrim: --beat-eye wants one picture reader (mmproj) for each file to beat, in the same order")
+    names = [os.path.basename(p) for p in paths]
+    if twice := [n for n in names if names.count(n) > 1]:
+        raise SystemExit(f"wicktrim: two files to beat are both named {twice[0]}. Give one of them another name, or only one of them would be tested")
     sizes = [one_to_beat(p) + (one_to_beat(e) if eyes else 0) for p, e in zip(paths, eyes or paths, strict=True)]
     if max(sizes) > 1.01 * min(sizes):
         raise SystemExit(f"wicktrim: the files to beat are not the same size ({min(sizes) / 1e6:.0f} to {max(sizes) / 1e6:.0f} MB). Name files within 1% of each other: a win over another size says nothing")
@@ -735,6 +751,17 @@ def not_of(ours, theirs, layer=r"blk\.\d+\."):
         return f"{bad[0]} has another shape"
     if lost := [n for n in layers if n not in theirs]:
         return f"it has no {lost[0]}" if len(lost) > len(layers) / 10 else None
+
+
+def only_of(ours, files, say):
+    """the files that are of this model"""
+    good = []
+    for f in files:
+        if why := not_of(ours, tensors(f)):
+            say(f"  {f} is left out, it is not a file of this model: {why}")
+        else:
+            good.append(f)
+    return good
 
 
 def price_table(path):

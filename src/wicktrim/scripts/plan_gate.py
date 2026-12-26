@@ -32,6 +32,7 @@ sys.path.insert(0, HERE)
 import keep_rule  # noqa: E402
 import part_sweep  # noqa: E402
 import words  # noqa: E402
+from cores import cores  # noqa: E402
 
 NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
 # the types iq_round.py works on
@@ -196,7 +197,7 @@ class Tools:
         exe, base, log = program(self.bin, "llama-perplexity"), os.path.join(d, "base.kld"), os.path.join(d, f"kld-{name}.log")
         if not os.path.isfile(base):
             if cut:
-                do([self.reader, "--ref", self.exact, "--words", f"text={cut}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), self.env)
+                do([self.reader, "--ref", self.exact, "--words", f"text={cut}", "--base", base + ".part", "--threads", cores()], os.path.join(d, "base.log"), self.env)
             else:
                 do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(base + ".part", base)
@@ -217,7 +218,7 @@ class Tools:
         """one file, with its own picture reader, on questions about pictures"""
         os.makedirs(d, exist_ok=True)
         odds, one, log = os.path.join(d, "base.kld"), os.path.join(d, f"look-{name}.tsv"), os.path.join(d, f"look-{name}.log")
-        go = [self.reader, "--pictures", f"{part_sweep.PICTURES}={looks}", "--threads", os.cpu_count() or 4]
+        go = [self.reader, "--pictures", f"{part_sweep.PICTURES}={looks}", "--threads", cores()]
         if not os.path.isfile(odds):
             do([*go, "--ref", self.exact, "--mmproj", self.eye, "--keep-odds", odds + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(odds + ".part", odds)
@@ -242,7 +243,8 @@ class Tools:
                     continue
                 os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
                 sys.exit(f"plan_gate: no score for {name} on {t}, see {d}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
-            words.make_room(os.path.join(d, "base.kld"))
+            if os.path.isfile(base := os.path.join(d, "base.kld")):  # 5 to 20 GB, and the next text needs the room. A volume's limit doesn't show in the system's count of free bytes
+                os.remove(base)
         for name, s in out.items():
             say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in s.items()))
         return out
@@ -495,7 +497,7 @@ def main():
     r.add_argument("--seen-pictures", nargs="*", default=[], help="all of them that were priced or calibrated on")
     r.add_argument("--read-ref", help="the same full model in 32 bits, for --reader on a processor")
     r.add_argument("--seen-text", nargs="+", required=True, metavar="NAME=FILE", help="every text that was priced, planned, calibrated or rounded on")
-    r.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    r.add_argument("--threads", type=int, default=cores())
     r.add_argument("--extra", default="", help="more llama-quantize options, e.g. '--output-tensor-type q5_k'")
     r.add_argument("--chunks", type=int, default=32)
     r.add_argument("--ctx", type=int, default=2048)
