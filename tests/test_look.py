@@ -131,9 +131,9 @@ def test_the_size_is_that_of_others_files_of_the_same_type():
 def test_a_run_that_goes_on_has_the_same_rivals(tmp_path):
     def fetch(url, token=None):
         return json.dumps([{"path": "M-IQ4_XS.gguf", "size": 562500000}, {"path": "mmproj.gguf", "size": 562500000}] if "/tree/" in url else [{"id": "a/M-GGUF", "downloads": 3}, {"id": "a/M-WickTrim-GGUF"}]).encode()
-    took = lambda r, n, to: (r, n)
-    assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=fetch, download=took, say=lambda *_: None) == [("a/M-GGUF", "M-IQ4_XS.gguf")]
-    assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=None, download=took, say=lambda *_: None) == [("a/M-GGUF", "M-IQ4_XS.gguf")]
+    took = lambda r, n, to: (os.makedirs(to, exist_ok=True), open(os.path.join(to, n), "w").close(), os.path.join(to, n))[2]
+    assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=fetch, download=took, say=lambda *_: None) == [str(tmp_path / "rivals" / "a--M-GGUF" / "a--M-IQ4_XS.gguf")]
+    assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=None, download=took, say=lambda *_: None) == [str(tmp_path / "rivals" / "a--M-GGUF" / "a--M-IQ4_XS.gguf")]
 
 
 def test_files_that_are_found_go_in_as_if_they_were_named(monkeypatch, tmp_path):
@@ -143,6 +143,14 @@ def test_files_that_are_found_go_in_as_if_they_were_named(monkeypatch, tmp_path)
     got = []
     cli.main(["make", "o/M", "--out", str(tmp_path), "--beat", "find"]), cli.main(["make", "o/M", "--out", str(tmp_path), "--beat", "find", "--size", "3"])
     assert got == [(None, ["4.gguf"]), (None, ["3.gguf"])]
+
+
+def test_files_of_one_name_are_refused(tmp_path):
+    F = [tmp_path / d / "M.gguf" for d in "ab"]
+    for f in F:
+        f.parent.mkdir(), f.write_bytes(b"GGUF")
+    with pytest.raises(SystemExit, match="both named M.gguf"):
+        make.to_beat([str(f) for f in F])
 
 
 def test_a_found_file_of_another_model_is_left_out(monkeypatch):

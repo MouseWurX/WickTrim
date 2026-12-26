@@ -724,6 +724,9 @@ def to_beat(paths, eyes=None):
     """the size of the files to beat: the smallest one's, and the others must be the same within 1%. eyes: their picture readers, which count too"""
     if eyes and len(eyes) != len(paths):
         raise SystemExit("wicktrim: --beat-eye wants one picture reader (mmproj) for each file to beat, in the same order")
+    names = [os.path.basename(p) for p in paths]
+    if twice := [n for n in names if names.count(n) > 1]:
+        raise SystemExit(f"wicktrim: two files to beat are both named {twice[0]}. Give one of them another name, or only one of them would be tested")
     sizes = [one_to_beat(p) + (one_to_beat(e) if eyes else 0) for p, e in zip(paths, eyes or paths, strict=True)]
     if max(sizes) > 1.01 * min(sizes):
         raise SystemExit(f"wicktrim: the files to beat are not the same size ({min(sizes) / 1e6:.0f} to {max(sizes) / 1e6:.0f} MB). Name files within 1% of each other: a win over another size says nothing")

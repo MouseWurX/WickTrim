@@ -3,6 +3,7 @@ own checks of model and size still decide."""
 import json
 import os
 import re
+import shutil
 import urllib.parse
 
 from .look import HUB, get
@@ -83,4 +84,15 @@ def find(model, size, weights, work, token=None, fetch=get, say=print, download=
     if download is None:
         from huggingface_hub import hf_hub_download
         download = lambda r, n, to: hf_hub_download(r, n, local_dir=to, token=token)
-    return [download(r, n, os.path.join(work, "rivals", r.replace("/", "--"))) for r, n in picked]
+    return [with_maker(download(r, n, os.path.join(work, "rivals", r.replace("/", "--"))), r.split("/")[0]) for r, n in picked]
+
+
+def with_maker(path, maker):
+    """the same file under a name with its maker in it: many makers call theirs the same, and reports and checks go by the name"""
+    to = os.path.join(os.path.dirname(path), f"{maker}--{os.path.basename(path)}")
+    if not os.path.isfile(to):
+        try:
+            os.link(path, to)
+        except OSError:   # a network drive may have no links
+            shutil.copyfile(path, to)
+    return to
