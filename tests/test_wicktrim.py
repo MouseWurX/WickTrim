@@ -303,10 +303,12 @@ def test_gguf_input_is_refused(tmp_path):
         make.get_model("x.gguf", str(tmp_path))
 
 
-def test_command_line_needs_a_size(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["make", "a/b", "--out", "x"])
-    assert "--size" in capsys.readouterr().err
+def test_a_size_is_optional_but_not_two(capsys, monkeypatch):
+    from wicktrim import look
+    monkeypatch.setattr(look, "model", lambda *_: {"weights": 6e8})
+    monkeypatch.setattr(cli, "run", lambda a, info: 0)
+    assert cli.main(["make", "a/b", "--out", "x"]) == 0
+    assert "size: 4 bits, picked for you" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         cli.main(["make", "a/b", "--out", "x", "--size", "3", "--beat", "y.gguf"])
     assert "not both" in capsys.readouterr().err
