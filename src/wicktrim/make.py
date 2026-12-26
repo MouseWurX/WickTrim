@@ -10,7 +10,7 @@ import sys
 import time
 from math import prod
 
-from . import core, measure, pictures, report, text
+from . import core, measure, net, pictures, report, text
 from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
@@ -167,8 +167,8 @@ def get_model(model, work):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", model):
         raise SystemExit(f"wicktrim: no folder {model}")
     from huggingface_hub import snapshot_download
-    return snapshot_download(model, local_dir=os.path.join(work, "model"),
-                             allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja", "*.tiktoken", "LICENSE*"])
+    return net.again(lambda: snapshot_download(model, local_dir=os.path.join(work, "model"),
+                                               allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja", "*.tiktoken", "LICENSE*"]), "the model's download")
 
 
 def fits(bytes_, mem, ram=None):
@@ -213,6 +213,9 @@ def make(a, say=print, tell=None):
     if sees and (gone := ll.eyes_missing()):
         raise SystemExit(f"wicktrim: this model can see, so its picture reader has to be tested too. {gone}")
     step.tell(steps=steps(sees))
+    # all that has to be downloaded comes first: a line that is down for good ends the run here, and not after hours
+    kinds = text.every(a.text or W("text"))
+    asked = pictures.every(a.text or W("text")) if sees else {}
     if a.beat_eye and not sees:
         raise SystemExit("wicktrim: --beat-eye, but this model's config names no part that looks at pictures")
     if not fits(size, mem, ram()):
@@ -265,8 +268,6 @@ def make(a, say=print, tell=None):
     step("8-bit copy", [], [frame] + [stock_eye] * sees, eighth)
 
     # the text
-    kinds = text.every(a.text or W("text"))
-    asked = pictures.every(a.text or W("text")) if sees else {}
     looks = lambda n: W("looks", n + ".looks")
     read, spans, held, cut = W("read.txt"), W("read.spans.json"), W("held-back.json"), lambda n: W("words", n + ".words")
     made_by = [sha256(core.script(x))[:12] for x in ("part_sweep.cpp", "part_sweep.py", "part_read.py", "words.py")]   # a newer WickTrim builds its own reader and prices; finished tests are kept

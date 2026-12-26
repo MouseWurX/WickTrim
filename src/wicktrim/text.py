@@ -11,7 +11,7 @@ import time
 import urllib.request
 import zipfile
 
-from . import core
+from . import core, net
 from .scripts.part_sweep import TEXTS
 
 WIKI = "https://huggingface.co/datasets/ggml-org/ci/resolve/main/wikitext-2-raw-v1.zip"
@@ -83,7 +83,9 @@ def wikitext(folder):
         os.makedirs(folder, exist_ok=True)
         z = os.path.join(folder, "wikitext-2.zip")
         try:
-            urllib.request.urlretrieve(WIKI, z)
+            b = net.read(WIKI)
+            with open(z, "wb") as f:
+                f.write(b)
         except OSError as e:
             raise SystemExit(f"wicktrim: could not download the test text ({e}). Put wiki-train.txt, wiki-valid.txt and wiki-test.txt in {folder}, or try again online.")
         with zipfile.ZipFile(z) as f:
@@ -113,8 +115,7 @@ def from_zip(data, files):
 
 
 def download(url):
-    with urllib.request.urlopen(url) as r:
-        return r.read()
+    return net.read(url)
 
 
 def once(folder, name, make, ends="txt"):
@@ -208,8 +209,7 @@ class Far(io.RawIOBase):
         n = self.size - self.at if n is None or n < 0 else min(n, self.size - self.at)
         if n <= 0:
             return b""
-        with urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-{self.at + n - 1}"})) as r:
-            b = r.read(n)
+        b = net.read(self.url, (self.at, self.at + n - 1))
         self.at += len(b)
         return b
 

@@ -4,11 +4,11 @@ import json
 import os
 import re
 import subprocess
-import time
+import sys
 import urllib.error
-import urllib.request
 from math import prod
 
+from . import net
 from .scripts.part_sweep import KEPT, LOOKS, NEEDS_IM, PICTURES, SIGHT, TEXTS, TYPES, fits as row_fits
 
 HUB = "https://huggingface.co"
@@ -25,17 +25,7 @@ class Cant(SystemExit):
 
 def get(url, token=None, part=None):
     """a small file, or the bytes `part` (first, last) of a big one"""
-    head = {"User-Agent": "wicktrim", **({"Authorization": f"Bearer {token}"} if token else {}), **({"Range": f"bytes={part[0]}-{part[1]}"} if part else {})}
-    for wait in (5, 20, 60, None):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=head), timeout=60) as r:
-                if part and r.status != 206:
-                    raise OSError(f"{url} doesn't answer with a part of the file")
-                return r.read()
-        except urllib.error.HTTPError as e:   # too many visitors, or a fault on their side: it passes
-            if e.code not in (429, 500, 502, 503, 504) or wait is None:
-                raise
-            time.sleep(wait)
+    return net.read(url, part, token, say=lambda x: print(x, file=sys.stderr))
 
 
 def header(read):

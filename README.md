@@ -125,10 +125,10 @@ You rent on your own account. We never see your account or your keys. The first 
 | Where | How |
 |---|---|
 | Hugging Face Jobs | from any computer with the `hf` program: `hf jobs run --flavor t4-small --timeout 12h --secrets HF_TOKEN pytorch/pytorch:2.14.1-cuda12.6-cudnn9-devel bash -c "curl -fsSL https://raw.githubusercontent.com/MouseWurX/WickTrim/main/start.sh \| bash -s -- Qwen/Qwen3-0.6B --save yourname/my-model"`. It ends by itself. It keeps nothing, so `--save` is needed, and a job that hits its time limit starts from zero |
-| RunPod | a PyTorch pod with a volume. Paste the line in its terminal |
+| RunPod | a PyTorch pod with a volume of 50 GB or more at `/workspace`. Paste the line in its terminal. Without a volume it stops at once, because your file would be lost |
 | Vast.ai | a `pytorch/pytorch` image ending in `-devel`. Paste the line in its terminal or as the on-start script |
 
-When it is done, the script switches a RunPod or Vast.ai machine off, unless the file would be lost by that. `--stay-on` leaves it running. A machine that is switched off still costs a little for its disk: delete it once you have your file.
+When it is done, the script switches a RunPod or Vast.ai machine off, also after a run that failed. It leaves it on only if a finished file would be lost, and says so. `--stay-on` leaves it running. A machine that is switched off still costs a little for its disk: delete it once you have your file.
 
 It looks for up to three files of about the same size from other makers on Hugging Face, and yours has to beat them. `--beat` names your own choice.
 

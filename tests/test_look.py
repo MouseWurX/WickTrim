@@ -191,12 +191,17 @@ def start(tmp_path, *args, code=0, **env):
         rc = env.get("LOOK_CODE", 0) if t == "python3" else 1 if t == "mountpoint" else 0
         (b / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\ncase "$*" in *wicktrim*) exit {rc};; esac\nexit {1 if t == "mountpoint" else 0}\n')
         (b / t).chmod(0o755)
+    (tmp_path / "fails").write_text("x\n" * env.pop("FAILS", 0))
+    (b / "git").write_text(f'''#!/bin/sh
+echo "git $*" >>"{tmp_path}/calls"
+case "$*" in *fetch*) if [ -s "{tmp_path}/fails" ]; then sed -i 1d "{tmp_path}/fails"; exit 1; fi;; esac
+''')
     v = home / "wicktrim" / "python" / "bin"
     v.mkdir(parents=True, exist_ok=True)
     for t in ("python", "pip", "vastai", "wicktrim"):
         (v / t).write_text(f'#!/bin/sh\necho "{t} $*" >>"{tmp_path}/calls"\nexit {code if t == "wicktrim" else 0}\n')
         (v / t).chmod(0o755)
-    e = {"PATH": f"{b}:/usr/bin:/bin", "HOME": str(home), "WICKTRIM_GRACE": "0", "WICKTRIM_FIRST_ENV": "/dev/null", **{k: str(x) for k, x in env.items()}}
+    e = {"PATH": f"{b}:/usr/bin:/bin", "HOME": str(home), "WICKTRIM_GRACE": "0", "WICKTRIM_WAIT": "0", "WICKTRIM_FIRST_ENV": "/dev/null", **{k: str(x) for k, x in env.items()}}
     r = subprocess.run(["bash", os.path.join(HERE, "start.sh"), *args, "--folder", str(home / "wicktrim")], env=e, capture_output=True, text=True, timeout=60)
     calls = (tmp_path / "calls").read_text() if (tmp_path / "calls").exists() else ""
     return r.returncode, r.stdout + r.stderr, calls
@@ -238,10 +243,29 @@ def test_a_rented_machine_is_switched_off(tmp_path, run_code):
 @sh
 def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp_path):
     assert "stop" not in start(tmp_path, "a/b", "--stay-on", CONTAINER_ID=7, CONTAINER_API_KEY="k")[2]
+    (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", RUNPOD_POD_ID="p")
-    assert "careful" in said and "NOT switching" in said and "pod stop" not in calls
+    assert code == 1 and "no volume" in said and "wicktrim make" not in calls and "pod stop p" in calls   # before anything is paid for
+    (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", RUNPOD_POD_ID="p")
-    assert "runpodctl pod stop p" in calls
+    assert "no key of its own" in said and "runpodctl pod stop p" in calls
+    (tmp_path / "calls").unlink()
+    code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p", RUNPOD_API_KEY="k")   # it failed: nothing is there to lose
+    assert "no key" not in said and "pod stop p" in calls
+    (tmp_path / "calls").unlink()
+    done = tmp_path / "me" / "wicktrim" / "b"
+    done.mkdir(), (done / "b-WickTrim-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
+    code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p")
+    assert "NOT switching" in said and "pod stop" not in calls
+
+
+@sh
+def test_a_dropped_line_is_tried_again(tmp_path):
+    code, said, calls = start(tmp_path, "a/b", FAILS=3)
+    assert code == 0 and said.count("Trying again") == 3 and "wicktrim make" in calls
+    (tmp_path / "calls").unlink()
+    code, said, calls = start(tmp_path, "a/b", FAILS=99, CONTAINER_ID=7, CONTAINER_API_KEY="k")
+    assert code == 1 and "couldn't get WickTrim" in said and "vastai stop instance 7" in calls
 
 
 @sh

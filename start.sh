@@ -22,10 +22,25 @@ say() { echo "start: $*"; }
 # a rented machine that can't start is switched off too: it costs the same as one that works
 die() { say "$*"; [ "${RENTED:-0}" = 1 ] && RENTED=0 && switch_off; exit 1; }
 
+# a rented machine's line drops now and then: try a download again before giving up. 5 tries, about 5 minutes
+again() {
+  local wait
+  for wait in 10 30 60 180; do
+    "$@" && return 0
+    say "that didn't work. Trying again in $wait seconds"
+    sleep "${WICKTRIM_WAIT:-$wait}"
+  done
+  "$@"
+}
+
 # one commit of a repository into a folder, without its history
 fetch() {
   [ -e "$3/.git" ] || git init -q "$3" || return 1
   git -C "$3" fetch -q --depth 1 "$1" "$2" </dev/null && git -C "$3" checkout -q --force --detach FETCH_HEAD
+}
+
+get_tools() {   # $1: sudo, or nothing
+  $1 apt-get update -qq </dev/null >/dev/null && $1 env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git cmake make g++ curl ca-certificates python3 python3-venv </dev/null >/dev/null
 }
 
 tools() {
@@ -38,7 +53,7 @@ tools() {
     die "missing:$gone. Install these (Python 3.10 or newer) and paste the line again."
   fi
   say "installing$gone"
-  $root apt-get update -qq </dev/null >/dev/null && DEBIAN_FRONTEND=noninteractive $root apt-get install -y -qq git cmake make g++ curl ca-certificates python3 python3-venv </dev/null >/dev/null || die "apt-get couldn't install$gone"
+  again get_tools $root || die "apt-get couldn't install$gone"
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || die "Python 3.10 or newer is needed. Rent an image with a newer Ubuntu (22.04 or later)."
 }
 
@@ -64,7 +79,7 @@ build_llama() {
   [ "$(cat "$HOME_DIR/llama.built" 2>/dev/null)" = "$LLAMA_REF $kind" ] && return 0
   say "building llama.cpp ($kind). This takes a while, once"
   rm -f "$HOME_DIR/llama.built"
-  fetch "$LLAMA_FROM" "$LLAMA_REF" "$HOME_DIR/llama.cpp" || die "couldn't get llama.cpp"
+  again fetch "$LLAMA_FROM" "$LLAMA_REF" "$HOME_DIR/llama.cpp" || die "couldn't get llama.cpp"
   { cmake -S "$HOME_DIR/llama.cpp" -B "$HOME_DIR/llama.cpp/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF $flags &&
     cmake --build "$HOME_DIR/llama.cpp/build" --config Release -j "$jobs" --target llama-quantize llama-imatrix llama-perplexity llama-bench llama-completion llama-server mtmd; } </dev/null >"$HOME_DIR/llama-build.log" 2>&1 ||
     { tail -15 "$HOME_DIR/llama-build.log"; die "llama.cpp didn't build. The whole log is $HOME_DIR/llama-build.log"; }
@@ -77,9 +92,9 @@ python_side() {
   [ -x "$VENV/bin/python" ] || python3 -m venv $own "$VENV" || die "couldn't make a Python environment in $VENV"
   if ! "$VENV/bin/python" -c 'import torch' 2>/dev/null; then
     say "installing PyTorch"
-    if has_card; then "$VENV/bin/pip" install -q torch </dev/null; else "$VENV/bin/pip" install -q torch --index-url https://download.pytorch.org/whl/cpu </dev/null; fi || die "couldn't install PyTorch"
+    if has_card; then again "$VENV/bin/pip" install -q torch </dev/null; else again "$VENV/bin/pip" install -q torch --index-url https://download.pytorch.org/whl/cpu </dev/null; fi || die "couldn't install PyTorch"
   fi
-  "$VENV/bin/pip" install -q "$HOME_DIR/WickTrim" "$HOME_DIR/llama.cpp/gguf-py" </dev/null || die "couldn't install WickTrim"
+  again "$VENV/bin/pip" install -q "$HOME_DIR/WickTrim" "$HOME_DIR/llama.cpp/gguf-py" </dev/null || die "couldn't install WickTrim"
   if has_card && ! "$VENV/bin/python" -c 'import sys, torch; sys.exit(not torch.cuda.is_available())'; then
     die "PyTorch can't use this machine's card. Its driver may be too old for the newest PyTorch: use an image that comes with PyTorch, or a machine with a newer driver."
   fi
@@ -96,7 +111,13 @@ switch_off() {
   local where=""
   if [ -n "${RUNPOD_POD_ID:-}" ]; then where=RunPod; elif [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ]; then where=Vast.ai; else return 0; fi
   if [ "$STAY" = 1 ]; then say "this $where machine stays on, and you keep paying for it, until you stop it"; return 0; fi
-  if ! safe; then say "NOT switching this $where machine off: its files would be lost. Copy $OUT away, then stop it yourself. You pay until you do"; hold; return 0; fi
+  if ! safe; then
+    if ls "$OUT"/*-WickTrim-*.gguf >/dev/null 2>&1; then
+      say "NOT switching this $where machine off: your finished file would be lost. Copy $OUT away, then stop it yourself. YOU PAY UNTIL YOU DO"
+      hold; return 0
+    fi
+    say "no file is finished, and this machine has no volume that would keep the tests. It is switched off all the same, so that it doesn't go on costing you"
+  fi
   say "switching this $where machine off in 2 minutes. Ctrl+C keeps it on"
   sleep "${WICKTRIM_GRACE:-120}"
   if [ "$where" = RunPod ]; then
@@ -150,7 +171,13 @@ main() {
     die "a Hugging Face job keeps nothing when it ends. Add --save yourname/my-model, and --secrets HF_TOKEN before the image's name"
   fi
   [ $LOOK = 1 ] || RENTED=1
-  safe || [ $saves = 1 ] || [ $LOOK = 1 ] || say "careful: $HOME_DIR is not on this pod's volume, so the file is lost when the pod stops. Add --save yourname/my-model, or rent it with a volume"
+  if [ $LOOK = 0 ] && ! safe && [ $STAY = 0 ]; then
+    [ $saves = 1 ] || die "this pod has no volume at /workspace, so your file would be lost when it stops. Rent one with a volume of 50 GB or more, or add --save yourname/my-model. With --stay-on it runs as it is, and you stop the pod yourself"
+    say "careful: this pod has no volume at /workspace. The finished file is saved to your page, but a run that stops before that has to start over"
+  fi
+  if [ $LOOK = 0 ] && [ $STAY = 0 ] && [ -n "${RUNPOD_POD_ID:-}" ] && [ -z "${RUNPOD_API_KEY:-}" ]; then
+    say "careful: RunPod gave this pod no key of its own (RUNPOD_API_KEY), so it may not be able to switch itself off. Look at your pods page when it is done"
+  fi
   trap '' HUP   # a closed browser tab or terminal doesn't end the run
 
   tools
@@ -158,7 +185,7 @@ main() {
     read -r WICKTRIM_REF LLAMA_REF <"$OUT.began"
     say "this run goes on with the WickTrim it began with (${WICKTRIM_REF:0:7}). --update takes the newest, which may test parts again"
   fi
-  fetch "$WICKTRIM_FROM" "$WICKTRIM_REF" "$HOME_DIR/WickTrim" || die "couldn't get WickTrim"
+  again fetch "$WICKTRIM_FROM" "$WICKTRIM_REF" "$HOME_DIR/WickTrim" || die "couldn't get WickTrim"
   # before anything big: can this model work, and is this machine big enough? A run that has started already has its files on the disk
   local here=(--here "$HOME_DIR")
   [ -e "$OUT/work/steps.json" ] || [ "$LOOK" = 1 ] && here=()

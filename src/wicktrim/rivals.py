@@ -6,6 +6,7 @@ import re
 import shutil
 import urllib.parse
 
+from . import net
 from .look import HUB, get
 from .llama import parse_size
 
@@ -83,7 +84,7 @@ def find(model, size, weights, work, token=None, fetch=get, say=print, download=
     say("files to beat: " + ", ".join(f"{r}/{n}" for r, n in picked))
     if download is None:
         from huggingface_hub import hf_hub_download
-        download = lambda r, n, to: hf_hub_download(r, n, local_dir=to, token=token)
+        download = lambda r, n, to: net.again(lambda: hf_hub_download(r, n, local_dir=to, token=token), n, say)
     return [with_maker(download(r, n, os.path.join(work, "rivals", r.replace("/", "--"))), r.split("/")[0]) for r, n in picked]
 
 

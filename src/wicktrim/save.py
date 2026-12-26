@@ -3,6 +3,8 @@ the work folder goes there."""
 import os
 import re
 
+from . import net
+
 
 def place(where):
     """'NAME/REPO' or None. Checked before a long run, not after it"""
@@ -28,5 +30,5 @@ def finished(out, info):
 
 def send(where, out, info, api):
     for f in finished(out, info):
-        api.upload_file(path_or_fileobj=os.path.join(out, f), path_in_repo=f, repo_id=where, commit_message=f"WickTrim: {f}")
+        net.again(lambda f=f: api.upload_file(path_or_fileobj=os.path.join(out, f), path_in_repo=f, repo_id=where, commit_message=f"WickTrim: {f}"), f"saving {f}")
     return f"https://huggingface.co/{where}"
