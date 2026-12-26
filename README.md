@@ -109,7 +109,38 @@ These are our best files. [All the results](docs/results.md) has every number, w
 
 ## Can I make my own?
 
-Yes. You need Python 3.10 or newer, a C++ compiler with CMake, and for anything but small models an NVIDIA card.
+Yes, with one line, on a Linux machine of your own or one that you rent by the minute. On Windows, paste it inside WSL. For anything but small models it needs an NVIDIA card.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MouseWurX/WickTrim/main/start.sh | bash -s -- Qwen/Qwen3-0.6B
+```
+
+It looks at the model first and stops there if it can't work or if the machine is too small. Then it sets up what is missing, tests every part, makes the file and says where it is. The same line again goes on where a stopped run was.
+With `--look` after the model's name it only looks, which is free.
+
+### Which machine do I rent?
+
+You rent on your own account. We never see your account or your keys. The first look says how much memory and disk the model needs.
+
+| Where | How |
+|---|---|
+| Hugging Face Jobs | from any computer with the `hf` program: `hf jobs run --flavor t4-small --timeout 12h --secrets HF_TOKEN pytorch/pytorch:2.14.1-cuda12.6-cudnn9-devel bash -c "curl -fsSL https://raw.githubusercontent.com/MouseWurX/WickTrim/main/start.sh \| bash -s -- Qwen/Qwen3-0.6B --save yourname/my-model"`. It ends by itself. It keeps nothing, so `--save` is needed, and a job that hits its time limit starts from zero |
+| RunPod | a PyTorch pod with a volume. Paste the line in its terminal |
+| Vast.ai | a `pytorch/pytorch` image ending in `-devel`. Paste the line in its terminal or as the on-start script |
+
+When it is done, the script switches a RunPod or Vast.ai machine off, unless the file would be lost by that. `--stay-on` leaves it running. A machine that is switched off still costs a little for its disk: delete it once you have your file.
+
+It looks for up to three files of about the same size from other makers on Hugging Face, and yours has to beat them. `--beat` names your own choice.
+
+`--max-hours 5` sets a limit. Once the first real tests are timed, the run says how long the rest of them will take, and stops there if it is over the limit. Add `--price 0.40`, what the machine costs an hour, to see it in dollars. `--save yourname/my-model` copies the
+finished file to a private Hugging Face page of yours; it needs your token in `HF_TOKEN`.
+
+> [!IMPORTANT]
+> This start script is new. It has been tried from a bare Linux container on a tiny model, on a processor. A rented machine and a graphics card are unproven in our lab, as we have yet to test.
+
+### Setting it up by hand
+
+You need Python 3.10 or newer and a C++ compiler with CMake.
 
 ```bash
 # 1. WickTrim
@@ -178,10 +209,12 @@ through a finished file.
 | `wicktrim check` | says what this computer is missing, and how big a model fits |
 | `wicktrim make MODEL --size SIZE --out FOLDER` | makes the file and its report. `MODEL` is a Hugging Face name or a folder with the original weights |
 | `wicktrim make MODEL --beat FILE.gguf --out FOLDER` | the same, at the size of another maker's file, which yours has to beat |
+| `wicktrim make MODEL --beat find --out FOLDER` | looks for up to three files to beat on Hugging Face, near `--size`, one from each maker |
 | `wicktrim make MODEL --beat FILE.gguf --beat-eye MMPROJ.gguf --out FOLDER` | the same for a model that can see. The size is that of both files, and you get two: the model and its `mmproj` picture reader |
+| `wicktrim look MODEL` | says what a run would need, from the first bytes of the model's files. Free |
 | `wicktrim compare FULL.gguf A.gguf B.gguf` | measures how close any GGUF files are to the full model |
 
-`--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). With a file size, WickTrim matches the biggest llama.cpp
+`--size` takes bits (`2`, `3`, `4`, `5`, `6`), a file size (`14GB`) or a llama.cpp type (`IQ3_XXS`). Without a size you get 4 bits, or about 14 GB if 4 bits would not fit a 16 GB card. With a file size, WickTrim matches the biggest llama.cpp
 recipe that stays under it. Give the same command again to carry on a stopped run.
 Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-train.txt`, `wiki-valid.txt`, `wiki-test.txt`, the same three for `code`, `medicine`, `science` and `math`, and `tools-train.json`, `long-train.json` and so on. A model that can see also needs 24 photos there. A run with a connection leaves everything in `work/text`.
 

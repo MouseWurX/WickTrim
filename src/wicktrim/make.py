@@ -11,6 +11,7 @@ import time
 from math import prod
 
 from . import core, measure, pictures, report, text
+from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
 from .scripts.bits_pick import clean_ladder
@@ -183,6 +184,8 @@ def ram():
 
 
 def make(a, say=print, tell=None):
+    limit_of_time = Limit(getattr(a, "max_hours", None), getattr(a, "price", None))
+    limit_of_time.watch()
     out, work = os.path.abspath(a.out), os.path.join(os.path.abspath(a.out), "work")
     os.makedirs(work, exist_ok=True)
     W = lambda *p: os.path.join(work, *p)
@@ -251,6 +254,9 @@ def make(a, say=print, tell=None):
     step("convert to GGUF", ["one output"] + ["picture reader"] * sees, [ref, exact] + [eye, exact_eye] * sees, convert)
     if sees:
         say(f"  this model can see. Its picture reader ({os.path.getsize(eye) / 1e9:.2f} GB in 16 bits) is tested and planned too, and sizes are of both files together")
+    if a.beat and getattr(a, "found_near", None):   # looked up, not named by you: one that turns out to be another model is left out and doesn't end the run
+        a.beat = only_of(tensors(ref), a.beat, say)
+        want, limit = (None, to_beat(a.beat)) if a.beat else parse_size(a.found_near)
     if a.beat:
         say(f"size: that of {', '.join(map(os.path.basename, a.beat))}, {limit / 1e9:.3g} GB")
         for f in a.beat:
@@ -400,12 +406,15 @@ def make(a, say=print, tell=None):
     odds = {n: 4 * vocab * int(words.load(f)[1].sum()) for n, f in parted.items()}   # bytes of the full model's odds, a number a word of its vocabulary
 
     def read_arms(arms, to, log, step_name, fast=False, on_pictures=False):
-        told = [0]
+        told, rounds_left = [0], [0]
         eyes = ["--mmproj", exact_eye, "--eye-imatrix", eye_im, "--pictures", f"{EYE}={looks('parts')}"]
 
         def look():
             done, of, left = sweep_progress(W("logs", log))
             if of:
+                if step_name == "test every part at every size" and not log.startswith("sweep-agree") and (what := limit_of_time.forecast(done, left, rounds_left[0], left * of / max(1, of - done))):
+                    say("  " + what)
+                    tell_all(step=step_name, note=what)
                 tell_all(step=step_name, note=f"{done:,} of {of:,} tests, about {hours(left)} left")
                 if done * 10 // of > told[0]:
                     told[0] = done * 10 // of
@@ -418,7 +427,7 @@ def make(a, say=print, tell=None):
         room = float("inf") if free is None else 0.67 * free - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
         groups, logs = [[EYE]] if on_pictures else together(odds, room), []
         while groups:   # scores are kept by test and text, so each round adds its own
-            names, told[0] = groups[0], 0
+            names, told[0], rounds_left[0] = groups[0], 0, len(groups) - 1
             if len(names) < len(parted) and names != [EYE]:
                 say(f"  memory for {len(names)} of the {len(parted)} texts at a time. Now: {', '.join(names)}")
             try:
@@ -713,6 +722,17 @@ def not_of(ours, theirs, layer=r"blk\.\d+\."):
         return f"{bad[0]} has another shape"
     if lost := [n for n in layers if n not in theirs]:
         return f"it has no {lost[0]}" if len(lost) > len(layers) / 10 else None
+
+
+def only_of(ours, files, say):
+    """the files that are of this model"""
+    good = []
+    for f in files:
+        if why := not_of(ours, tensors(f)):
+            say(f"  {f} is left out, it is not a file of this model: {why}")
+        else:
+            good.append(f)
+    return good
 
 
 def price_table(path):
