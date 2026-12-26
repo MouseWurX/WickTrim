@@ -1,6 +1,6 @@
 # Dory2.0 4B, 25 to 26 December 2026
 
-What is behind [our three Dory2.0 files](https://huggingface.co/MouseWurX/Wicked-Dory2.0-4B-Nvidia-GGUF). What it showed is in [study 53](../../docs/studies.md#53-dory20-every-part-tested-at-every-size).
+What is behind [our three Dory2.0 files](https://huggingface.co/MouseWurX/Wicked-Dory2.0-4B-GGUF). What it showed is in [study 53](../../docs/studies.md#53-dory20-every-part-tested-at-every-size).
 
 | File | What it holds |
 |---|---|
