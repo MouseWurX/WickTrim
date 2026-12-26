@@ -701,11 +701,20 @@ int main(int argc, char ** argv) {
         aside.threads = threads; aside.cache = cache; if (!imatrix.empty()) aside.im = std::make_unique<file>(imatrix);
         h.own = &aside; h.start();
     }
+    // From one arm to the next only the weights that differ are written: an up/down test (a whole plan with one matrix moved) then costs what a test of one
+    // part does. What the arm before had squeezed and this one doesn't name goes back to full first
+    std::map<std::string, std::string> in;
+    auto become = [&](const std::vector<item> & items) {
+        std::map<std::string, std::string> to; for (auto & i : items) to[i.tensor] = i.from;
+        for (auto & w : in) if (!to.count(w.first)) src.move(have[w.first], w.first, "");
+        for (auto & w : to) { auto was = in.find(w.first); if (was == in.end() || was->second != w.second) src.move(have[w.first], w.first, w.second); }
+        in.swap(to);
+    };
     t0 = now(); double idle = 0;
     for (size_t k = 0; k < h.todo.size(); k++) {
         const arm & a = *h.todo[k]; const double s = now();
         if (h.own) idle += h.wait(k);
-        for (auto & i : a.items) src.move(have[i.tensor], i.tensor, i.from);
+        become(a.items);
 #ifdef PICTURES
         if (!a.seen.empty()) eyes->test(a.seen);
 #endif
@@ -713,10 +722,10 @@ int main(int argc, char ** argv) {
 #ifdef PICTURES
         if (!a.seen.empty()) eyes->back();
 #endif
-        for (auto & i : a.items) src.move(have[i.tensor], i.tensor, "");
         if (h.own) h.finished(k);
         printf("part_sweep: %zu/%zu %s:%s (%.1f s, %.1f of them reading text), about %.0f min left\n", k + 1, h.todo.size(), a.name.c_str(), l.c_str(), now() - s, s2 - s1, (now() - t0) / (k + 1) * (h.todo.size() - k - 1) / 60); fflush(stdout);
     }
+    become({});
     // and at the end the full weights must be back
     { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the full weights did not come back: throw this sweep away"); }
     fclose(o); fclose(op); printf("part_sweep: done, %zu arms in %.0f s, %.0f of them waiting for squeezed weights\n", h.todo.size(), now() - t0, idle);
