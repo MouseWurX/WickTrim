@@ -424,6 +424,18 @@ def test_how_far_the_tests_are(tmp_path):
     assert make.sweep_progress(str(f)) == (0, 0, 0)
     f.write_text("part_sweep: 80/110 one|a|Q4_K: wiki 0.1 (15.7 s, 14.9 of them reading text), about 8 min left\npart_sweep: 81/110 one|b|Q4_K: wiki 0.1 (1 s, 1 of them reading text), about 95 min left\n")
     assert make.sweep_progress(str(f)) == (81, 110, 95) and make.hours(95) == "1 h 35 min"
+    f.write_text("part_read: 12/110 one|a|Q4_K: wiki 0.1 code 0.2 (1.5 s, 1.4 of them reading text), about 3 min left\n")
+    assert make.sweep_progress(str(f)) == (12, 110, 3)      # the fast reader's, or its hours are not told and not held to --max-hours
+
+
+def test_a_card_reads_the_full_model_in_32_bits(tmp_path):
+    from wicktrim.llama import Llama
+    gb = 10**9
+    assert make.fits_exact(1.5 * gb, [24 * gb]) and not make.fits_exact(9 * gb, [24 * gb])
+    assert make.fits_exact(9 * gb, [48 * gb, 48 * gb]) and not make.fits_exact(20 * gb, [24 * gb] * 3)
+    ll = Llama(str(tmp_path))
+    assert ll.env("llama-perplexity")["GGML_CUDA_CUBLAS_COMPUTE_TYPE"] == ll.env()["GGML_CUDA_CUBLAS_COMPUTE_TYPE"] == "f32"
+    assert "GGML_CUDA_CUBLAS_COMPUTE_TYPE" not in ll.env("llama-bench")
 
 
 def test_the_program_has_no_way_past_the_checks(capsys):

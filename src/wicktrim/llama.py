@@ -56,6 +56,8 @@ class Llama:
     def env(self, tool="llama-quantize"):
         """the variables a llama.cpp tool or one of our scripts needs"""
         e = {"PYTHONPATH": os.pathsep.join(x for x in (self.gguf_py, os.environ.get("PYTHONPATH", "")) if x), "PYTHONUTF8": "1"}
+        if tool != "llama-bench":   # a card is to multiply full weights in 32 bits, not in the 16 bits of the file. The speed test runs as everybody runs it
+            e["GGML_CUDA_CUBLAS_COMPUTE_TYPE"] = "f32"
         d = os.path.dirname(self.tools.get(tool) or "")
         if d and os.name != "nt":
             e["LD_LIBRARY_PATH"] = os.pathsep.join(x for x in (d, os.environ.get("LD_LIBRARY_PATH", "")) if x)

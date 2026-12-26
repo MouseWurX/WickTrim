@@ -176,6 +176,11 @@ def fits(bytes_, mem, ram=None):
     return sum(mem) >= 1.25 * bytes_ if mem else ram is None or ram >= 2.5 * bytes_
 
 
+def fits_exact(bytes_, mem):
+    """is there room for a 32-bit copy, twice the size of the 16-bit one, and work beside it in every lot of cards that reads?"""
+    return bool(at_once := lots(bytes_, mem)) and all(sum(mem[int(i)] for i in lot.split(",")) >= 2.5 * bytes_ + 2e9 for lot in at_once)
+
+
 def make(a, say=print, tell=None):
     limit_of_time = Limit(getattr(a, "max_hours", None), getattr(a, "price", None))
     limit_of_time.watch()
@@ -225,17 +230,17 @@ def make(a, say=print, tell=None):
     if on_disk < 7 * size and not step.done:
         warn(f"a run needs about {7 * size / 1e9:.0f} GB of free disk, and this one has {on_disk / 1e9:.0f} GB")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
-    # on a processor llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do. So there the
-    # full model is read from a 32-bit copy. A graphics card multiplies in 32 bits either way
+    # llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do (0.00005 to 0.00008 on Qwen3 0.6B).
+    # So the full model is read from a 32-bit copy. On cards too small for that, the 16-bit file is multiplied in 32 bits (Llama.env)
     ref, frame = W("full.gguf"), W("q8.gguf")
-    exact = ref if mem else W("full-32.gguf")
+    exact = ref if mem and not fits_exact(size, mem) else W("full-32.gguf")
     eye, exact_eye = (W("eye.gguf"), W("eye-32.gguf")) if sees else (None, None)   # the picture reader is a file of its own: llama.cpp calls it mmproj
     stock_eye = W("eye-q8.gguf") if sees else None   # goes with llama.cpp's own files: nearly as good as 16 bits at half the size, so the harder one to beat
     pair = lambda f, e: os.path.getsize(f) + (os.path.getsize(e) if sees else 0)   # what a file weighs: the model and its picture reader
 
     def convert():
         first, once = W("converted.gguf"), False
-        for to, kind in [(ref, "bf16"), (exact, "f32")][:1 if mem else 2]:
+        for to, kind in [(ref, "bf16"), (exact, "f32")][:1 if exact == ref else 2]:
             core.run([sys.executable, ll.converter, hf, "--outtype", kind, "--outfile", first], W("logs", f"convert-{kind}.log"), ll.env())
             once = core.python("gguf_mix.py", [first, to, "--one-output"], W("logs", "one-output.log"), ll.env(), ok=(0, 4)) == 0
             if not once:
@@ -498,6 +503,8 @@ def make(a, say=print, tell=None):
         part("arms", *given, "--config", os.path.join(hf, "config.json"), *(["--eye", eye, "--eye-imatrix", eye_im] if sees else []), "--texts", *parted)
         arms, scores, name = os.path.join(sweep, "text-arms.tsv"), os.path.join(sweep, "sweep.tsv"), "test every part at every size"
         by = sha256(ref) + sha256(im)   # the importance matrix steers how a part is squeezed
+        if mem:   # tests read on a card before it was told to multiply in 32 bits are a little too high
+            by += "32-bit file" if exact != ref else "16-bit file in 32 bits"
         same_words(sweep, {**{n: sha256(f) + by for n, f in parted.items()}, **({EYE: sha256(looks("parts")) + by + sha256(eye) + sha256(eye_im)} if sees else {})})
         fast = quickly(arms, scores, name)
         if not fast:
@@ -691,7 +698,7 @@ def sweep_progress(log):
         return 0, 0, 0
     with open(log, "rb") as f:
         f.seek(max(0, os.path.getsize(log) - 4096))
-        m = re.findall(r"part_sweep: (\d+)/(\d+) .*about (\d+) min left", f.read().decode("utf-8", "replace"))
+        m = re.findall(r"part_(?:sweep|read): (\d+)/(\d+) .*about (\d+) min left", f.read().decode("utf-8", "replace"))
     return tuple(map(int, m[-1])) if m else (0, 0, 0)
 
 

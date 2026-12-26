@@ -118,8 +118,10 @@ switch_off() {
     fi
     say "no file is finished, and this machine has no volume that would keep the tests. It is switched off all the same, so that it doesn't go on costing you"
   fi
-  say "switching this $where machine off in 2 minutes. Ctrl+C keeps it on"
-  sleep "${WICKTRIM_GRACE:-120}"
+  local wait=${WICKTRIM_GRACE:-120}
+  say "switching this $where machine off in $((wait / 60)) minutes. Ctrl+C keeps it on"
+  sleep "$wait"
+  say "switching off now"
   if [ "$where" = RunPod ]; then
     runpodctl pod stop "$RUNPOD_POD_ID" || runpodctl stop pod "$RUNPOD_POD_ID" ||
       curl -fsS -X POST "https://api.runpod.io/v2/pods/$RUNPOD_POD_ID/action" -H "Authorization: Bearer ${RUNPOD_API_KEY:-}" -H "Content-Type: application/json" -d '{"action":"stop"}'
