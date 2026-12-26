@@ -116,7 +116,7 @@ drift per byte until the budget is spent, and then tries swaps. The budget is th
 another maker's file of its size. Three checks, in this order:
 
 1. The tests are counted again from the files. One missing, or one plan entry at a size that was not tested, and the run stops.
-2. With ordinary rounding, the plan must win against each rival's finished file, the file itself, at the same size (within 1%). It has to win clearly overall and may not be worse on any text ([the rule](#the-rule-for-winning)).
+2. With ordinary rounding, the plan must win against each rival's finished file, the file itself, at the same size. The plan's file may be at most 1% bigger; it may be smaller, which gets it no help. It has to win clearly overall and may not be worse on any text ([the rule](#the-rule-for-winning)).
 3. Our rounding, on three layers alone, must take off at least 2% on every text. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script

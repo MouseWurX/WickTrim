@@ -12,8 +12,8 @@ calculated prices came out 2 to 4 times worse than another maker's. Three checks
 
  1 parts. part_sweep.py counts, from the model's own file and the raw scores, that every part was tested alone at every size, that the prices are
    what those tests measured, and that this plan names every matrix at a size it was tested at. One missing test stops it.
- 2 plan. The plan, with llama.cpp's ordinary rounding, must win against every rival's real, finished file: clearly overall, and not worse on ANY judge text (keep_rule.py). The files must be the
-   same size, within 1%. The judge texts must be code and something that is not code (one text's name has `code` in it), which nothing was
+ 2 plan. The plan, with llama.cpp's ordinary rounding, must win against every rival's real, finished file: clearly overall, and not worse on ANY judge text (keep_rule.py). The plan's file may
+   be at most 1% bigger than a rival's. It may be smaller by any amount: that gets it no help, it has to win all the same. The judge texts must be code and something that is not code (one text's name has `code` in it), which nothing was
    planned, priced or rounded on: name everything that was with --seen-text, and it refuses texts that share passages.
    For a model that can see, a file is the model and its picture reader together: both count for the size, and there is one more judge text, questions about
    pictures that nothing was planned on.
@@ -39,7 +39,7 @@ ROUNDS = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "I
 STOP = 3
 # what it takes to beat a rival's file is in keep_rule.py. None of these is a setting
 GAIN = 0.02  # how much the rounding must take off on three layers, on every text
-SAME = 0.01  # the same size
+SAME = 0.01  # how much bigger than a rival's file ours may be. Smaller is always fair: it has to win all the same
 SHARED = 0.01  # passages a judge text may have in common with a text that was planned on: a licence header, no more
 WORDS = 65536  # word pieces scored a text, at least
 
@@ -275,12 +275,16 @@ def won(d):
     j, why, good = d.get("judge", {}), [], bool(d.get("judge", {}).get("rivals"))
     for n, r in j.get("rivals", {}).items():
         x, lines = beats(j["ours"], r["scores"])
-        same = abs(j["bytes"] / r["bytes"] - 1) <= SAME
-        why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: not the same size"])
+        same = not too_big(j["bytes"], r["bytes"])
+        why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: over 1% bigger"])
         good &= x and same
     if x := lost_texts(j.get("ours", {}), d.get("sweep")):
         good, why = False, why + [f"it was not judged on {x}"]
     return good, why or ["the plan was never held against a rival's real file"]
+
+
+def too_big(ours, theirs):
+    return ours / theirs - 1 > SAME
 
 
 def lost_texts(names, sweep=None):
@@ -359,8 +363,11 @@ def cmd_run(a):
     size = lambda n, f: os.path.getsize(f) + (os.path.getsize(a.eyes[n]) if eye else 0)   # the model and its picture reader
     j = {"bytes": size("PLAN", ours), "rivals": {n: {"bytes": size(n, f)} for n, f in rivals.items()}}
     judge = {**judge, **({part_sweep.PICTURES: a.judge_pictures} if eye else {})}
-    if x := [n for n, r in j["rivals"].items() if abs(j["bytes"] / r["bytes"] - 1) > SAME]:
-        g.stop("size", [f"{n} is {j['rivals'][n]['bytes'] / 1e9:.3f} GB, ours {j['bytes'] / 1e9:.3f}" for n in x], "plan at the rival's size: a win over another size says nothing")
+    if x := [n for n, r in j["rivals"].items() if too_big(j["bytes"], r["bytes"])]:
+        g.stop("size", [f"{n} is {j['rivals'][n]['bytes'] / 1e9:.3f} GB, ours {j['bytes'] / 1e9:.3f}" for n in x], "plan at the rival's size: a win with a bigger file says nothing")
+    for n, r in j["rivals"].items():
+        if j["bytes"] / r["bytes"] - 1 < -SAME:
+            say(f"  our file is {1 - j['bytes'] / r['bytes']:.1%} smaller than {n}. It gets no help for that")
     s = tool.score("judge", judge, {"PLAN": ours, **rivals})
     j["ours"] = s["PLAN"]
     for n in rivals:
