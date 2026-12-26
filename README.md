@@ -18,6 +18,8 @@ WickTrim makes a language model small enough to run at home. You pick the model 
 different from the original's. On our tests, at most sizes we've tried, WickTrim keeps them closer to the original than llama.cpp's standard way of shrinking does. The result
 is a plain GGUF file that runs in any app built on llama.cpp that supports the model and the file's types.
 
+> **Tried it? Please tell us how it went.** We're desperate for feedback, good or bad. [Here's how to reach us and how to help](#can-i-help).
+
 ## How much closer?
 
 **Error** is how far the small model strays from the full one when it picks its next word. Lower is better, and 0 would be a perfect copy.
@@ -272,6 +274,15 @@ We did score every finished file. No file you can download comes from a run that
 - **Nobody outside has repeated a result yet**, as far as we know. You could be the first.
 
 [All the limits](docs/limits.md)
+
+## Can I help?
+
+Yes, please. **We're desperate for feedback**, and we can only be as good as the community behind us. You don't need to write code: a result from your own computer, won or lost, is the most useful thing you can send.
+
+- **Tell us how it went:** [open an issue](https://github.com/MouseWurX/WickTrim/issues/new), or start a discussion on the Hugging Face page of the model you used ([all our models](https://huggingface.co/MouseWurX)). Say which file, card and app you used.
+- **Reach me directly:** I'm MouseWurX on both [GitHub](https://github.com/MouseWurX) and [Hugging Face](https://huggingface.co/MouseWurX). Tag @MouseWurX in any issue or discussion.
+- **Send a change:** [CONTRIBUTING.md](CONTRIBUTING.md) has the steps. Ideas and clearer wording count too.
+- **Find your way around, with or without an AI model:** [method to code](docs/method-to-code.md) names the function behind each step, and the table at the bottom of this page says what each folder holds.
 
 ## What else do you make?
 
