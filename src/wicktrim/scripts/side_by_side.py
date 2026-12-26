@@ -287,6 +287,10 @@ def cmd_run(a, cmd):
     if len(kinds) > 1:
         stop(f"these cards are not all of one kind: {', '.join(sorted(kinds))}. Their scores can't be compared")
     now = made(cmd, kinds.pop())
+    # finished files that a test takes weights from: they may stand elsewhere on another computer, but must be the same
+    for f in sorted({l.rstrip("\r\n").split("\t")[2] for L in all_arms.values() for l in L} - {""}):
+        if not f.startswith("@"):
+            now["options"].append(["finished file", sha(f)])
     os.makedirs(side, exist_ok=True)
     have = rows_of(a.out) if os.path.isfile(a.out) else {}
     was = load(a.out)
@@ -386,10 +390,10 @@ def cmd_join(a):
             stop(f"{p} was read with {x}. Nothing was joined")
         first = first or m
         rows = rows_of(p)
-        if not all((c, t) in rows for c in list(arms)[:CONTROLS] for t in texts_of([x for o in m["options"] for x in (o[0], o[1] or "")])):
+        if not all((c, t) in rows for c in list(arms)[:CONTROLS] for t in texts_of([x for o in m["options"] for x in (o[0], o[1] or "") if o[0].startswith("--")])):
             stop(f"{p} lacks the first {CONTROLS} tests, which every share has to read")
         take_in(have, rows, arms, p, True)
-    texts = texts_of([x for o in first["options"] for x in (o[0], o[1] or "")])
+    texts = texts_of([x for o in first["options"] for x in (o[0], o[1] or "") if o[0].startswith("--")])
     whole(a.out, have, list(arms), texts)
     keep(a.out, have)
     write(a.out + ".made.json", json.dumps(first))

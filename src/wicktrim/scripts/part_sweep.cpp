@@ -814,6 +814,7 @@ int main(int argc, char ** argv) {
     helper h; shop aside(ref);
     for (auto & a : arms) for (auto & t : texts) if (!done.count(a.name + "\t" + t.name)) { h.todo.push_back(&a); break; }
     if (!cache.empty()) {
+        for (auto & p : files) aside.files[p] = std::make_unique<file>(p);   // a plan can take weights from a finished file. Its own: two threads can't read through one
         aside.threads = threads; aside.cache = cache; if (!imatrix.empty()) aside.im = std::make_unique<file>(imatrix);
         h.own = &aside; h.have = &have; h.room_for = hold >= 0 ? (size_t) (hold * 1e9) : free_memory() / 2; h.start();
     }

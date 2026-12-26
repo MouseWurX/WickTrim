@@ -97,6 +97,17 @@ def test_several_computers_and_what_may_not_be_joined(d):
     assert "another kind of card" in join(d, "s1.tsv", "s2.tsv", "s3.tsv")[1]
 
 
+def test_a_finished_file_counts_by_what_is_in_it(d):
+    def arms(name, what):
+        (d / name).write_text(what)
+        (d / "arms.tsv").write_text("".join(f"plan{i}\tw{i}\t{d / name}\n" for i in range(5)))
+    for k, (name, what) in enumerate((("a.gguf", "one"), ("elsewhere.gguf", "one"), ("b.gguf", "two")), 1):
+        arms(name, what)
+        assert read(d, f"s{k}.tsv", "--readers", "1", "--share", f"{min(k, 2)}/2")[0] == 0
+    assert join(d, "s1.tsv", "s2.tsv")[0] == 0
+    assert "another finished file" in join(d, "s1.tsv", "s3.tsv")[1]
+
+
 def test_time_and_cost():
     T = {n: (h, x) for n, h, x in sbs.costs(1000, 3.6, 2.0, 0, 30)}
     assert T[1] == (1.5, 3.0) and abs(T[10][0] - 0.602) < 1e-9 and abs(T[10][1] - 12.04) < 1e-9
