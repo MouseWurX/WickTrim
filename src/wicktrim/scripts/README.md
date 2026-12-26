@@ -12,6 +12,7 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Sweep | `part_sweep.py`, `part_read.py`, `part_sweep.cpp` | the full GGUF, its importance matrix, the cut texts | the measured cost of every part alone at every size, a count of what is tested, and prices; or a stop |
 | Plan | `plain_plan.py` | the complete sweep and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
 | Gate | `plan_gate.py` | the sweep, the plan, the rivals' finished files, text nothing was planned on | leave to round, or a stop before the expensive part |
+| Win or lose | `keep_rule.py` | two files' drift on each text | the one rule: it wins clearly overall and is not worse on any text. The gate and the report ask it |
 | Round | `iq_round.py` | the gate's folder, the full GGUF, the planned GGUF, the statistics | the same file with better codes |
 
 `bits_pick.py` (spending the bytes) and `wick_mask.py` (which words count) are used by these.
@@ -27,6 +28,8 @@ Our large runs ([`runs/`](../../../runs/README.md)) use these as well:
 | `wick-kld-answers.sh`, `wick_kld_answers.py` | the same, on the model's own answers only |
 | `hess_imatrix.py` | an importance matrix for llama.cpp from statistics already read, without reading the text again |
 | `gguf_mix.py` | swaps parts between files |
+| `rival_gguf.py` | reads a finished GGUF a matrix at a time, from disk or a link, without fetching the whole file |
+| `write_gguf.py` | writes a GGUF from finished matrices, one at a time, without ever making the full-size file. Same bytes as llama-quantize: checked on a 0.6 GB stand-in of Hy4.1 flash with four types (llama.cpp d5805a31), identical once `--file-type` names the type it was asked for |
 | `goal_chats.py`, `ultra_jobs.py`, `calib_text.py` | has the model answer jobs, and turns the chats into a text with its own words marked |
 | `hess_rehearse.py`, `hf_verify.py` | before a paid run: will it fit and how long will it take; is the download whole |
 | `ll_parse_special.sh` | makes our engine's measuring tools read chat markers |

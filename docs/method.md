@@ -23,8 +23,8 @@ for, so the model reads text once and records both sides for every weight matrix
 H_{in} = \mathbb{E}\,[x x^\top] \qquad\qquad H_{out} = \mathbb{E}\,[g g^\top]
 ```
 
-Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, only the words the model wrote itself
-count: not the prompt, and not the chat template. The paper calls this the Masked Job Fisher.
+Here $`g`$ is the gradient, at the layer's output, of the model's own next-word loss. With your own prompts, $`H_{out}`$ skips the words the model only
+reads: the prompt and the chat template. Plain text is mixed in and counted in full, and $`H_{in}`$ counts every word. The paper calls this the Masked Job Fisher.
 
 **One output layer.** Some models are published with their word embeddings twice, once as the output layer. The file then holds them once, as llama.cpp allows.
 
@@ -56,7 +56,7 @@ start. Before the rest is run, its first eight tests are done over in llama.cpp 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone.
 
-**The plan has to win on every text,** and the lowest sum can lose one of them while it is far ahead on the rest. So each rival's layout is read as a whole model first, on the words the parts were tested on. If the plan isn't foretold to
+**The plan may not lose on any text,** and the lowest sum can lose one of them while it is far ahead on the rest. So each rival's layout is read as a whole model first, on the words the parts were tested on. If the plan isn't foretold to
 drift at least 10% less than the closest rival on every text, the texts where it leads least get more weight and it plans again, up to 40 times, and the plan with the best worst text is kept. This only steers the plan. Whether it wins is still
 measured afterwards, on other text, against the rivals' finished files. A rival with a type we don't test can't be read this way; the program says so and
 goes by the others.
@@ -87,6 +87,24 @@ its parts foretold, on any text, the run stops.
 > On Glimmer that ranked layers wrongly by up to 702 times. On Dory2 one stretch of layers was priced 100 to 300 times too high, and eight files came out worse than another maker's.
 > All the files on our model pages up to that day were planned that way, with corrections. None of them had every part tested.
 
+**What was squeezed for real for each published file.** The check on a few layers came in after Glimmer's first plan failed, so not every file had it:
+
+| Files | Squeezed for real before the plan |
+|---|---|
+| Qwen 4, all eight | nothing |
+| Glimmer 15.26, 16.94 and 19.81 GB | 6 of 52 layers, one at a time |
+| Glimmer 10.67, 11.50 and 14.10 GB | the same 6 layers, and 12 groups of matrices |
+| Cascade 14.31 GB, and the 15.19, 16.00 and 17.00 GB mixes | all 23 expert layers, one at a time. How space is split inside a layer is calculated |
+| Cascade 17.98, 18.90 and 22.57 GB | no plan: every expert has one type |
+| NemoChonk 29.83, 33.99 and 45.92 GB | 8 of 28 expert layers |
+| NemoChonk 27.32 GB | the same 8 for its experts, and the other parts in groups |
+| NemoChonk 39.99 GB | no plan: every expert has one type |
+
+None of these runs squeezed every part, and Qwen 4's prices were calculated on its Uncensored version. [Studies 49 to 52](studies.md#49-the-program-start-to-finish-on-a-whole-small-model) show what that is worth on small models.
+
+About half of the text behind those prices was job chats and half wikitext-2. A chat is partly prompt, so most of the words that counted were Wikipedia text, not job replies. For NemoChonk we kept only the diagonal of $`H_{out}`$, because the full
+matrices were too big.
+
 Tried in full on Qwen3 0.6B on a processor, before the shorter versions were removed: 13 mixed plans in the range one would ship (KL divergence 0.02 to 0.7) came out within 23% of what was foretold, none in the wrong order.
 Squeezed far harder (half the model at 2 bits, 1.2 to 1.8) they were up to 1.7 times off, because damage then multiplies. At the size of llama.cpp's own IQ3_XXS, on unseen text, the plan scored 0.24 (wiki)
 and 0.21 (code) against 0.73 and 0.77. That is one small model. A full-size model is unproven in our lab, as we have yet to test.
@@ -98,7 +116,7 @@ drift per byte until the budget is spent, and then tries swaps. The budget is th
 another maker's file of its size. Three checks, in this order:
 
 1. The tests are counted again from the files. One missing, or one plan entry at a size that was not tested, and the run stops.
-2. With ordinary rounding, the plan must drift at least 2% less than each rival's finished file, the file itself, at the same size (within 1%), on each of the seven texts, and on pictures if the model can see.
+2. With ordinary rounding, the plan must win against each rival's finished file, the file itself, at the same size (within 1%). It has to win clearly overall and may not be worse on any text ([the rule](#the-rule-for-winning)).
 3. Our rounding, on three layers alone, must take off at least 2% on every text. If it doesn't, the file keeps ordinary rounding.
 
 If 1 or 2 fails, nothing is rounded, and there is no option to go on. The rounding script asks the gate itself. The judging texts are ones that no plan, price or rounding has read, and the script
@@ -107,6 +125,10 @@ refuses them if more than 1% of their passages are also in one that was.
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
 
+This is a search for a better rounding, not proof of the best one. It lowers the error on the inputs each matrix sees, which is not the same as the model's own drift: on one Glimmer file it helped code and hurt Wikipedia
+([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). It is not weighted by jobs. For our large models it read wikitext-2's train part and our own source code. NemoChonk's also read the text behind the prices, and
+the newest Glimmer files read code in 14 languages.
+
 At 2 and 3 bits this rounding leaves each row a little too short. [`stretch.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/glimmer-two/stretch.py) can put some or all of that length back by changing only the scales. It helped our 10.67 and 11.50 GB Glimmer files and
 harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so it is not part of the program. Always score a file both ways.
 
@@ -114,11 +136,22 @@ harmed others ([study 47](studies.md#47-rows-stretched-back-to-full-length)), so
 
 | The report says | When |
 |---|---|
-| better | closer than every other file it met, by more than the error of the test, on at least one kind of text and further on none |
+| better | against every other file it met, it wins clearly overall and is worse on no text, by [the same rule](#the-rule-for-winning) as the gate |
 | slower | the same, but it writes at under 90% of another file's speed |
 | tie | no clear difference: use the llama.cpp file |
-| worse | another file is closer on one of the texts: use that one |
+| worse | another file is closer on one of the texts by more than the noise, or overall: use that one |
 | broken | it fails a simple question the full model answers |
+
+## The rule for winning
+
+One definition ([`keep_rule.py`](../src/wicktrim/scripts/keep_rule.py)), used by the gate and by the report:
+
+- On each text, take our drift as a share of the other file's. *Overall* is the geometric mean of those shares, so every text counts the same, and 10% better on one cancels 10% worse on another. Pictures are one more text if the model can see.
+- **Clearly overall** means at least 2% less drift, and more than twice the noise of that overall number.
+- **Not worse on any text** means that we may be behind there by no more than twice the noise of that text, and never by more than 2%, however noisy it is.
+- The noise comes from the differences piece by piece when both files' pieces were kept. When only a mean and an error are left, it comes from both errors together, which is larger.
+
+Until noon on 25 December 2026 a plan had to be 2% ahead on every single text. No score on all seven texts of a full-size file had been made when this changed.
 
 ## How it relates to other work
 

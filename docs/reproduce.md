@@ -11,6 +11,8 @@ got, whether it agrees or not.
 
 ## 1. The published plans
 
+A plan follows from its prices, which doesn't show that the prices are right: those were calculated, and [only partly checked](method.md) by squeezing parts for real.
+
 Our published files were planned from calculated prices, before we tested every part alone at every size. On 25 December 2026 we removed the scripts that
 rebuilt those plans, because nothing here should be able to make a plan that way. What they read and what came out is still here: the price tables in
 [`runs/prices/`](../runs/prices), and each file's type list, linked in [the table of runs](../runs/README.md). To compare a list with a published file, run
@@ -78,11 +80,11 @@ against a BF16 file you converted from the original weights.
 
 - **The prices of the four large models.** They come from text that is partly private: our own tuning jobs, answered by the model itself. The jobs are 52
   questions from a tuning split of a private test set, Bob's mail, office and repository exercises, and requests the model wrote for itself, mixed with
-  public tasks from [UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal) and wikitext-2. We keep the jobs private so that the test set they belong to stays useful. You can make
+  public tasks from [UltraTerminal](https://huggingface.co/datasets/harness-hub/UltraTerminal) and wikitext-2. About half of the text is wikitext-2, counted in full, so most of the words behind the prices are Wikipedia text and not job replies. We keep the jobs private so that the test set they belong to stays useful. You can make
   prices of your own with `wicktrim make --prompts`, but they will not equal ours.
 - **What that means for scores.** None of the 163 questions we judge finished models on was used for the prices, but some tuning questions are of
   the same kind with other numbers. The KL divergences here are measured on wikitext-2's test part and on the source code of our engine. The prices
-  and the rounding never read either.
+  and the rounding never read either, but some choices leaned on their scores, as the next points say.
 - **The Glimmer plans did lean on the Wikipedia test text.** Their prices were put on the scale of six single layers, and those were scored on wikitext-2's test part
   ([script](https://github.com/MouseWurX/WickTrim/blob/6044aa6caa4fff6b1f5c5a91e0bf0a3cd95b69ae/runs/glimmer-layer-check/glimprobe.sh)). On fresh text our first 3-bit file did fall further behind the
   best rival ([study 34](studies.md#34-two-files-on-fresh-text)). The plans of the 10.67, 11.50 and 14.10 GB files used total scores on both the Wikipedia test text and the code text, so go by their fresh scores. We also chose between versions of those three by the fresh scores, and how far to stretch the first two ([study 48](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch)). NemoChonk's prices were put on the scale of eight layers scored on the Wikipedia test text and on the code text, so go by its fresh scores.
@@ -90,8 +92,8 @@ against a BF16 file you converted from the original weights.
   paragraph with the test part. The 14.31 GB plan used nothing from the test part. The three mixed files (15.19, 16.00 and 17.00 GB) used four numbers from it, the finished files'
   own scores, to weigh one type against another ([`casplan.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/runs/cascade-sizes/casplan.py)). With those files' code scores in their place, the 15.19 GB plan comes out the same, and 9 and 18 of
   the 46 weights change in the other two.
-- **The Qwen 4 prices were measured on another version.** They come from Qwen 4 35B-A3B Uncensored. The plans were then used on Qwen's own
-  weights. Its joining matrices were raised to 8 bits or more afterwards, outside the plan.
+- **The Qwen 4 prices were calculated on another version**, and never checked by squeezing single parts. They come from Qwen 4 35B-A3B Uncensored. The plans were then used on Qwen's own
+  weights. Its joining matrices were raised to 8 bits or more afterwards, outside the plan, and we chose that fix by its scores on both test texts.
 - **Half of the rounding text is our own source code.** The rounding read 24 pieces of wikitext-2's train part and 24 of [Bob](https://github.com/MouseWurX/Bob)'s source, fetched at a fixed
   commit. It is public, but it is not neutral: a model that sees a lot of code may gain more from it.
   The 14.10 GB Glimmer file and the replaced WICK-3-RT read a third text as well, C and C++ from curl and fmt ([`text3.py`](../runs/glimmer-tuned/text3.py)). The rounding of the 10.67 and 11.50 GB files read another text, 328,000 tokens of wikitext-2's train part and code in 14 languages. Their importance matrix read 393,000 tokens: wikitext-2's train part, Bob's source and

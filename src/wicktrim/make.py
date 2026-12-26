@@ -68,6 +68,11 @@ class Steps:
         return r
 
 
+def to_round(types, eye=()):
+    """has the plan anything that our rounding works on? The picture reader's parts keep ordinary rounding"""
+    return any(t in ROUNDS for n, t in types.items() if n not in eye)
+
+
 def keep_going(read, scores, say):
     """a reader that was killed, mostly for want of memory, starts again behind the tests it finished. One that finishes none is not tried again"""
     def finished():
@@ -601,7 +606,7 @@ def make(a, say=print, tell=None):
         if d.get("stopped"):
             raise Stopped(reasons(d, against))
         r = {"state": "won", "against": against, "why": [], "round": False, "round_why": ["the plan has no type this rounding works on"]}
-        if set(p["types"]) & ROUNDS:
+        if to_round(part_sweep.read_lines(tf), part_sweep.eye_of(sweep)):
             d = gate.trial(ref, hess)
             r["round"] = not d.get("stopped")
             r["round_why"] = plain(d["stopped"]["why"]) if d.get("stopped") else []
@@ -752,7 +757,7 @@ def pick_stock(size_of, limit):
         if sizes[t] <= 0.995 * limit and (best is None or sizes[t] > sizes[best]):   # room for the file's own header
             best = t
     if best is None:
-        raise SystemExit(f"wicktrim: the smallest file this model makes is about {min(sizes.values()) / 1e9:.1f} GB")
+        raise SystemExit(f"wicktrim: the smallest file this model makes is about {min(sizes.values()) / 1e9:.3g} GB")
     return best
 
 

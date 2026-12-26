@@ -1,5 +1,8 @@
 # News
 
+- **25 December 2026.** One rule for winning, in one place: a plan has to win clearly overall and may not be worse on any text. Before, it had to be 2% ahead on every single text ([the rule](method.md#the-rule-for-winning)).
+- **25 December 2026.** The program's first whole model since every part is tested: Qwen3 0.6B at 346 MB, 9,456 readings. The finished file drifts 39% less than llama.cpp's own planner's on Wikipedia and 42% less on code, and beats six files from other makers by more. It writes 10% slower than the fastest
+  of them. Two texts, one small model ([study 49](studies.md#49-the-program-start-to-finish-on-a-whole-small-model)).
 - **25 December 2026.** The planner no longer goes by the mean of the texts alone. In a trial on a tiny model its plan was 51% to 94% closer than three rivals on six texts, and lost to one of them on pictures, which it still does there ([limits](limits.md)). It now reads the rivals' layouts as whole models too and plans for a lead on every text
   ([method](method.md)).
 - **25 December 2026.** Models that can see. Their picture reader (llama.cpp's `mmproj` file) used to be left out. Now every part of it is tested at every size too, every part of the model is also tested on questions about pictures, one plan covers both files, and it has to beat the rivals' files on pictures
@@ -10,6 +13,10 @@
   and late layers are priced too far apart, or when the plan's whole model drifts much more than its parts foretold. `--beat` takes several rival files, and your own prompts count in the prices ([method](method.md)).
 - **24 December 2026.** No plan without a test of every part. The program and its scripts now squeeze every part of a model alone, at every size, before they plan, and round only a plan that has beaten the rivals' finished files of
   the same size. The calculated prices, the shorter tests, `--quick`, `--anyway` and every script that went around the tests are gone ([how it works now](method.md)). Our published files were made the old way and stay as they are.
+- **25 December 2026.** We corrected how we describe the method, here, on the model pages and in the paper. We had written that WickTrim "measures" which parts matter. For our published files it calculated that, and we checked it by really squeezing parts on three of our four large models, never all of them. Qwen 4 was calculated only.
+  The scores of the files don't change ([what each run did](method.md)).
+- **25 December 2026.** Three more studies on small models of what real tests are worth. At six sizes of Qwen3 0.6B, plans from testing the parts drift 48% to 89% less than Unsloth's files of the same size, and plans from a simple calculation 14% to 87% less ([study 50](studies.md#50-prices-from-real-tests-or-from-a-calculation)).
+  On the experts of Granite 1B our plan lost to a plain file ([study 51](studies.md#51-planned-expert-types-against-one-type-for-all)). No published file was made this way yet.
 - **24 December 2026.** The 10.67 and 11.50 GB files of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) were replaced under the same names. The new ones have the same plans with our learned rounding, scaled half-way back to length. They drift 11% to 19% less on code and are
   about level on Wikipedia. They are now the closest of their size that we've scored, though at 11.50 GB Unsloth's is level with ours on Wikipedia ([study 48](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch)). The same step does not help every model, and on Cascade it did harm ([study 47](studies.md#47-rows-stretched-back-to-full-length)).
 - **24 December 2026.** Three new files of [Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF): 10.67, 11.50 and 14.10 GB. The first two have new plans, a bigger importance matrix and llama.cpp's ordinary rounding, and are the closest of their size

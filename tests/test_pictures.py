@@ -161,3 +161,11 @@ else:
     got = measure.look(ll, "full", "full-eye", "q.looks", {"ours": ("a", "ea"), "theirs": ("b", "eb"), "old": ("c", "ec")}, str(tmp_path), "t", {"old": {"kld": 1, "pm": 0, "same_top": 1}})
     assert said.read_text().split("\n")[:2] == ["a ea", "b eb"] and len(said.read_text().split("\n")) == 3
     assert list(got) == ["ours", "theirs", "old"] and got["ours"] == {"kld": 0.5, "pm": 0.01, "same_top": 90.0}
+
+
+def test_a_plan_that_only_squeezes_the_picture_reader_is_not_rounded():
+    """it once was, and the run ended with an error right after its plan had won"""
+    types = {"blk.0.ffn_up.weight": "Q8_0", "token_embd.weight": "Q5_1", "v.blk.0.ffn_up.weight": "IQ3_XXS"}
+    assert not make.to_round(types, {"v.blk.0.ffn_up.weight"})
+    assert make.to_round({**types, "blk.0.ffn_up.weight": "Q4_K"}, {"v.blk.0.ffn_up.weight"})
+    assert make.to_round(types)   # a model that can't see has no such parts

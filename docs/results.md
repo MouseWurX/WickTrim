@@ -40,6 +40,7 @@ same weights with an importance matrix.
 | NemoChonk Nano 95B-A7B Preview | 45.92 GB (IQ3_M) | **0.016** | none of this size | see the rivals below |
 | Qwen3 0.6B, first quick run of this program | 0.35 GB (IQ3_XXS) | **0.357** | 0.770 | **broken**, fails a simple question |
 | Qwen3 0.6B, with the output head and embeddings planned | 0.35 GB (IQ3_XXS) | **0.218** | 0.770 | better, no slower |
+| Qwen3 0.6B, every part tested. Read inside a chat turn, so don't compare it with the other rows | 0.35 GB | **0.049** | 0.081 from llama.cpp's planner | closer, but slower: just under 90% of the fastest rival's speed ([study 49](studies.md#49-the-program-start-to-finish-on-a-whole-small-model)) |
 | Qwen3 0.6B, with the stop check, planned for code too | 0.35 GB (IQ3_XXS) | **0.270** | 0.801 | better than this file; slower than the one from llama.cpp's planner |
 
 llama.cpp's Qwen 4 files gain from the same small matrices too. With them, and at our files' bytes, they score 0.235, 0.087 and 0.041 at IQ3_XXS, IQ4_XS and
@@ -176,6 +177,7 @@ same with matrices made from Qwen's own weights. Seeing it in their file is how 
 | [New plans and a bigger matrix for Glimmer](studies.md#46-new-plans-and-a-bigger-importance-matrix-for-glimmer) | Can a better plan do without our rounding? | **better**, **level** | the closest files on average at 10.7 and 11.5 GB, with ordinary rounding. At 14.1 GB no better than the file we had |
 | [Rows stretched back to full length](studies.md#47-rows-stretched-back-to-full-length) | Our rounding leaves 2- and 3-bit rows short. Does putting the length back help? | **mixed** | 12% less drift on one old Glimmer file, 1% on three NemoChonk files, 4% to 37% **more** on eight Qwen 4 and Cascade files |
 | [Glimmer with our rounding and half the stretch](studies.md#48-glimmer-with-our-rounding-and-half-the-stretch) | Does our rounding help the new plans after all? | **better** | 11% and 12% less drift on average, all of it on code. Without the stretch, **worse** on Wikipedia |
+| [The program on a whole small model](studies.md#49-the-program-start-to-finish-on-a-whole-small-model) | Does the program, testing every part, beat other makers' files by itself? | **better** | 39% and 42% less drift than llama.cpp's own planner on Qwen3 0.6B at 346 MB, on two texts. 10% slower than the fastest file |
 | [Qwen 4 beside public GSQ-RCO files](studies.md#30-qwen-4-beside-public-gsq-rco-files) | And with two makers on Qwen 4? | **better**, **level** and **worse** | closer at the same size, level with ISTA DASLab's at the same room on the card, behind Xylolabs' next size on code |
 | [Four more sizes of Qwen 4](studies.md#35-four-more-sizes-of-qwen-4) | Does it hold between 2 and 4 bits? | **better** | 49% to 62% closer than llama.cpp's files, two of them slower. Xylolabs' slightly bigger files are closer on code |
 | [This program, head and embeddings planned](studies.md#25-the-program-with-the-head-and-embeddings-planned) | Do the parts outside the layers belong in the plan? | **better** | 39% closer than the first run, on a 0.6B model where they are half the file |
