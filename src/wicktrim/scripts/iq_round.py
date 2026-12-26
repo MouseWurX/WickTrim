@@ -15,7 +15,7 @@ The goal, the layer's reconstruction error, is the one GSQ minimizes (Gumbel-sof
 arXiv 2604.18556, Apache-2.0). The method is not GSQ's: GSQ learns the codes by gradient through a softmax relaxation.
 This is discrete coordinate descent on the types' own grids, and our own code.
 
-Types: IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS Q2_0 IQ4_NL MXFP4 Q5_0 Q4_K Q5_K Q6_K. Any other type is copied as it is
+Types: IQ1_S IQ1_M IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS Q2_0 IQ4_NL MXFP4 Q5_0 Q4_K Q5_K Q6_K. Any other type is copied as it is
 and listed.
 
 --damp adds a little to H_in's diagonal. The error this script reports is on the words it read, and on new words the gain
@@ -38,6 +38,11 @@ QK = 256
 # group: columns a grid entry covers; sub: columns a 4-bit scale covers; scale = d * (a + b * ls); even: an even number of
 # minus signs in every 8 columns (7 sign bits are stored, the eighth follows)
 KIND = {
+    # signed: the grid holds the values with their signs (2,048 entries, each moved up or down by 1/8), so no sign bits are searched
+    "IQ1_M": dict(group=8, sub=16, a=1.0, b=2.0, even=False, signed=True),
+    # shared: one +-1/8 shift for all 32 columns of a sub-block (IQ1_M has one for every 8), so a group's pick is held to the
+    # sub-block's half of the grid and the shift is chosen with the sub-block's scale
+    "IQ1_S": dict(group=8, sub=32, a=1.0, b=2.0, even=False, signed=True, shared=True),
     "IQ2_XXS": dict(group=8, sub=32, a=0.125, b=0.25, even=True),
     "IQ2_XS": dict(group=8, sub=16, a=0.125, b=0.25, even=True),
     "IQ2_S": dict(group=8, sub=16, a=0.125, b=0.25, even=False),
@@ -66,6 +71,8 @@ for _k in KIND.values():
     _k.setdefault("pow2", False)
     _k.setdefault("line", False)
     _k.setdefault("affine", False)
+    _k.setdefault("signed", False)
+    _k.setdefault("shared", False)
 
 
 def grid_of(kind):
@@ -82,6 +89,9 @@ def grid_of(kind):
         return np.array(quants.MXFP4.kvalues, dtype=np.float32)[:, None]
     c = getattr(quants, kind)
     c.init_grid()
+    if kind in ("IQ1_M", "IQ1_S"):
+        g = np.array(c.grid, dtype=np.float32).reshape(c.grid_shape)
+        return np.concatenate([g + c.delta, g - c.delta])
     return np.array(c.grid, dtype=np.float32).reshape(c.grid_shape)
 
 
@@ -131,8 +141,20 @@ def unpack(kind, blocks):
     u16 = lambda a: a.copy().view(np.uint16)
     u32 = lambda a: a.copy().view(np.uint32)
     nib = lambda a: np.stack([a & 15, a >> 4], -1).reshape(n, -1)
+    if kind == "IQ1_M":  # the scale's 16 bits sit in the top 4 of the four 16-bit words that hold the 3-bit sub-block scales
+        sc, qh = u16(blocks[:, 48:56]), blocks[:, 32:48]
+        d = np.zeros(n, np.uint16)
+        for k in range(4):
+            d |= (sc[:, k] >> 12) << (4 * k)
+        h = nib(qh).astype(np.int64)
+        ls = np.stack([(sc >> (3 * k)) & 7 for k in range(4)], -1).reshape(n, 16).astype(np.int64)
+        return d.view(np.float16).astype(np.float32), ls, blocks[:, :32].astype(np.int64) | (h << 8), np.zeros((n, QK), np.uint8)
     d = blocks[:, :2].copy().view(np.float16)[:, 0].astype(np.float32)
     r = blocks[:, 2:]
+    if kind == "IQ1_S":  # each 16-bit word: four 3-bit index tops, the 3-bit scale, then the shift's sign (set = -1/8)
+        qh = u16(r[:, 32:48]).astype(np.int64)
+        hi = np.stack([((qh >> (3 * k)) & 7) | ((qh >> 15) << 3) for k in range(4)], -1).reshape(n, 32)
+        return d, (qh >> 12) & 7, r[:, :32].astype(np.int64) | (hi << 8), np.zeros((n, QK), np.uint8)
     if kind == "IQ2_XXS":
         q = u32(r).reshape(n, 8, 2)
         idx = q[..., 0].copy().view(np.uint8).reshape(n, 32)
@@ -191,6 +213,19 @@ def pack(kind, d, ls, idx, neg):
     idx = idx.astype(np.uint32)
     b = lambda a: np.ascontiguousarray(a).view(np.uint8).reshape(n, -1)
     nib = lambda a: (a[:, 0::2] | (a[:, 1::2] << 4)).astype(np.uint8)
+    if kind == "IQ1_M":
+        f = d.astype(np.float16).view(np.uint16).astype(np.uint32)
+        sc = (ls.reshape(n, 4, 4) << (3 * np.arange(4, dtype=np.uint32))).sum(-1).astype(np.uint32)
+        sc |= ((f[:, None] >> (4 * np.arange(4, dtype=np.uint32))) & 15) << 12
+        return np.concatenate([(idx & 255).astype(np.uint8), nib(idx >> 8), b(sc.astype(np.uint16))], 1)
+    if kind == "IQ1_S":
+        g = idx.reshape(n, 8, 4)
+        sh = g >> 11
+        if (sh != sh[..., :1]).any():
+            raise ValueError("IQ1_S: the groups of a sub-block have different shifts")
+        qh = ((g >> 8) & 7) << (3 * np.arange(4, dtype=np.uint32))
+        qh = qh.sum(-1) | (ls << 12) | (sh[..., 0] << 15)
+        return np.concatenate([D, (idx & 255).astype(np.uint8), b(qh.astype(np.uint16))], 1)
     if KIND[kind]["even"]:
         g = neg.reshape(n, 32, 8)
         if (g.sum(-1) & 1).any():
@@ -404,7 +439,7 @@ class Mat:
             t = (
                 q - torch.linalg.solve(Hg.double(), r.double().transpose(-1, -2)).transpose(-1, -2).float()
             )  # the free optimum
-            sg = torch.where((t < 0) ^ (s < 0), -1.0, 1.0)
+            sg = torch.ones_like(t) if c["signed"] else torch.where((t < 0) ^ (s < 0), -1.0, 1.0)
             if c[
                 "even"
             ]:  # keep this group's own parity, so each 8 columns stay even: flip the cheapest sign if it's off
@@ -415,6 +450,9 @@ class Mat:
             hd = Hg.diagonal(dim1=-2, dim2=-1)[:, None]
             tt = t * sg
             cd = -2 * s * ((tt * hd) @ grid.T) + s * s * (hd @ (grid**2).T)
+            if c["shared"]:  # only the half of the grid with the sub-block's shift
+                half = (torch.arange(len(grid), device=cd.device) >> 11)[None, None]
+                cd = torch.where(half != (self.idx[..., g] >> 11)[..., None], torch.full_like(cd, float("inf")), cd)
             k = cd.topk(min(short, len(grid)), largest=False).indices  # [B, N, short]
             x = grid[k] * (sg * s)[:, :, None]
             dl = x - q[:, :, None]
@@ -435,9 +473,12 @@ class Mat:
         K = self.shape[-1]
         QK = self.qk
         per = QK // c["sub"]
-        lv = c["a"] + c["b"] * torch.arange(64 if self.kind == "IQ4_XS" else 16, device=self.Q.device)
+        lv = c["a"] + c["b"] * torch.arange({"IQ4_XS": 64, "IQ1_M": 8, "IQ1_S": 8}.get(self.kind, 16), device=self.Q.device)
         for a in () if c["flat"] else self.windows(c["sub"]):
             i, b = a // c["sub"], a + c["sub"]
+            if c["shared"]:
+                self.shift(a, b, i, per, lv)
+                continue
             u = self.unit[..., a:b]
             d = self.d[..., i // per]
             uu = ((u @ self.H[:, a:b, a:b]) * u).sum(-1)
@@ -461,6 +502,39 @@ class Mat:
             self.d[..., i] = torch.where(take, nd, d)
         self.Q = self.unit * self.scale()
         self.resync()  # drop the drift of many small float32 updates
+
+    def shift(self, a, b, i, per, lv):
+        """IQ1_S: the sub-block's scale and its shared shift, chosen together (the shift moves the grid half of its groups)"""
+        G = self.c["group"]
+        g = slice(a // G, b // G)
+        q, r, Hs = self.Q[..., a:b], self.R[..., a:b], self.H[:, a:b, a:b]
+        d = self.d[..., i // per]
+        qq = ((q @ Hs) * q).sum(-1)
+        qr = (q * r).sum(-1)
+        best = torch.zeros_like(qq)
+        pick = torch.full_like(self.ls[..., i], -1)
+        flip = torch.zeros_like(pick, dtype=torch.bool)
+        for f in (False, True):
+            ix = self.idx[..., g] ^ 2048 if f else self.idx[..., g]
+            u = self.grid[ix].reshape(q.shape)
+            uu = ((u @ Hs) * u).sum(-1)
+            uq = ((u @ Hs) * q).sum(-1)
+            ur = (u * r).sum(-1)
+            s = d[..., None] * lv
+            # dl = s u - q: dl H dl + 2 dl r, with no change costing 0
+            cost = s * s * uu[..., None] - 2 * s * uq[..., None] + 2 * s * ur[..., None] + (qq - 2 * qr)[..., None]
+            m, k = cost.min(-1)
+            take = m < best - 1e-9
+            best = torch.where(take, m, best)
+            pick = torch.where(take, k, pick)
+            flip = torch.where(take, f, flip)
+        take = pick >= 0
+        ix = torch.where(flip[..., None], self.idx[..., g] ^ 2048, self.idx[..., g])
+        u = self.grid[ix].reshape(q.shape)
+        self.put(a, b, u * (d * lv[pick.clamp_min(0)])[..., None], take)
+        self.ls[..., i] = torch.where(take, pick, self.ls[..., i])
+        self.idx[..., g] = torch.where(take[..., None], ix, self.idx[..., g])
+        self.unit[..., a:b] = torch.where(take[..., None], u, self.unit[..., a:b])
 
     def raw(self):
         QK = self.qk
