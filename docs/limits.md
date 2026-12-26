@@ -54,6 +54,7 @@
   stopped and passed plans on a 0.6B model, and one plan it passed there was rounded and came out ahead. Its rounding check, on three layers, is weak: on Glimmer three layers came out 6% closer on Wikipedia with a rounding that made the whole file 19% worse there ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). A pass is no
   promise: the finished file can still lose.
 - **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none.
+- **Several cards at once** (`side_by_side.py`, and `wicktrim make` by itself where there is more than one card) has only been tried with several programs on one processor: three readers gave the scores of one, byte for byte, and three rounders the same file. With real cards it is unproven in our lab, as we have yet to test. The steps before and after the tests still use one card.
 - **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet. Our
   Qwen 4 files write at 96% to 106% of the speed of llama.cpp's on a rented A100, in single runs that can be 5% off, and our first plan for a 4-bit Glimmer file was 11% slower
   on another A100. The one we published in its place came from timing four plans on the card, which the

@@ -153,6 +153,14 @@ def cards():
     return [torch.cuda.get_device_properties(i).total_memory for i in range(torch.cuda.device_count())] if torch.cuda.is_available() else []
 
 
+def lots(size, mem):
+    """the cards in lots that each hold the whole model, as CUDA_VISIBLE_DEVICES wants them: one reader a lot. Tests don't hang on each other, so all lots read at once"""
+    for n in range(1, len(mem) + 1):
+        if all(fits(size, mem[i:i + n], None) for i in range(0, len(mem) - n + 1, n)):
+            return [",".join(map(str, range(i, i + n))) for i in range(0, len(mem) - n + 1, n)]
+    return []
+
+
 def weight_bytes(folder):
     return sum(os.path.getsize(f) for f in glob.glob(os.path.join(folder, "*.safetensors")))
 
@@ -399,6 +407,9 @@ def make(a, say=print, tell=None):
     # every part of the model, alone, at every size it can be written in. There is no shorter way: scripts/part_sweep.py counts the tests again before
     # anything is planned or rounded
     sweep, prices = W("sweep"), W("prices.tsv")
+    at_once = lots(size, mem)
+    if len(at_once) > 1:
+        say(f"  {len(at_once)} readers at once, on {len(mem)} graphics cards")
     given = ["--ref", ref, "--imatrix", im, "--dir", sweep]
     texts_in = [x for n, f in parted.items() for x in ("--words", f"{n}={f}")]
     vocab = tensors(ref)["token_embd.weight"][2][1]
@@ -419,22 +430,29 @@ def make(a, say=print, tell=None):
                 if done * 10 // of > told[0]:
                     told[0] = done * 10 // of
                     say(f"  {done:,} of {of:,} tests, about {hours(left)} left")
+        def spread(cmd):   # over all cards, if there are several
+            own = ["--arms", arms, "--out", to, "--threads", jobs]
+            if len(at_once) < 2:
+                return [*cmd, *own]
+            if os.path.isfile(to + ".made.json"):   # what the finished tests hang on is asked in same_words
+                os.remove(to + ".made.json")
+            return [sys.executable, core.script("side_by_side.py"), "run", "--cards", ";".join(at_once), *own, "--", *cmd]
         if fast:
-            return core.run([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), "--arms", arms, "--out", to,
-                             "--threads", jobs, *texts_in], W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
+            return core.run(spread([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), *texts_in]),
+                            W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
         # the reader also needs the odds of a whole piece, twice, and, without a card, the model. A third stays free for the rest
         free, longest = free_ram(), max(words.load(f)[0].shape[1] for f in parted.values())
-        room = float("inf") if free is None else 0.67 * free - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
+        room = float("inf") if free is None else 0.67 * free / max(1, len(at_once)) - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
         groups, logs = [[EYE]] if on_pictures else together(odds, room), []
         while groups:   # scores are kept by test and text, so each round adds its own
             names, told[0], rounds_left[0] = groups[0], 0, len(groups) - 1
             if len(names) < len(parted) and names != [EYE]:
                 say(f"  memory for {len(names)} of the {len(parted)} texts at a time. Now: {', '.join(names)}")
             try:
-                core.run([reader, "--ref", exact, "--arms", arms, "--out", to, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise", "--threads", jobs,
-                          *(eyes if names == [EYE] else [x for n in names for x in ("--words", f"{n}={parted[n]}")])], W("logs", log), ll.env("llama-perplexity"), look=look)
+                core.run(spread([reader, "--ref", exact, "--imatrix", im, "--cache", os.path.join(sweep, "cache"), "--noise",
+                                 *(eyes if names == [EYE] else [x for n in names for x in ("--words", f"{n}={parted[n]}")])]), W("logs", log), ll.env("llama-perplexity"), look=look)
             except core.StepFailed as e:
-                if "(exit -9)" not in str(e) or len(names) == 1:   # -9: the system stopped it, mostly for want of memory
+                if not re.search(r"\(exit -?9\)", str(e)) or len(names) == 1:   # the system stopped it, mostly for want of memory
                     raise
                 half = (len(names) + 1) // 2
                 groups[:1] = [names[:half], names[half:]]
@@ -633,7 +651,11 @@ def make(a, say=print, tell=None):
     def do_round():
         if not won["round"]:
             return {"used": False, "why": "it was not shown to help on every text (" + "; ".join(won["round_why"]) + ")"}
-        core.python("iq_round.py", ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")], W("logs", "round.log"), ll.env())
+        own = ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")]
+        if len(mem) > 1:
+            core.python("side_by_side.py", ["round", "--cards", str(len(mem)), "--", sys.executable, core.script("iq_round.py"), *own], W("logs", "round.log"), ll.env())
+        else:
+            core.python("iq_round.py", own, W("logs", "round.log"), ll.env())
         two = {"plan": plan, "rounded": rounded}
         r = {n: measure.kld(ll, exact, cut(n + "-probe"), two, work, pchunks, tctx, "probe-" + n) for n in kinds}
         if sees:

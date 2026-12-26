@@ -29,7 +29,7 @@ Where to start reading: improve() is the whole loop, Mat.codes() and Mat.scales(
 translate a type's bytes to codes and back. MatK does the same for the K types, which also have an offset.
 """
 
-import argparse, json, os, re, shutil, sys, time
+import argparse, hashlib, json, os, re, shutil, sys, time
 
 import numpy as np
 import torch
@@ -766,8 +766,51 @@ def begun(a, tmp, notes):
     return []
 
 
+def sha(*what):
+    h = hashlib.sha256()
+    for x in what:
+        if isinstance(x, str) and os.path.isfile(x):
+            with open(x, "rb") as f:
+                while b := f.read(1 << 24):
+                    h.update(b)
+        else:
+            h.update(x if isinstance(x, bytes) else str(x).encode())
+    return h.hexdigest()
+
+
+def share_of(sizes, k, n):
+    """the k-th of n shares, from 1, of {name: size}: the big ones first, each to the share that has the least"""
+    load, mine = [0] * n, set()
+    for name in sorted(sizes, key=lambda x: (-sizes[x], x)):
+        i = load.index(min(load))
+        load[i] += sizes[name]
+        if i == k - 1:
+            mine.add(name)
+    return mine
+
+
+def piece(folder, name):
+    return os.path.join(folder, name.replace("/", "_"))
+
+
+def kept(folder, name, hangs_on, size):
+    """a weight that a share has rounded, if it was made from just this -> (its bytes, its note), or None"""
+    p = piece(folder, name)
+    if not os.path.isfile(p + ".json"):
+        return None
+    with open(p + ".json", encoding="utf-8") as f:
+        note = json.load(f)
+    if note.pop("from") != hangs_on or not os.path.isfile(p + ".raw") or os.path.getsize(p + ".raw") != size:
+        return None
+    with open(p + ".raw", "rb") as f:
+        raw = f.read()
+    return (raw, note) if note.pop("sha") == sha(raw) else None
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--share", help="K/N: round the K-th of N shares, on this card or computer, and leave the weights in OUT.shares. Then the same command without "
+                    "--share puts them in the file. A weight that no share has made it rounds itself")
     for k in ("gate", "ref", "file", "hess", "out"):
         ap.add_argument("--" + k, required=True)
     ap.add_argument("--match", default=r"^blk\.")
@@ -789,11 +832,19 @@ def main():
     lay = [plan_gate.NAME.match(n) for n in types if re.search(a.match, n)]
     plan_gate.allow(a.gate, a.ref, types, {int(m[1]) for m in lay} if all(lay) else None)
     ref = {t.name: t for t in gguf.GGUFReader(a.ref).tensors}
-    tmp, notes = a.out + ".part", a.out + ".part.jsonl"
-    rows = begun(a, tmp, notes)
+    tmp, notes, shares = a.out + ".part", a.out + ".part.jsonl", a.out + ".shares"
+    mine = None
+    if a.share:
+        k, n = (int(x) for x in a.share.split("/"))
+        if not 1 <= k <= n:
+            sys.exit("iq_round: --share wants K/N, the first is 1/N")
+        os.makedirs(shares, exist_ok=True)
+        mine = share_of({t.name: int(t.n_elements) for t in gguf.GGUFReader(a.file).tensors if re.search(a.match, t.name) and t.tensor_type.name in KIND and t.name in ref
+                         and os.path.exists(os.path.join(a.hess, t.name + ".pt"))}, k, n)
+    rows = [] if a.share else begun(a, tmp, notes)
     done = {r["name"] for r in rows}
     skipped, few = [], sum(r.pop("few") for r in rows)
-    with torch.no_grad(), open(tmp, "r+b") as f, open(notes, "a") as note:
+    with torch.no_grad(), open(os.devnull if a.share else tmp, "r+b") as f, open(os.devnull if a.share else notes, "a") as note:
         for t in gguf.GGUFReader(a.file).tensors:
             if not re.search(a.match, t.name):
                 continue
@@ -805,10 +856,24 @@ def main():
                 if len([x for x in ne if x > 1]) > 1:
                     skipped.append(f"{t.name}:{kind}")
                 continue
-            if t.name in done:
+            if t.name in done or a.share and t.name not in mine:
                 continue
             t0 = time.time()
             r = ref[t.name]
+            if os.path.isdir(shares):
+                hangs_on = sha(np.asarray(r.data).tobytes(), np.asarray(t.data).tobytes(), os.path.join(a.hess, t.name + ".pt"), [kind, ne, a.sweeps, a.damp, a.batch, a.min_rows], __file__)
+                if got := kept(shares, t.name, hangs_on, np.asarray(t.data).nbytes):
+                    if not a.share:
+                        f.seek(int(t.data_offset))
+                        f.write(got[0])
+                        f.flush()
+                        os.fsync(f.fileno())
+                        note.write(json.dumps(got[1]) + "\n")
+                        note.flush()
+                    few += got[1].pop("few")
+                    rows.append(got[1])
+                    print(f"iq_round: {t.name} {kind} is there from a share", flush=True)
+                    continue
             W = torch.from_numpy(np.array(dequantize(r.data, r.tensor_type), dtype=np.float32)).reshape(*ne[::-1])
             Hs, ns = hessians(a, t.name, W)
             W = W.reshape(-1, ne[1], ne[0])
@@ -826,6 +891,18 @@ def main():
                 nn = torch.tensor([ns[e] for e in es])
                 b0 += float((x0.cpu() * nn).sum())
                 b1 += float((x1.cpu() * nn).sum())
+            if a.share:
+                p = piece(shares, t.name)
+                with open(p + ".raw", "wb") as o:
+                    o.write(raw.tobytes())
+                    o.flush()
+                    os.fsync(o.fileno())
+                with open(p + ".part", "w", encoding="utf-8") as o:
+                    json.dump({"name": t.name, "type": kind, "before": b0, "after": b1, "few": len(W) - len(live), "from": hangs_on, "sha": sha(raw.tobytes())}, o)
+                os.replace(p + ".part", p + ".json")
+                rows.append({"name": t.name})
+                print(f"iq_round: {t.name} {kind} error x{b1 / max(b0, 1e-30):.3f}, {time.time() - t0:.1f} s", flush=True)
+                continue
             f.seek(int(t.data_offset))
             f.write(raw.tobytes())
             f.flush()
@@ -834,6 +911,9 @@ def main():
             note.write(json.dumps({**rows[-1], "few": len(W) - len(live)}) + "\n")
             note.flush()
             print(f"iq_round: {t.name} {kind} error x{b1 / max(b0, 1e-30):.3f}, {time.time() - t0:.1f} s", flush=True)
+    if a.share:
+        print(f"iq_round: share {a.share} is done, {len(rows)} tensors in {shares}")
+        return
     if not rows:
         os.remove(tmp)
         os.remove(notes)
@@ -842,6 +922,7 @@ def main():
         sys.exit("iq_round: the file changed size")
     os.replace(tmp, a.out)
     os.remove(notes)
+    shutil.rmtree(shares, ignore_errors=True)
     g = float(np.exp(np.mean([np.log(max(r["after"], 1e-30) / max(r["before"], 1e-30)) for r in rows])))
     if a.report:
         json.dump(
