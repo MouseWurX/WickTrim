@@ -224,7 +224,7 @@ def test_texts_are_read_in_rounds_that_fit_in_memory():
     assert make.together(need, 100) == [["wiki", "code", "math", "tools"]] == make.together(need, float("inf"))
     assert make.together(need, 6) == [["wiki", "code"], ["math"], ["tools"]]
     assert make.together(need, -5) == [["wiki"], ["code"], ["math"], ["tools"]]   # never a text left out
-    assert make.free() is None or make.free() > 0
+    assert make.free_memory() is None or make.free_memory() > 0
 
 
 def test_odds_cut_short_by_a_full_disk_are_not_kept(tmp_path, monkeypatch):

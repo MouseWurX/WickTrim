@@ -15,7 +15,7 @@ from .limit import Limit
 from .gate import ROUNDS, Gate, Stopped, plain, reasons
 from .scripts import part_sweep
 from .scripts.bits_pick import clean_ladder
-from .scripts.cores import cores, free
+from .scripts.cores import cores, free as free_memory, memory as ram
 from .llama import Llama, STOCK, parse_size, pattern, planned, tensors
 
 
@@ -176,13 +176,6 @@ def fits(bytes_, mem, ram=None):
     return sum(mem) >= 1.25 * bytes_ if mem else ram is None or ram >= 2.5 * bytes_
 
 
-def ram():
-    try:
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    except (ValueError, OSError, AttributeError):
-        return None
-
-
 def make(a, say=print, tell=None):
     limit_of_time = Limit(getattr(a, "max_hours", None), getattr(a, "price", None))
     limit_of_time.watch()
@@ -225,9 +218,9 @@ def make(a, say=print, tell=None):
     if not fits(size, mem, ram()):
         raise SystemExit(f"wicktrim: this model is {size / 1e9:.0f} GB and the statistics need about {size * (1.25 if mem else 2.5) / 1e9:.0f} GB of "
                          f"{'graphics' if mem else 'main'} memory; this computer has {(sum(mem) if mem else ram()) / 1e9:.0f} GB. Use a smaller model or a bigger computer.")
-    free = shutil.disk_usage(work).free
-    if free < 7 * size and not step.done:
-        warn(f"a run needs about {7 * size / 1e9:.0f} GB of free disk, and this one has {free / 1e9:.0f} GB")
+    on_disk = shutil.disk_usage(work).free
+    if on_disk < 7 * size and not step.done:
+        warn(f"a run needs about {7 * size / 1e9:.0f} GB of free disk, and this one has {on_disk / 1e9:.0f} GB")
     stem = re.sub(r"[^\w.-]", "-", os.path.basename(a.model.rstrip("/\\")))
     # on a processor llama.cpp multiplies a 16-bit file in 16 bits, inputs too: that alone moves a small model's odds more than many parts do. So there the
     # full model is read from a 32-bit copy. A graphics card multiplies in 32 bits either way
@@ -433,7 +426,7 @@ def make(a, say=print, tell=None):
             return core.run(spread([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), *texts_in]),
                             W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
         # the reader also needs the odds of a whole piece, twice, and, without a card, the model. A third stays free for the rest
-        spare, longest = free(), max(words.load(f)[0].shape[1] for f in parted.values())
+        spare, longest = free_memory(), max(words.load(f)[0].shape[1] for f in parted.values())
         room = float("inf") if spare is None else 0.67 * spare / max(1, len(at_once)) - 8 * vocab * longest - (0 if mem else os.path.getsize(exact))
         groups, logs = [[EYE]] if on_pictures else together(odds, room), []
         while groups:   # scores are kept by test and text, so each round adds its own
