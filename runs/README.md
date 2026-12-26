@@ -93,6 +93,8 @@ The scripts of `glimmer-new-plans` and `glimmer-two` are not kept here, only in 
 
 [`qwen06-program`](qwen06-program) is the program's next version on the whole of Qwen3 0.6B ([study 49](../docs/studies.md#49-the-program-start-to-finish-on-a-whole-small-model)). `tests.tsv` has every part squeezed alone to each of 24 types, with the KL divergence on both texts, `prices.tsv` the prices from that, `types.txt` the plan and `report.md` the scores.
 
+[`qwen06-one-line`](qwen06-one-line) is the same model from one pasted line on a rented card, on seven texts ([study 55](../docs/studies.md#55-from-one-pasted-line-on-a-rented-card)), with the same files. Its report names three makers' files that are one and the same.
+
 [`plan-method`](plan-method) compares ways of planning ([studies 50](../docs/studies.md#50-prices-from-real-tests-or-from-a-calculation), [51](../docs/studies.md#51-planned-expert-types-against-one-type-for-all) and [52](../docs/studies.md#52-prices-from-a-squeezed-model-and-from-whole-files)). Each row of
 `qwen3-0.6b.tsv` and `granite-1b.tsv` is one file's KL divergence on every piece of text, with the kind of text on top. The `-plans` files say which type each part got, and `compare.py` prints the studies' tables from the scores. It makes no plans.
 

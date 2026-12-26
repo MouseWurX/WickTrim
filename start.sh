@@ -128,12 +128,21 @@ switch_off() {
     fi
     say "no file is finished, and this machine has no volume that would keep the tests. It is switched off all the same, so that it doesn't go on costing you"
   fi
-  local wait=${WICKTRIM_GRACE:-120}
+  local wait=${WICKTRIM_GRACE:-120} file
+  file=$(ls "$OUT"/*-WickTrim-*.gguf 2>/dev/null | grep -v '/mmproj-' | head -1)
+  if [ -n "$file" ] && [ "$SAVED" = 0 ]; then   # time to fetch it, so that the machine needn't be started again for that
+    wait=${WICKTRIM_GRACE:-900}
+    say "your file is $file. Fetch it now, before this machine is off"
+    [ "$where" = RunPod ] && say "open a second terminal on this pod and run: runpodctl send $file. It prints the line that fetches the file, to paste on your own computer (needs runpodctl there too)"
+  fi
   say "switching this $where machine off in $((wait / 60)) minutes. Ctrl+C keeps it on"
   sleep "$wait"
   say "switching off now"
   if [ "$where" = RunPod ]; then
-    runpodctl pod stop "$RUNPOD_POD_ID" || runpodctl stop pod "$RUNPOD_POD_ID" || runpod_api stop || { on_network && { runpodctl pod delete "$RUNPOD_POD_ID" || runpod_api terminate; }; }
+    # the runpodctl on RunPod's own images is an older one, with its words the other way round. What the ways say that don't work is only of use if none does
+    local said
+    said=$({ runpodctl stop pod "$RUNPOD_POD_ID" || runpodctl pod stop "$RUNPOD_POD_ID" || runpod_api stop ||
+      { on_network && { runpodctl remove pod "$RUNPOD_POD_ID" || runpodctl pod delete "$RUNPOD_POD_ID" || runpod_api terminate; }; }; } 2>&1) || { echo "$said"; false; }
   else
     command -v vastai >/dev/null || "$VENV/bin/pip" install -q vastai </dev/null
     PATH="$VENV/bin:$PATH" vastai stop instance "$CONTAINER_ID" --api-key "$CONTAINER_API_KEY"

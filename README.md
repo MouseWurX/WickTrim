@@ -128,7 +128,7 @@ You rent on your own account. We never see your account or your keys. The first 
 | RunPod | a PyTorch pod with a network volume of 50 GB or more (it sits at `/workspace`). Paste the line in its terminal. The pod's own volume disk works too, but you may not get at it for a while after the pod is switched off, if somebody else has rented its card. Without any volume it stops at once, because your file would be lost |
 | Vast.ai | a `pytorch/pytorch` image ending in `-devel`. Paste the line in its terminal or as the on-start script |
 
-When it is done, the script switches a RunPod or Vast.ai machine off, also after a run that failed. It leaves it on only if a finished file would be lost, and says so. `--stay-on` leaves it running. A RunPod pod that can't be stopped because it has a network volume is deleted instead; everything is on the volume, and any other pod can open it. A machine that is switched off, and a network volume, still cost a little for the disk: delete them once you have your file. If a run ended without a file, the reason is at the end of its log, next to the folder it worked in.
+When it is done, the script switches a RunPod or Vast.ai machine off, also after a run that failed. It leaves it on only if a finished file would be lost, and says so. If a file is finished and `--save` was not used, it waits 15 minutes first and says how to fetch the file; otherwise 2. `--stay-on` leaves it running. A RunPod pod that can't be stopped because it has a network volume is deleted instead; everything is on the volume, and any other pod can open it. A machine that is switched off, and a network volume, still cost a little for the disk: delete them once you have your file. If a run ended without a file, the reason is at the end of its log, next to the folder it worked in.
 
 It looks for up to three files of about the same size from other makers on Hugging Face, and yours has to beat them. `--beat` names your own choice.
 
@@ -136,7 +136,8 @@ It looks for up to three files of about the same size from other makers on Huggi
 finished file to a private Hugging Face page of yours; it needs your token in `HF_TOKEN`.
 
 > [!IMPORTANT]
-> This start script is new. It has been tried from a bare Linux container on a tiny model, on a processor. A rented machine and a graphics card are unproven in our lab, as we have yet to test.
+> This start script is new. It has made one real model on a rented RunPod pod with an RTX 4090: Qwen3 0.6B at 368 MB, with 52% less drift than llama.cpp's own planner's file and 66% less than Unsloth's ([study 55](docs/studies.md#55-from-one-pasted-line-on-a-rented-card)).
+> The whole run takes about 3 hours, about $2.75 at $0.89 an hour. That is an estimate: ours was done in two parts, after a fault that is fixed now. Bigger models, Vast.ai and Hugging Face Jobs are unproven in our lab, as we have yet to test.
 
 ### Setting it up by hand
 

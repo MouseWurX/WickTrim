@@ -136,6 +136,18 @@ def test_a_run_that_goes_on_has_the_same_rivals(tmp_path):
     assert rivals.find("o/M", "4", 1e9, str(tmp_path), fetch=None, download=took, say=lambda *_: None) == [str(tmp_path / "rivals" / "a--M-GGUF" / "a--M-IQ4_XS.gguf")]
 
 
+def test_two_makers_with_the_same_file_are_one_rival(tmp_path):
+    (tmp_path / "rivals.json").write_text(json.dumps([["a/M", "x.gguf"], ["b/M", "x.gguf"], ["c/M", "x.gguf"]]))
+    def took(r, n, to):
+        os.makedirs(to, exist_ok=True)
+        with open(os.path.join(to, n), "w") as f:
+            f.write("other" if r == "b/M" else "same")
+        return os.path.join(to, n)
+    said = []
+    got = rivals.find("o/M", "4", 1e9, str(tmp_path), download=took, say=said.append)
+    assert [os.path.basename(f) for f in got] == ["a--x.gguf", "b--x.gguf"] and "c/M's file is a copy of a/M's" in said[-1]
+
+
 def test_files_that_are_found_go_in_as_if_they_were_named(monkeypatch, tmp_path):
     monkeypatch.setattr(look, "model", lambda *_: {"weights": 1e9, "sees": False})
     monkeypatch.setattr(rivals, "find", lambda model, size, *_, **__: [f"{size}.gguf"])
@@ -241,22 +253,30 @@ def test_a_rented_machine_is_switched_off(tmp_path, run_code):
 
 
 @sh
+def test_a_finished_file_can_be_fetched_before_the_machine_is_off(tmp_path):
+    done = tmp_path / "me" / "wicktrim" / "b"
+    done.mkdir(parents=True), (done / "b-WickTrim-IQ4_XS.gguf").touch(), (done / "mmproj-b-WickTrim-IQ4_XS.gguf").touch()
+    code, said, calls = start(tmp_path, "a/b", CONTAINER_ID=7, CONTAINER_API_KEY="k")
+    assert f"your file is {done}/b-WickTrim-IQ4_XS.gguf. Fetch it now" in said and "vastai stop instance 7" in calls
+
+
+@sh
 def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp_path):
     assert "stop" not in start(tmp_path, "a/b", "--stay-on", CONTAINER_ID=7, CONTAINER_API_KEY="k")[2]
     (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", RUNPOD_POD_ID="p")
-    assert code == 1 and "no volume" in said and "wicktrim make" not in calls and "pod stop p" in calls   # before anything is paid for
+    assert code == 1 and "no volume" in said and "wicktrim make" not in calls and "stop pod p" in calls   # before anything is paid for
     (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", RUNPOD_POD_ID="p")
-    assert "no key of its own" in said and "runpodctl pod stop p" in calls
+    assert "no key of its own" in said and "runpodctl stop pod p" in calls
     (tmp_path / "calls").unlink()
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p", RUNPOD_API_KEY="k")   # it failed: nothing is there to lose
-    assert "no key" not in said and "pod stop p" in calls
+    assert "no key" not in said and "stop pod p" in calls
     (tmp_path / "calls").unlink()
     done = tmp_path / "me" / "wicktrim" / "b"
     done.mkdir(), (done / "b-WickTrim-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p")
-    assert "NOT switching" in said and "pod stop" not in calls
+    assert "NOT switching" in said and "stop pod" not in calls and "pod stop" not in calls
 
 
 @sh
@@ -274,14 +294,14 @@ def test_a_pod_that_cannot_be_stopped_is_deleted_only_if_everything_is_on_its_ne
     with open(os.path.join(HERE, "start.sh"), encoding="utf-8") as f:
         parts = f.read().rsplit("main ", 1)[0]   # its functions, without the run
     (tmp_path / "parts.sh").write_text(parts + f"""
-runpodctl() {{ echo "runpodctl $*"; [ "$2" = delete ]; }}
+runpodctl() {{ echo "runpodctl $*" >>{tmp_path}/said; [ "$2" = delete ]; }}
 curl() {{ return 1; }}
 mountpoint() {{ return {mount}; }}
 STAY=0 SAVED=1 HOME_DIR={folder} OUT={tmp_path}/b
 switch_off
 """)
     e = {"PATH": "/usr/bin:/bin", "WICKTRIM_GRACE": "0", "RUNPOD_POD_ID": "p", "RUNPOD_VOLUME_ID": volume}
-    said = subprocess.run(["bash", str(tmp_path / "parts.sh")], env=e, capture_output=True, text=True, timeout=60).stdout
+    said = subprocess.run(["bash", str(tmp_path / "parts.sh")], env=e, capture_output=True, text=True, timeout=60).stdout + (tmp_path / "said").read_text()
     assert ("pod delete p" in said) == gone and ("COULDN'T SWITCH IT OFF" in said) == (not gone)
 
 
