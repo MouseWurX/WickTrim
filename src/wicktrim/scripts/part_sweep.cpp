@@ -40,6 +40,7 @@
 #include "gguf.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <condition_variable>
 #include <cmath>
@@ -211,8 +212,11 @@ struct shop {  // where an arm's weights come from
 static size_t free_memory() {
     double most = 0; std::ifstream f("/proc/meminfo"); std::string l;
     while (std::getline(f, l)) if (l.rfind("MemAvailable:", 0) == 0) most = atof(l.c_str() + 13) * 1024;
-    std::ifstream g("/sys/fs/cgroup/memory.max"), s("/sys/fs/cgroup/memory.stat"); std::string cap, k; double v, anon = 0;
-    if (g >> cap && cap != "max") { while (s >> k >> v) if (k == "anon" || k == "shmem") anon += v; most = std::min(most, std::max(0.0, atof(cap.c_str()) - anon)); }
+    // the newer way to limit a program (cgroup v2), and the older one, where no limit is a huge number
+    for (auto [limit, use, held, shared] : { std::array<const char *, 4>{ "memory.max", "memory.stat", "anon", "shmem" }, std::array<const char *, 4>{ "memory/memory.limit_in_bytes", "memory/memory.stat", "total_rss", "total_shmem" } }) {
+        const std::string at = "/sys/fs/cgroup/"; std::ifstream g(at + limit), s(at + use); std::string cap, k; double v, mine = 0;
+        if (g >> cap && cap != "max") { while (s >> k >> v) if (k == held || k == shared) mine += v; most = std::min(most, std::max(0.0, atof(cap.c_str()) - mine)); }
+    }
     return (size_t) most;
 }
 

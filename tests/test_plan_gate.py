@@ -117,6 +117,12 @@ def test_before_the_trial_only_its_own_layers_may_be_rounded(model):
         assert e.value.code == pg.STOP
 
 
+def test_two_rivals_of_one_name_are_not_read_as_one():
+    assert list(pg.by_name(["a/x.gguf", "a/y.gguf", "a/x.gguf"])) == ["x", "y"]
+    with pytest.raises(SystemExit):
+        pg.by_name(["a/x.gguf", "b/x.gguf"])
+
+
 def test_the_layers_of_the_trial():
     n = [f"blk.{i}.{k}.weight" for i in range(6) for k in ("ffn_down_exps", "ffn_up_exps", "attn_q")]
     assert pg.trial_layers(dict.fromkeys(n, "IQ2_XXS")) == [1, 3, 5]
