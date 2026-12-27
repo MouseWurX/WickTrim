@@ -1,10 +1,8 @@
 """The pictures and questions for a model that can see. The model writes the answers itself (scripts/part_sweep.cpp --answer), and those are what is tested."""
 import hashlib
 import os
-import time
-import urllib.error
-import urllib.request
 
+from . import net
 from .scripts.part_sweep import PICTURES
 from .text import KINDS
 
@@ -73,14 +71,7 @@ ALL_KINDS = {**KINDS, PICTURES: "pictures"}   # what a run on a model that can s
 
 def bytes_of(url, start, size):
     """a piece of a file on the web. The server may ask for patience"""
-    for wait in (5, 20, 60, 120, 0):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={start}-{start + size - 1}"})) as r:
-                return r.read(size)
-        except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 502, 503, 504) or not wait:
-                raise
-            time.sleep(max(wait, min(300, int(e.headers.get("Retry-After") or 0))))
+    return net.read(url, (start, start + size - 1))
 
 
 def every(folder, get=bytes_of):

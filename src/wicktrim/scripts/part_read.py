@@ -11,10 +11,14 @@ The arithmetic is 32-bit. In 16 bits, reading adds a KLD of 0.0006 to 0.0009 of 
 processor with 16-bit matrix units (AMX) is used all the same, but only on differences: what went into and came out of every matrix of the full model is
 kept in 32 bits, and a test multiplies just what is different from it. The rounding is then a small share of the effect, not of the whole.
 
+A graphics card keeps the full model's reading of as many texts as fit. Each matrix is then squeezed once and read on all of them, and the next ones are
+squeezed while it reads.
+
 It reads what it can prove it understands: every row of a GGUF matrix must be found, to the bit, as one row of one of the model's own weights. If some
 matrix isn't, or the model has experts (their picks must be held, which part_sweep.cpp does), it says so and ends with exit code 4: use part_sweep.cpp."""
 
 import argparse, ctypes, os, re, sys, time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -22,6 +26,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import words  # noqa: E402
+from cores import cores, free  # noqa: E402
 
 CANT = 4
 ROWS = 256  # guesses in hand at once
@@ -268,7 +273,7 @@ class Text:
         """the full model's odds of every word that counts"""
         import torch
 
-        R.write, R.start = True, 0
+        R.write, R.start, R.kept = True, 0, {}
         self.h, self.p, self.top, loss = R.read(self), [], [], 0.0
         if not torch.allclose(torch.log_softmax(torch.nn.functional.linear(R.out[-1:, -1], R.head.w.float(), R.head.b), -1), torch.log_softmax(R.logits[-1:, -1].float(), -1), atol=1e-3):
             cant("it changes the odds after its output layer")
@@ -277,14 +282,18 @@ class Text:
             l = torch.softmax(torch.nn.functional.linear(self.h[i : i + ROWS], W, R.head.b), -1)
             loss -= float(l.gather(1, self.next[i : i + ROWS, None]).double().log().sum())
             self.p.append(l), self.top.append(l.argmax(-1))
-        R.write = False
+        R.write, self.kept = False, R.kept
         say(f"the full model's own perplexity on {self.name}: {np.exp(loss / len(self.h)):.1f}")
+
+    def forget(self):
+        self.h = self.p = self.top = self.kept = None
 
     def score(self, R):
         """(KLD of each word, how many keep their likeliest word). With d the change of the log-odds before scaling, KLD = log(sum p exp(d)) - sum p d:
         worked out from the change itself, so small effects are not lost between two large numbers"""
         import torch
 
+        R.kept = self.kept
         h, kl, same, half = R.read(self), [], 0, R.head.w.dtype
         few = 8 if h.device.type == "cpu" else ROWS  # a few words' odds fit in a processor's cache, and every step below goes over them again
         for k, p in enumerate(self.p):
@@ -301,13 +310,54 @@ class Text:
         return torch.cat(kl), same
 
 
-def free_memory():
-    """bytes that can be had. Without an answer: none, and the reader takes the way that needs little"""
-    try:
-        with open("/proc/meminfo") as f:
-            return next(int(l.split()[1]) << 10 for l in f if l.startswith("MemAvailable:"))
-    except (OSError, StopIteration):
-        return 0
+def groups(T, load, dev, spare=0):
+    """the texts in groups whose full readings fit in the card's memory together, in their order. load(text) reads it in full and tries one test on it, spare: bytes
+    that a squeezed matrix needs besides. Without a card: one text at a time, main memory is better used for the differences"""
+    import torch
+
+    left = deque(T)
+    if not dev.startswith("cuda"):
+        while left:
+            load(left[0])
+            yield [left.popleft()]
+        return
+    empty = lambda: torch.cuda.mem_get_info(dev)[0] + torch.cuda.memory_reserved(dev) - torch.cuda.memory_allocated(dev)
+    while left:
+        now, most = [], 0
+        while left:
+            torch.cuda.reset_peak_memory_stats(dev)
+            try:
+                load(left[0])
+                most = max(most, torch.cuda.max_memory_allocated(dev) - torch.cuda.memory_allocated(dev))
+                full = bool(now) and empty() < 1.3 * most + spare   # there must still be room to read any of them
+            except torch.cuda.OutOfMemoryError:
+                if not now:
+                    raise
+                full = True
+            if full:
+                left[0].forget()
+                torch.cuda.empty_cache()
+                break
+            now.append(left.popleft())
+        yield now
+
+
+def ahead(names, make, room, weigh):
+    """(name, make(name)) for every name, in order. With room, the next ones are made in the background while the last one is in use: as many as fit in it
+    (weigh(name) is the bytes of one), and never fewer than one"""
+    if not room:
+        yield from ((n, make(n)) for n in names)
+        return
+    left, made = deque(names), deque()
+    with ThreadPoolExecutor(1) as one:
+        try:
+            while left or made:
+                while left and (not made or sum(weigh(n) for n, _ in made) + weigh(left[0]) <= room):
+                    made.append((left[0], one.submit(make, left.popleft())))
+                n, f = made.popleft()
+                yield n, f.result()
+        finally:
+            one.shutdown(wait=False, cancel_futures=True)
 
 
 def amx():
@@ -323,7 +373,7 @@ def main():
     for x in ("model", "ref", "imatrix", "ggml", "arms", "out"):
         ap.add_argument("--" + x, required=True)
     ap.add_argument("--words", action="append", required=True, metavar="NAME=FILE")
-    ap.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    ap.add_argument("--threads", type=int, default=cores())
     ap.add_argument("--device", default=None)
     a = ap.parse_args()
     import torch
@@ -370,51 +420,54 @@ def main():
         out.flush(), pieces.flush()
         return f" {x.name} {float(k.mean()):.6f}"
 
-    todo = [(k, x) for k, x in enumerate((y, t) for t in T for y in arms) if (x[0][0], x[1].name) not in done]
-    now, t0 = None, time.time()
+    todo, t0, read, spent = sum((y[0], t.name) not in done for t in T for y in arms), None, 0, 0.0
+    whole = len(arms) * len(T) - todo
+    room = min(0.25 * (free() or 0), 6e9) if dev.startswith("cuda") else 0
 
     def ends(x):
         if (d := abs(float(x.score(R)[0].mean()))) > 1e-6:
             sys.exit(f"part_read: the unchanged model is {d} away from itself: throw this sweep away")
 
-    for i, (k, ((name, n, kind), x)) in enumerate(todo):
-        if x is not now:  # one text at a time: what is kept of the full model's reading is big
-            if now:
-                ends(now)
-                now.h = now.p = None
-                R.forget()
-            now = x
-            if small:
-                fits, need = R.room(x.ids.numel(), free_memory())
-                if not fits:
-                    say(f"{x.name} would need {need / 1e9:.1f} GB to be read by differences: read in full instead")
-            x.full(R)
-            ends(x)
-            t0 += 0 if i else time.time() - t0
-        s = time.time()
+    def load(x):
+        if small:
+            fits, need = R.room(x.ids.numel(), free() or 0)
+            if not fits:
+                say(f"{x.name} would need {need / 1e9:.1f} GB to be read by differences: read in full instead")
+        x.full(R)
+        ends(x)
+
+    def change(arm):
+        """what squeezing adds to the model's own weight"""
+        _, n, kind = arm
         values, _, rows = W[n]
         w = values()
         e = torch.from_numpy(G.squeezed(w, kind.lstrip("@"), im.get(n)) - w)
-        if rows is not None:
-            e = torch.empty_like(e).index_copy_(0, rows, e)
-        R.put(names[n], e.to(dev))
-        r = time.time()
-        line = write(name, x)
-        e = time.time()
-        R.put(names[n], None)
-        say(f"{(k + 1) // len(T)}/{len(arms)} {name}:{line} ({time.time() - s:.1f} s, {e - r:.1f} of them reading text), about {(time.time() - t0) / (i + 1) * (len(todo) - i - 1) / 60:.0f} min left")
-    if now:
-        ends(now)
-        now.h = now.p = None
+        return e if rows is None else torch.empty_like(e).index_copy_(0, rows, e)
+
+    for now in groups(T, load, dev, 3 * max(4 * p.numel() for _, p, _ in W.values())):   # a text with nothing left to test is read all the same: its own perplexity belongs in this log
+        mine = [y for y in arms if any((y[0], x.name) not in done for x in now)]
+        if len(T) > 1 and dev != "cpu":
+            say(f"on the card together: {', '.join(x.name for x in now)}")
+        t0 = t0 or time.time()
+        s = time.time()
+        for arm, e in ahead(mine, change, room, lambda y: 4 * W[y[1]][1].numel()):
+            name, n, _ = arm
+            R.put(names[n], e.to(dev))
+            r, line = time.time(), ""
+            for x in now:
+                if (name, x.name) not in done:
+                    line += write(name, x)
+                    read += 1
+            u = time.time()
+            R.put(names[n], None)
+            say(f"{(whole + read) // len(T)}/{len(arms)} {name}:{line} ({u - s:.1f} s, {u - r:.1f} of them reading text), about {(u - t0) / read * (todo - read) / 60:.0f} min left")
+            spent, s = spent + u - r, time.time()
+        for x in now:
+            if mine:
+                ends(x)
+            x.forget()
         R.forget()
-    for x in T:
-        if all(x is not y for _, (_, y) in todo):   # nothing left to test on it, but its own perplexity belongs in this log
-            if small:
-                R.room(x.ids.numel(), 0)
-            x.full(R)
-            x.h = x.p = None
-            R.forget()
-    say(f"done, {len(todo)} readings in {time.time() - t0:.0f} s")
+    say(f"done, {todo} readings in {time.time() - (t0 or time.time()):.0f} s, {spent:.0f} of them reading text")
 
 
 if __name__ == "__main__":

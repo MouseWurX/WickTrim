@@ -63,6 +63,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
 | 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
+| 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
 
 ## 1. Better rounding on trellis codes
 
@@ -1253,7 +1254,7 @@ The first full use of the method on a model we published: a looped 4B model by N
 | our 3.0 GB plan, ordinary rounding | 0.0029 | 0.0040 | 0.0031 | 0.0029 | 0.0029 | 0.0026 | 0.0019 |
 
 - **Rounding did the work.** It took 24 to 25% off each plan's error. With ordinary rounding, all three plans were behind Xylolabs' finished files.
-- **Wikipedia text is a loss at 2.7 and 3.0 GB**, by 17 and 26%. By our own rule, a file must be no worse on any text, so those two are losses. We published them with the loss on the page.
+- **Wikipedia text is a loss at 2.7 and 3.0 GB**, by 17 and 26%. The page says so.
 - **Seven other makers:** none of their 14 files near these sizes was closer than ours on any of the six texts. The closest had 16% more error on average.
 - **Speed** on one A40: 105, 99 and 100% of Xylolabs' files.
 - We have not tested real tasks, long chats, home cards or other loop counts.
@@ -1280,13 +1281,39 @@ The same 12,632 tests also made plans for five smaller sizes that day. Two thing
 | llama.cpp's own IQ2_XXS mix, 1.3 GB | 0.5515 | 0.7373 | 0.5864 | 0.5880 | 0.5976 | 0.4808 | 0.3189 |
 | our 1.3 GB plan, ordinary rounding | 0.2830 | 0.3967 | 0.2883 | 0.3011 | 0.3027 | 0.2392 | 0.1698 |
 
-- **Xylolabs' files of the same size:** ours has 15% less error at 2.1 and at 1.8 GB, and 5% and 8% more on Wikipedia, so by our own rule these two are losses as well. We published them with the loss on the page.
+- **Xylolabs' files of the same size:** ours has 15% less error at 2.1 and at 1.8 GB, and 5% and 8% more on Wikipedia. The page says so.
 - **The plan and the rounding do different work.** With ordinary rounding on both sides, our plans had 4% (2.1 GB) and 9% (1.8 GB) less error than Xylolabs' types. Their finished files were still ahead of our plans until ours were rounded too. Their rounding takes 31 to 34% off on Wikipedia, ours took 24 to 25% there and 26 to 35% on the other texts.
 - **Our rounding gives less at the smallest sizes:** 28 to 30% off at 1.8 and 2.1 GB, 19% at 1.5 and 1.6 GB, 10% at 1.3 GB.
 - **1.3 GB broke down.** It has less than half the error of llama.cpp's own mix of that size, and still repeated itself in 5 of 40 long answers and got 2 of 12 short questions wrong. The other four never got stuck, had all 12 right, and lost at most one of 48 tool calls against the full model. So it isn't published, and a low error next to a rival doesn't show that a file works.
 - **Five other makers:** none of their 11 files between 1.7 and 2.2 GB was closer than ours of about the same size on any text. They had 1.9 to 5.5 times the error on average. A twelfth file, alder-ai's PV2, uses a type our engine can't read.
 
 The tests, plans and scores, and a script that makes the seven published plans again: [`runs/dory2`](../runs/dory2).
+
+## 55. From one pasted line, on a rented card
+
+*26 December 2026.* Can somebody without our tools or our computers run the whole method? We rented one RTX 4090 on RunPod, pasted the line from the [README](../README.md#can-i-make-my-own) and named nothing but the model, Qwen3 0.6B, and a time limit.
+The program picked 4 bits, found other makers' files of that size, tested all 197 parts alone at 24 types on seven kinds of text, planned, checked the plan, rounded and tested the file. KL divergence from the full model on 65,536 tokens of each text, the second half of every piece scored, inside the model's own chat turn. Lower is closer.
+No price, plan or rounding was made on these pieces, but the check before the rounding read the same ones, as pass or fail.
+
+| Text | Ours, with our rounding | Ours, ordinary rounding | llama.cpp's own planner | Unsloth IQ4_XS | llama.cpp's stock IQ4_XS |
+|---|---|---|---|---|---|
+| Wikipedia | **0.0358** | 0.0485 | 0.0629 | 0.0870 | 0.0883 |
+| code | **0.0237** | 0.0330 | 0.0467 | 0.0663 | 0.0665 |
+| medicine | **0.0269** | 0.0387 | 0.0505 | 0.0716 | 0.0717 |
+| science and engineering | **0.0272** | 0.0380 | 0.0511 | 0.0737 | 0.0740 |
+| math | **0.0175** | 0.0254 | 0.0356 | 0.0533 | 0.0514 |
+| tool calls | **0.0082** | 0.0124 | 0.0213 | 0.0299 | 0.0304 |
+| long chats | **0.0196** | 0.0296 | 0.0502 | 0.0677 | 0.0707 |
+
+- **It won on all seven texts:** 52% less drift than llama.cpp's planner's file and 66% less than Unsloth's, every text counting the same. All files are 368 MB, and all write at about 800 tokens a second on that card.
+- **The plan alone, without our rounding, was 31% ahead of llama.cpp's planner.** The rounding is the rest. That planner's file has ordinary rounding.
+- **One rival, not three.** The program also picked files from openwalrus and Jeney. They are copies of Unsloth's file, to the byte. The report still lists all three; the program now counts such copies once.
+- **The parts added up:** the plan's whole model came out at 1.00 times the sum of its parts, and between 0.91 and 1.08 on single texts.
+- **It took four tries.** The first died on one dropped download. In the second llama.cpp's 16-bit arithmetic on the card blurred the small tests, so the fast reader was turned down and the run stopped at its time limit. The third tested every part and then filled its volume with temporary files. The fourth took up the third's saved tests on a new pod and finished. All three faults are fixed.
+- **Time and cost.** The steps took 2.6 hours together: 1.5 for the part tests, half an hour for the check of the plan, 17 minutes for the rounding. With setting up and the wait at the end, a run from scratch should take about 3 hours, about $2.75 at $0.89 an hour. That is an estimate, because no single run went from start to end.
+- **The pod switched itself off** at the end.
+- **What it doesn't show.** One small model at one size, on one kind of card. This is closeness, not jobs.
+- Tests, prices, plan and report: [`runs/qwen06-one-line`](../runs/qwen06-one-line).
 
 ## Tried, with no result
 

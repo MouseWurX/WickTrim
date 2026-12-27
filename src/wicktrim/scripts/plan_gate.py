@@ -12,8 +12,8 @@ calculated prices came out 2 to 4 times worse than another maker's. Three checks
 
  1 parts. part_sweep.py counts, from the model's own file and the raw scores, that every part was tested alone at every size, that the prices are
    what those tests measured, and that this plan names every matrix at a size it was tested at. One missing test stops it.
- 2 plan. The plan, with llama.cpp's ordinary rounding, must win against every rival's real, finished file: clearly overall, and not worse on ANY judge text (keep_rule.py). The files must be the
-   same size, within 1%. The judge texts must be code and something that is not code (one text's name has `code` in it), which nothing was
+ 2 plan. The plan, with llama.cpp's ordinary rounding, must win against every rival's real, finished file: clearly overall, and not worse on ANY judge text (keep_rule.py). The plan's file may
+   be at most 1% bigger than a rival's. It may be smaller by any amount: that gets it no help, it has to win all the same. The judge texts must be code and something that is not code (one text's name has `code` in it), which nothing was
    planned, priced or rounded on: name everything that was with --seen-text, and it refuses texts that share passages.
    For a model that can see, a file is the model and its picture reader together: both count for the size, and there is one more judge text, questions about
    pictures that nothing was planned on.
@@ -32,6 +32,7 @@ sys.path.insert(0, HERE)
 import keep_rule  # noqa: E402
 import part_sweep  # noqa: E402
 import words  # noqa: E402
+from cores import cores  # noqa: E402
 
 NAME = re.compile(r"blk\.(\d+)\.(.+)\.weight$")
 # the types iq_round.py works on
@@ -39,7 +40,7 @@ ROUNDS = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S", "I
 STOP = 3
 # what it takes to beat a rival's file is in keep_rule.py. None of these is a setting
 GAIN = 0.02  # how much the rounding must take off on three layers, on every text
-SAME = 0.01  # the same size
+SAME = 0.01  # how much bigger than a rival's file ours may be. Smaller is always fair: it has to win all the same
 SHARED = 0.01  # passages a judge text may have in common with a text that was planned on: a licence header, no more
 WORDS = 65536  # word pieces scored a text, at least
 
@@ -196,7 +197,7 @@ class Tools:
         exe, base, log = program(self.bin, "llama-perplexity"), os.path.join(d, "base.kld"), os.path.join(d, f"kld-{name}.log")
         if not os.path.isfile(base):
             if cut:
-                do([self.reader, "--ref", self.exact, "--words", f"text={cut}", "--base", base + ".part", "--threads", os.cpu_count() or 4], os.path.join(d, "base.log"), self.env)
+                do([self.reader, "--ref", self.exact, "--words", f"text={cut}", "--base", base + ".part", "--threads", cores()], os.path.join(d, "base.log"), self.env)
             else:
                 do([exe, "-m", self.ref, "-f", text, *self.how, "--kl-divergence-base", base + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(base + ".part", base)
@@ -217,7 +218,7 @@ class Tools:
         """one file, with its own picture reader, on questions about pictures"""
         os.makedirs(d, exist_ok=True)
         odds, one, log = os.path.join(d, "base.kld"), os.path.join(d, f"look-{name}.tsv"), os.path.join(d, f"look-{name}.log")
-        go = [self.reader, "--pictures", f"{part_sweep.PICTURES}={looks}", "--threads", os.cpu_count() or 4]
+        go = [self.reader, "--pictures", f"{part_sweep.PICTURES}={looks}", "--threads", cores()]
         if not os.path.isfile(odds):
             do([*go, "--ref", self.exact, "--mmproj", self.eye, "--keep-odds", odds + ".part"], os.path.join(d, "base.log"), self.env)
             os.replace(odds + ".part", odds)
@@ -242,7 +243,8 @@ class Tools:
                     continue
                 os.remove(os.path.join(d, "base.kld"))  # a full disk leaves it cut short, and llama.cpp doesn't call that an error
                 sys.exit(f"plan_gate: no score for {name} on {t}, see {d}. {shutil.disk_usage(d).free / 1e9:.0f} GB of disk is free, and the full model's odds take 5 to 10 GB a text. Make room if it is less, then run this again")
-            words.make_room(os.path.join(d, "base.kld"))
+            if os.path.isfile(base := os.path.join(d, "base.kld")):  # 5 to 20 GB, and the next text needs the room. A volume's limit doesn't show in the system's count of free bytes
+                os.remove(base)
         for name, s in out.items():
             say(f"  {name}: " + ", ".join(f"{t} {k:.5f} +-{m:.5f}" for t, (k, m) in s.items()))
         return out
@@ -275,12 +277,16 @@ def won(d):
     j, why, good = d.get("judge", {}), [], bool(d.get("judge", {}).get("rivals"))
     for n, r in j.get("rivals", {}).items():
         x, lines = beats(j["ours"], r["scores"])
-        same = abs(j["bytes"] / r["bytes"] - 1) <= SAME
-        why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: not the same size"])
+        same = not too_big(j["bytes"], r["bytes"])
+        why += [f"{n}, {l}" for l in lines] + ([] if same else [f"{n} is {r['bytes'] / 1e9:.2f} GB, ours {j['bytes'] / 1e9:.2f}: over 1% bigger"])
         good &= x and same
     if x := lost_texts(j.get("ours", {}), d.get("sweep")):
         good, why = False, why + [f"it was not judged on {x}"]
     return good, why or ["the plan was never held against a rival's real file"]
+
+
+def too_big(ours, theirs):
+    return ours / theirs - 1 > SAME
 
 
 def lost_texts(names, sweep=None):
@@ -291,6 +297,14 @@ def lost_texts(names, sweep=None):
 def shown(looks):
     """the pictures of these questions, by content"""
     return {hashlib.sha256(open(p, "rb").read()).hexdigest() for f in looks for p, _, _ in words.load_looks(f)}
+
+
+def by_name(files):
+    """{name: file}: scores go by name, so two files of one name would be read as one"""
+    d = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in files}
+    if len(d) < len({os.path.abspath(f) for f in files}):
+        sys.exit("plan_gate: two rival files have the same name. Rename one, so that both are read")
+    return d
 
 
 def cmd_run(a):
@@ -309,7 +323,7 @@ def cmd_run(a):
     for t, f in a.cut.items():
         if (n := words.load(f)[0].shape)[0] * n[1] < a.chunks * a.ctx or n[1] < a.ctx:
             sys.exit(f"plan_gate: {f} holds {n[0]} pieces of {n[1]} words, less than {a.chunks} of {a.ctx}")
-    rivals = {os.path.basename(f)[: -len(".gguf")]: os.path.abspath(f) for f in a.rival_file}
+    rivals = by_name(a.rival_file)
     if lost := [f for f in rivals.values() if not (os.path.isfile(f) and f.endswith(".gguf"))]:
         sys.exit(f"plan_gate: no finished rival file {lost[0]}")
     if a.rival_eye and len(a.rival_eye) != len(rivals):
@@ -359,8 +373,11 @@ def cmd_run(a):
     size = lambda n, f: os.path.getsize(f) + (os.path.getsize(a.eyes[n]) if eye else 0)   # the model and its picture reader
     j = {"bytes": size("PLAN", ours), "rivals": {n: {"bytes": size(n, f)} for n, f in rivals.items()}}
     judge = {**judge, **({part_sweep.PICTURES: a.judge_pictures} if eye else {})}
-    if x := [n for n, r in j["rivals"].items() if abs(j["bytes"] / r["bytes"] - 1) > SAME]:
-        g.stop("size", [f"{n} is {j['rivals'][n]['bytes'] / 1e9:.3f} GB, ours {j['bytes'] / 1e9:.3f}" for n in x], "plan at the rival's size: a win over another size says nothing")
+    if x := [n for n, r in j["rivals"].items() if too_big(j["bytes"], r["bytes"])]:
+        g.stop("size", [f"{n} is {j['rivals'][n]['bytes'] / 1e9:.3f} GB, ours {j['bytes'] / 1e9:.3f}" for n in x], "plan at the rival's size: a win with a bigger file says nothing")
+    for n, r in j["rivals"].items():
+        if j["bytes"] / r["bytes"] - 1 < -SAME:
+            say(f"  our file is {1 - j['bytes'] / r['bytes']:.1%} smaller than {n}. It gets no help for that")
     s = tool.score("judge", judge, {"PLAN": ours, **rivals})
     j["ours"] = s["PLAN"]
     for n in rivals:
@@ -480,7 +497,7 @@ def main():
     r.add_argument("--seen-pictures", nargs="*", default=[], help="all of them that were priced or calibrated on")
     r.add_argument("--read-ref", help="the same full model in 32 bits, for --reader on a processor")
     r.add_argument("--seen-text", nargs="+", required=True, metavar="NAME=FILE", help="every text that was priced, planned, calibrated or rounded on")
-    r.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    r.add_argument("--threads", type=int, default=cores())
     r.add_argument("--extra", default="", help="more llama-quantize options, e.g. '--output-tensor-type q5_k'")
     r.add_argument("--chunks", type=int, default=32)
     r.add_argument("--ctx", type=int, default=2048)
