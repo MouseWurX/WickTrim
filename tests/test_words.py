@@ -168,13 +168,15 @@ def test_a_long_text_is_read_in_full_where_differences_would_not_fit():
     lin.weight = torch.nn.Parameter(lin.weight.data.to(torch.bfloat16).float())
     w, e, x = lin.weight.data.clone(), 1e-3 * torch.randn(48, 64), torch.randn(4, 9, 64)
     m = pr.Matrix(lin, True)
-    R = type("R", (), {"users": {1: m}, "head": None})()
+    R = type("R", (), {"users": {1: m}, "head": None, "plan": {}})()
     need = 4 * 36 * (48 + 64)
     assert pr.Reader.room(R, 36, 2 * need) == (True, need) and m.small
     assert pr.Reader.room(R, 36, need) == (False, need) and not m.small
     assert torch.equal(m(x), torch.nn.functional.linear(x, w))      # in 32 bits, though the weight is kept in 16
     m.e = e
     assert torch.equal(m(x), torch.nn.functional.linear(x, w + e))
+    R.plan = {1: e}   # inside a plan its weights are kept too
+    assert pr.Reader.room(R, 36, 2 * need) == (False, need + 2 * 48 * 64)
 
 
 def test_texts_share_a_card_as_far_as_they_fit(monkeypatch):

@@ -235,7 +235,7 @@ class Reader:
     def room(self, tokens, free):
         """reading by differences keeps what went in and out of every matrix. A text that this doesn't fit for is read in full, in 32 bits, which takes longer"""
         M = [x for x in self.users.values() if x is not self.head]
-        need = 4 * tokens * sum(sum(x.w.shape) for x in M)
+        need = 4 * tokens * sum(sum(x.w.shape) for x in M) + (2 * sum(x.w.numel() for x in M) if self.plan else 0)   # and the planned weights
         for x in M:
             x.small = need < 0.6 * free
         return M[0].small, need
