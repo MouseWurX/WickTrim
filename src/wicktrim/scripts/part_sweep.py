@@ -497,7 +497,7 @@ def cmd_check(a):
     say(f"part sweep: summed prices against real mixed plans (common factor {f:.2f})")
     for n, p, r, x in rows:
         say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
-    tables, factors, halves, second = [sha(a.prices)], [f], None, a.prices + ".righted"
+    tables, factors, halves, second, doubts = [sha(a.prices)], [f], None, a.prices + ".righted", []
     if os.path.exists(second):
         os.remove(second)
     why += why0
@@ -513,16 +513,21 @@ def cmd_check(a):
         for n, p, r, x in rows:
             say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
         why = why2
-        if not why:
+        if not why or a.small and halves:
             T, tests, full, S1 = complete(a)
             with open(second, "w", encoding="utf-8") as o:
                 o.writelines(table_of(T, tests, full, S1, halves))
             tables.append(sha(second)), factors.append(f2)
             say(f"part sweep: two plans will be made, from both tables, and the whole model decides ({os.path.basename(second)})")
-    json.dump({"factors": factors, "rows": rows, "why": why, "once": once, "prices": tables, "halves": halves, "tilt": tilt, "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
+    if a.small and why:
+        # the mixes are up to 30% smaller than the file that is wanted, and under 3 bits those are close to broken. What counts there is the plan's own whole model
+        why, doubts = [], why
+        say("part sweep: at this size errors work on each other, and the parts don't add up:", *["\n  " + w for w in doubts], "\nSo a plan is only taken if its whole model is closer than every file that it has to beat")
+    json.dump({"factors": factors, "rows": rows, "why": why, "doubts": doubts, "once": once, "prices": tables, "halves": halves, "tilt": tilt, "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
     if why:
         stop("The parts don't add up to what real plans score, so no plan from these prices:", *["\n  " + w for w in why])
-    say("part sweep: the parts add up")
+    if not doubts:
+        say("part sweep: the parts add up")
 
 
 def by_text(a, P):
@@ -546,6 +551,14 @@ def level(P, L, real):
     return (x, y) if x > 0 and y > 0 else None
 
 
+def rivals_cost(a):
+    """{name: what the layout of each file to beat costs as a whole model, on the words the parts were tested on}"""
+    p = os.path.join(a.dir, "rivals-scores.tsv")
+    S = read_scores(p) if os.path.exists(p) else {}
+    noise = S.pop("(again)", {})
+    return {n: cost(s, noise, a.weights) for n, s in S.items() if set(s) == set(a.weights)}
+
+
 def cmd_choose(a):
     """every plan as a whole model: all its matrices squeezed at once and read. The one that costs least there is taken, if it bears out its forecast"""
     L, S = mixes(a.mix), read_scores(os.path.join(a.dir, "plans-scores.tsv"))
@@ -562,15 +575,20 @@ def cmd_choose(a):
             p = foretold(P if one is None else one, x) * d["factors"][d["prices"].index(sha(a.prices))] + (d["once"] if one is None else 0)
             if one is None or not d["once"]:
                 say(f"part sweep: {n}, {t}: foretold {p:.5f}, the whole model measures {m:.5f}, {m / p:.2f} times")
-                if m > OFF * p:
+                if m > OFF * p and not d.get("doubts"):
                     why.append(f"{n} was foretold {p:.4f} on {t}, and its whole model measures {m:.4f}")
+        if d.get("doubts"):   # its forecast is worth little, so the files it has to beat are the measure
+            their = rivals_cost(a)
+            why += [f"{n} measures {real:.4f} as a whole model, and {r} only {v:.4f}" for r, v in their.items() if v <= real]
+            if not their:
+                why.append(f"{n} can't be trusted by its forecast, and there is no file of its size to hold it against")
         said += why
         if not why and (best is None or real < best[1]):
             best = (n, real, a.prices)
     with open(os.path.join(a.dir, "chosen.json"), "w", encoding="utf-8") as f:
         json.dump({"plan": best and best[0], "prices": best and best[2], "why": said}, f)
     if not best:
-        stop("The plan's whole model does not bear out what its parts foretold:", *["\n  " + w for w in said])
+        stop("The plan's whole model does not beat the files of its size:" if d.get("doubts") else "The plan's whole model does not bear out what its parts foretold:", *["\n  " + w for w in said])
     say(f"part sweep: {best[0]} is taken")
 
 
@@ -798,6 +816,7 @@ def main():
     P["arms"].add_argument("--also", default="", help="types to test besides the usual ones, e.g. NVFP4. None can be left out")
     P["arms"].add_argument("--texts", nargs="*", default=[], help="texts every test must be read on, besides wiki and code")
     P["prices"].add_argument("--out", required=True)
+    P["check"].add_argument("--small", action="store_true", help="a file under 3 bits a weight: where the parts don't add up, a plan has to beat every file of its size as a whole model instead")
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
     P["rivals"].add_argument("--rival", action="append", nargs="+", required=True, metavar="X", help="a name, the finished file, and its picture reader")
     for n in ("near", "cover"):

@@ -36,6 +36,7 @@ curvature of the KL divergence at the full model.
 | the count: what is tested, what is missing | `part_sweep.py` | `counted`, `cmd_count`, `complete` |
 | a part's price: its own score, nothing else | `part_sweep.py` | `prices`, `table_of` |
 | do the parts add up to real whole layouts | `part_sweep.py` | `foretold`, `judge`, `cmd_check` |
+| under 3 bits: the plan's whole model against the files to beat | `part_sweep.py` | `rivals_cost`, `cmd_choose` |
 | two halves of the layers, priced apart | `part_sweep.py` | `level`, `righted`, `front` |
 | the plan as a whole model against its forecast | `part_sweep.py` | `cmd_choose` |
 | do the two readers agree | `part_sweep.py` | `cmd_agree` |

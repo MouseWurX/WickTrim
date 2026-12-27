@@ -27,7 +27,8 @@ STEPS = ("get the model", "convert to GGUF", "8-bit copy", "text to read", "meas
 
 
 FOREIGN = 25   # perplexity. Hy4.1 flash reads raw Wikipedia at 32, and 6 inside a chat turn: every small change moved its odds there, and the parts didn't add up
-SECOND = 3.0   # bits a weight. Under it parts are tested a second time, from inside the plan. At 3.1 bits and up that gained nothing (docs/studies.md, 56)
+SECOND = 3.0   # bits a weight. Under it parts are tested a second time, from inside the plan (at 3.1 bits and up that gained nothing), and where the parts
+#                don't add up, the plan has to beat every file of its size as a whole model instead (docs/studies.md, 56)
 APART = 0.25   # how much worse a plan from half of the test text may be on the other half before the report warns
 # (words a piece, pieces) of the texts every part is tested on: many short pieces, because one odd passage can hold most of a text's error. Answers to
 # prompts need room for the prompt, and chats with tool calls for the list of functions, which doesn't count. Then what plans and finished files are scored on
@@ -558,6 +559,11 @@ def make(a, say=print, tell=None):
     budget = weights if not a.beat else limit - (pair(stock, stock_eye) - weights)
 
     # do the parts add up? Whole mixed layouts, squeezed as hard as this size and harder, against the sum of their parts
+    def small():
+        """under 3 bits a weight, where errors work on each other"""
+        T = part_sweep.all_tensors(ref, sweep)
+        return 8 * budget < SECOND * sum(T[n][0] * T[n][1] for n in price_table(prices))
+
     def add_up():
         mixes = []
         for name, types in mixed(price_table(prices), budget).items():
@@ -570,9 +576,12 @@ def make(a, say=print, tell=None):
         if os.path.isfile(scores):   # another size's mixes have the same names
             os.remove(scores)
         read_plans(os.path.join(sweep, "mixes.tsv"), scores, "sweep-mixes.log", "check that the tests add up")
-        if part("check", *given, "--prices", prices, *mixes, ok=(0, 3)):
+        if part("check", *given, "--prices", prices, *mixes, *["--small"] * small(), ok=(0, 3)):
             with open(W("logs", "sweep-check.log"), encoding="utf-8") as f:
                 raise Stopped("Stopped before planning: the tests of single parts don't add up to what whole files score, so no plan can be trusted.\n" + f.read()[-1500:])
+        with open(os.path.join(sweep, "check.json"), encoding="utf-8") as f:
+            if json.load(f)["doubts"]:
+                warn("the tests of single parts don't add up to what whole files score, as happens under 3 bits a weight. So a plan is only taken if its whole model is closer than every file it has to beat")
         return True
     step("check that the tests add up", goal, [], add_up)
 
@@ -616,7 +625,7 @@ def make(a, say=print, tell=None):
             read_plans(os.path.join(sweep, "plans.tsv"), scores, "sweep-plans.log", "plan and write")
             if part("choose", *given, "--prices", *tables, *named, ok=(0, 3)):
                 with open(W("logs", "sweep-choose.log"), encoding="utf-8") as f:
-                    raise Stopped("Stopped before the slow part: the whole model, squeezed as planned, costs more than its parts foretold, so the plan can't be trusted.\n" + f.read()[-1500:])
+                    raise Stopped("Stopped before the slow part: the whole model, squeezed as planned, does not bear the plan out.\n" + f.read()[-1500:])
             with open(os.path.join(sweep, "chosen.json"), encoding="utf-8") as f:
                 return json.load(f)
         for t, l in zip(tables, lines):
@@ -628,8 +637,7 @@ def make(a, say=print, tell=None):
         got = choose()
         # errors work on each other in a hard-squeezed model, and no part tested alone shows it. So parts whose size was a close call are tested again from
         # inside the plan. That gives one more plan, and again the whole model decides
-        T, parts_of = part_sweep.all_tensors(ref, sweep), price_table(prices)
-        if 8 * budget < SECOND * sum(T[n][0] * T[n][1] for n in parts_of):
+        if small():
             near, before = os.path.join(sweep, "near.tsv"), W(got["plan"].replace("plan", "types") + ".txt")
             part("near", *given, "--prices", got["prices"], "--lines", before)
             with open(W("logs", "sweep-near.log"), encoding="utf-8") as f:

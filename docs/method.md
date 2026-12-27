@@ -81,8 +81,11 @@ times after one common factor, or come to more than twice what the layouts measu
 The front and back layouts also show whether one half of the layers is priced too low against the other, on each text by itself. Up to 1.5 times is let through. Up to 2 times, there is a second price table with that put right, and both
 tables get a plan. Past 2 times the run stops.
 
+**Under 3 bits a weight the check can't stop the run, and the plan has to win instead.** There errors work on each other, and two of those layouts are close to broken files. On Qwen3 0.6B at 2.8 bits this check said no to a plan that drifts 42% less than llama.cpp's own planner's file on unseen text
+([study 56](studies.md#the-check-that-stopped-small-files)). So where the parts don't add up at such a size, a plan is only taken if its whole model drifts less than every file of the same size that it has to beat, on the words the parts were tested on. The check on new text, before the rounding, stays as it is.
+
 **The plan as a whole model.** Before a file is written, each plan is read as a whole: every matrix squeezed at once, on the words the parts were tested on. The plan that costs least is taken. If it costs more than 1.5 times what
-its parts foretold, on any text, the run stops.
+its parts foretold, on any text, the run stops. Under 3 bits, where the parts didn't add up, that forecast is worth little, and the files to beat are the measure, as above.
 
 > **Why so strict.** Until 24 December 2026 we calculated the prices, from $`H_{in}`$ and $`H_{out}`$, and checked them on a few layers:
 >

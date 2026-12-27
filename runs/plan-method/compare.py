@@ -64,6 +64,12 @@ def main():
             if plan != "every part tested alone":
                 print(f"{name[13:-4]:11} {size}  {plan:45}" + "{:+.1%} ({:+.1%} to {:+.1%})".format(*against(name, plan, "every part tested alone", [size])))
 
+    print("\nThe program's plans under 3 bits where the parts don't add up (study 56)")
+    for name in ("small-files-qwen3-0.6b.tsv",):
+        for size, base in read(name)[0]:
+            if base != "the program's plan":
+                print(f"{size}  the program's plan against {base:42}" + "{:+.1%} ({:+.1%} to {:+.1%})".format(*against(name, "the program's plan", base, [size])))
+
 
 if __name__ == "__main__":
     main()

@@ -1341,6 +1341,25 @@ Qwen3 was scored on 72 pieces of six kinds of text, Granite on 32. The range is 
 - **The Granite tests came from inside plain files**, those of [study 52](#52-prices-from-a-squeezed-model-and-from-whole-files), not from inside our own plan.
 - **The program itself has not done this on a whole real model yet.** These plans come from test scripts with the same rule, 13 types and six kinds of text. The program tests 24 types on seven.
 
+#### The check that stopped small files
+
+When we ran the program itself on Qwen3 0.6B, it never got to the second round. Its check on whole layouts stopped it at 2.31 and at 2.82 bits, before any plan. That check asks if the parts add up on four layouts, and one of them is 30% smaller than the wanted file. At 2.82 bits the layouts came out 0.68 to 1.41 times their forecast, two of them in the wrong order. At 2.31 bits the first half of the layers cost up to 2.43 times
+more than priced, and the four files drifted 2.5 to 11.
+
+So we wrote down first what would show that the stop is wrong: a plan that beats llama.cpp's own planner and the file to beat, on text no price had seen. Then we lifted it for this test and let the program make its plan, still without a second round.
+
+| Bits a weight | Our plan's drift against | Change | Range |
+|---|---|---|---|
+| 2.82 | llama.cpp's own planner | **41.6% less** | 40.3 to 42.7% less |
+| 2.82 | every part at about the same size (a 1% larger file) | **18.6% less** | 17.0 to 20.4% less |
+| 2.82 | llama.cpp's stock IQ1_M | **87.9% less** | 87.4 to 88.4% less |
+| 2.31 | llama.cpp's own planner | **49.8% less** | 48.7 to 50.8% less |
+| 2.31 | every part at about the same size | **32.8% less** | 31.6 to 34.0% less |
+
+Our plan drifted less on all six kinds of text at both sizes. The sums were wrong about how much whole files drift, and right about which file is better: at 2.82 bits they put the four files above in the order in which they came out. All of these files are badly worn (ours at 2.31 bits still drifts 1.65 on average): the
+plan wins, which doesn't make the file a good one. So under 3 bits the program now goes on where the parts don't add up, and takes a plan only if its whole model beats every file of its size. Above 3 bits nothing changed.
+[Scored on 72 pieces of six kinds of text; these files are not rounded yet.]
+
 **What lost, and is not in the program.**
 
 - **The worst-hurt text first** ([MESA](https://arxiv.org/abs/2609.04453)). The text that loses most gets more weight, again and again. On Dory2 4B, with plans made from half of the pieces and judged on the other half, that gave 2 to 5% more drift on average at all six sizes, and mostly made the worst text worse too. What the planner already did, more weight for a text where it leads its closest

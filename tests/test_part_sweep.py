@@ -39,7 +39,7 @@ def sweep(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     monkeypatch.setattr(ps, "important", lambda p: {n for n in T if n != "token_embd.weight"} if p else set())
     (tmp_path / "config.json").write_text("{}")
-    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
+    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "small": False, "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
                        "lines": str(tmp_path / "plan.lines"), "mix": []})
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
@@ -452,3 +452,37 @@ def test_the_second_round_changes_the_plan_only_where_it_disagrees(sweep, capsys
     with pytest.raises(SystemExit) as e:
         run("--from", first)
     assert e.value.code == ps.STOP and "second round's reader" in capsys.readouterr().out
+
+
+def test_under_three_bits_a_plan_must_beat_the_files_of_its_size_where_the_parts_do_not_add_up(sweep, capsys):
+    _, a, *_ = sweep
+    ps.cmd_prices(a); tilted(a, 1.0, code=2.3)
+    a.small = False
+    assert "2.30 times apart" in stops(ps.cmd_check, a, capsys)
+    a.small = True
+    ps.cmd_check(a)
+    d = json.load(open(os.path.join(a.dir, "check.json")))
+    assert not d["why"] and "2.30 times apart" in d["doubts"][0] and "the parts add up" not in capsys.readouterr().out
+    P, p = ps.checked(a)[1], os.path.join(a.dir, "plan-1.lines")
+    open(p, "w").write("".join(f"^{n}$=IQ3_XXS\n" for n in P))
+    a.mix, one, cost = [f"plan-1={p}"], a.prices, sum(true_cost(n, "IQ3_XXS") for n in P)
+
+    def measured(plan, *rivals):
+        a.prices = [one]
+        for f, rows in (("plans-scores.tsv", [("plan-1", plan)]), ("rivals-scores.tsv", [(f"file {i}", v) for i, v in enumerate(rivals)])):
+            with open(os.path.join(a.dir, f), "w") as o:
+                o.writelines(f"{n}\t{x}\t{v * cost}\t0\n" for n, v in rows for x in ps.TEXTS)
+    chosen = lambda: json.load(open(os.path.join(a.dir, "chosen.json")))["plan"]
+    measured(5, 6, 7); ps.cmd_choose(a)   # far over its forecast, and still the closest file there is
+    assert chosen() == "plan-1"
+    measured(5, 6, 4)
+    assert "file 1 only" in stops(ps.cmd_choose, a, capsys) and chosen() is None
+    measured(1)
+    assert "no file of its size" in stops(ps.cmd_choose, a, capsys)
+
+
+def test_a_small_file_whose_parts_add_up_is_judged_like_any_other(sweep, capsys):
+    _, a, *_ = sweep
+    a.small = True
+    ps.cmd_prices(a); real(a); ps.cmd_check(a)
+    assert not json.load(open(os.path.join(a.dir, "check.json")))["doubts"] and "the parts add up" in capsys.readouterr().out

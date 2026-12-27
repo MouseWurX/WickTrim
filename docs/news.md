@@ -1,5 +1,7 @@
 # News
 
+- **27 December 2026.** Small files are no longer stopped because their parts don't add up. Under 3 bits a weight, `make` now goes on and takes a plan only if its whole model beats every file of its size. On Qwen3 0.6B the old check had said no to plans that drift 42% less than llama.cpp's own planner's file at 2.8 bits and 50% less at 2.3 bits,
+  on text no price had seen ([study 56](studies.md#the-check-that-stopped-small-files)). From 3 bits up nothing changed.
 - **27 December 2026.** Plans under 3 bits a weight get a second round of tests: parts whose size was a close call are tested again from inside the plan, with everything else squeezed. On Qwen3 0.6B at 2.8 bits the plan then drifts 9.6% less on text it had never seen. From 3 bits up it gains nothing and isn't done. The idea came out of four new papers; the others lost, or
   gained too little ([study 56](studies.md#56-a-second-round-of-tests-from-inside-the-plan)). The program itself has not made a whole real model this way yet.
 - **26 December 2026.** Seven files of Dory2.0 4B, from 1.5 to 3.0 GB, planned from 12,632 single tests. On average each has less error than every other file we scored near its size. On Wikipedia text, Xylolabs' files are better at 1.8, 2.1, 2.7 and 3.0 GB. An eighth, at 1.3 GB, got stuck repeating itself and isn't published ([study 53](studies.md#53-dory20-every-part-tested-at-every-size)).
