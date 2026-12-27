@@ -64,7 +64,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
 | 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
 | 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
-| 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 Dec | **better** under 3 bits: 9.6% less drift on Qwen3 at 2.8 bits, 4.2% less on Granite at 2.1, 2.0% more at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
+| 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 Dec | **better** under 3 bits: 9.6% less drift on Qwen3 at 2.8 bits, 7.7% less on Granite at 2.1, level at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
 
 ## 1. Better rounding on trellis codes
 
@@ -1329,16 +1329,19 @@ What the second round says differently goes into the price by half, and only as 
 | Qwen3 0.6B | 2.80, from inside RCO's plan | **7.0% less** | 5.7 to 8.2% less |
 | Qwen3 0.6B | 3.70, from inside RCO's plan | level | 1.3% less to 1.4% more |
 | Qwen3 0.6B | 5.36, from inside RCO's plan | 0.2% less | 0.7% less to 0.3% more |
-| Granite 1B, experts only | 2.06 | **4.2% less** | 2.6 to 5.9% less |
-| Granite 1B, experts only | 2.50 | 2.0% more | 0.5 to 3.7% more |
-| Granite 1B, experts only | 3.06 and 3.60 | the same plan | |
+| Granite 1B, experts only | 2.06, from inside our own plan | **7.7% less** | 6.1 to 9.2% less |
+| Granite 1B, experts only | 2.50, from inside our own plan | level | 1.7% less to 0.1% more |
+| Granite 1B, experts only | 2.06, from inside a plain file | **4.2% less** | 2.6 to 5.9% less |
+| Granite 1B, experts only | 2.50, from inside a plain file | 2.0% more | 0.5 to 3.7% more |
+| Granite 1B, experts only | 3.06 and 3.60, from inside a plain file | the same plan | |
 
 Qwen3 was scored on 72 pieces of six kinds of text, Granite on 32. The range is the middle 95% of 1,000 redraws of the pieces: it covers the luck of the text, not that of having tried two small models. [RCO](https://github.com/IST-DASLab/RCO) (Helcig and Alistarh) is another planner; its plans of these sizes were at hand, with such tests made around them.
 
 - **It pays under 3 bits only.** Above that, the two rounds say nearly the same, and going by all of the difference made plans up to 4.2% worse. So the program does it only for plans under 3 bits a weight, and lets the noise rule decide how much to believe.
-- **The whole model has the last word.** As before, every plan is read as a whole model and the best is taken. On Granite at 2.50 bits that turns the second plan down (it came out 4.7% worse there too), at 2.06 bits it takes it (8.4% better there).
+- **The whole model has the last word.** As before, every plan is read as a whole model and the best is taken. On Granite, with the tests from inside plain files, that turns the second plan down at 2.50 bits (it came out 4.7% worse there too) and takes it at 2.06 (8.4% better there).
 - **On text no version of the rule had been scored on**, 42 of the 72 pieces, the gain on Qwen3 at 2.80 bits was 10.9% (9.4 to 12.4), and all six kinds of text gained. On the other 30 it was 8.0%, with math level.
-- **The Granite tests came from inside plain files**, those of [study 52](#52-prices-from-a-squeezed-model-and-from-whole-files), not from inside our own plan.
+- **It has to be our own plan.** The first Granite tests were those of [study 52](#52-prices-from-a-squeezed-model-and-from-whole-files), made inside plain files with every expert at one type. Made inside our own plan, as the program does it, 305 tests gave more at 2.06 bits, and the harm at 2.50 was gone. Read as whole models on the pricing text, the second plan is 8.8% better at 2.06 bits, so it is taken, and 0.4% worse at 2.50, so the first plan stays.
+- **The noise rule may be too careful.** On Granite, half of the difference whatever the noise did better still from inside our own plan: 10.4% less at 2.06 bits and 2.6% less at 2.50. From inside plain files it did worse. We saw that afterwards, on one model with eight pieces of text to go by, so the rule stays until a test we wrote down first says otherwise.
 - **The program itself has not done this on a whole real model yet.** These plans come from test scripts with the same rule, 13 types and six kinds of text. The program tests 24 types on seven.
 
 #### The check that stopped small files
