@@ -1,4 +1,4 @@
-"""The tables of studies 50 to 52, from the raw scores beside this file: python runs/plan-method/compare.py
+"""The tables of studies 50 to 52 and 56, from the raw scores beside this file: python runs/plan-method/compare.py
 
 Each score is the KL divergence of one file from the full model on one piece of text. Pieces are averaged as a geometric mean inside a kind of
 text, then over the kinds, so a hard piece doesn't decide alone. The range is the middle 95% of 1,000 redraws of the pieces."""
@@ -57,6 +57,12 @@ def main():
     print("\nGranite 1B, averaged with tests on a squeezed model, against every part at every type")
     for sizes in (["2.0625", "2.5"], ["3.0625", "3.6"]):
         print(f"{' and '.join(sizes):>18}" + "   {:+.1%} ({:+.1%} to {:+.1%})".format(*against("granite-1b.tsv", "every part, averaged with tests on a squeezed model", EVERY, sizes)))
+
+    print("\nThe second round of tests (study 56), against every part tested alone")
+    for name in ("second-round-qwen3-0.6b.tsv", "second-round-granite-1b.tsv"):
+        for size, plan in read(name)[0]:
+            if plan != "every part tested alone":
+                print(f"{name[13:-4]:11} {size}  {plan:45}" + "{:+.1%} ({:+.1%} to {:+.1%})".format(*against(name, plan, "every part tested alone", [size])))
 
 
 if __name__ == "__main__":

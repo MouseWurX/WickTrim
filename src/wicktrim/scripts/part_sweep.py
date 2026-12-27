@@ -9,6 +9,7 @@
     part_sweep.py mixes  --dir SWEEP --ref REF.gguf --mix NAME=types.lines ...      then part_sweep again with SWEEP/mixes.tsv and mixes-scores.tsv
     part_sweep.py check  --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --mix NAME=types.lines ...
     part_sweep.py choose --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv [...] --mix PLAN=types.lines [...]     which plan's whole model bears out what it was foretold
+    part_sweep.py near   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --lines plan.lines        a second round of tests, from inside that plan
     part_sweep.py agree  --dir SWEEP                                            the two readers on the same tests
     part_sweep.py require --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv        right before a plan is made
     part_sweep.py cover  --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --lines types.lines
@@ -31,6 +32,9 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
    times too high or too low against the last, there is a second table with that put right, and both get a plan. Past 2 times it stops.
  - `choose` reads the whole model as each plan would make it, all matrices squeezed at once, and keeps the plan that costs least there. If that is more
    than 1.5 times what was foretold, on any text, there is no plan.
+ - `near` is a second round of tests, on top of the first and never instead of it. In a hard-squeezed model errors work on each other, and a part tested
+   alone can't show that. So parts are tested again from inside the chosen plan: everything squeezed as planned, and one part moved up to two sizes
+   up or down. Only parts for which another size nearly won are tested again. `in_place` puts the two rounds together.
 """
 
 import argparse, hashlib, json, math, os, re, subprocess, sys
@@ -51,6 +55,10 @@ TILT = 2.0  # how far the two halves of the layers may be priced apart and still
 TEXTS = ("wiki", "code", "medicine", "science", "math", "tools", "long")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
 PICTURES = "pictures"  # and on this one, if the model can see
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
+STEPS = 2  # the second round: how many sizes up and down a part is moved
+HALF = 0.5  # how much of what the second round says differently goes into a price
+ASIS = "as planned"  # the plan itself, read by the same reader as its moves
+NEARLY = 0.2  # and only if one of those costs under this share of its price more than the size in the plan
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
 SIGHT = ("vision_config", "vision_tower", "visual", "vision_model", "mm_vision_tower", "img_processor")  # a config with one of these is of a model that can see
@@ -566,6 +574,125 @@ def cmd_choose(a):
     say(f"part sweep: {best[0]} is taken")
 
 
+# --- a second round of tests, from inside the plan -------------------------------------------------------------------------
+
+
+def read_pieces(path):
+    """{arm: {text: [what each piece adds to the mean]}}"""
+    out = defaultdict(dict)
+    if os.path.exists(path):
+        for l in open(path, encoding="utf-8"):
+            f = l.rstrip("\n").split("\t")
+            out[f[0]][f[1]] = [float(x) for x in f[2].split()]
+    return out
+
+
+def byte_price(P, L, size):
+    """what a byte is worth in this plan: the price at which its choices come closest to being each part's best"""
+    seen = []
+    for n, o in P.items():
+        for t, v in o.items():
+            more = size[n, t] - size[n, L[n]]
+            if more and (o[L[n]] - v) / more > 0:
+                seen.append((o[L[n]] - v) / more)
+    if not seen:
+        return 0.0
+    regret = lambda c: sum(o[L[n]] + c * size[n, L[n]] - min(v + c * size[n, t] for t, v in o.items()) for n, o in P.items())
+    lo, hi = math.log(min(seen)), math.log(max(seen))
+    grid = [math.exp(lo + (hi - lo) * i / 400) for i in range(401)]
+    return min(grid, key=regret)
+
+
+def in_doubt(P, L, size):
+    """{tensor: [TYPE]}: the sizes to try again, up to STEPS up and down, for every part where one of them nearly won"""
+    c, out = byte_price(P, L, size), {}
+    for n, o in P.items():
+        ladder = []   # by size, without those that a smaller one beats
+        for t in sorted(o, key=lambda t: (size[n, t], o[t])):
+            if t == L[n] or not ladder or o[t] < o[ladder[-1]]:
+                ladder.append(t)
+        k = ladder.index(L[n])
+        steps = ladder[max(0, k - STEPS) : k] + ladder[k + 1 : k + 1 + STEPS]
+        if any(o[t] + c * size[n, t] - o[L[n]] - c * size[n, L[n]] < NEARLY * max(o[t], o[L[n]]) for t in steps):
+            out[n] = steps
+    return out
+
+
+def cmd_near(a):
+    T, P, full, _ = checked(a)
+    L = read_lines(a.lines)
+    size = {(n, t): nbytes(T[n][0], T[n][1], t) for n, o in P.items() for t in o}
+    again, whole = in_doubt(P, L, size), {n: t for n, t in L.items() if t not in ("F32", "BF16", "F16")}
+    arms = [(ASIS, whole)][: len(again)] + [(f"near|{n}|{t}", {**whole, n: t}) for n, types in again.items() for t in types]
+    arms = "".join(f"{k}\t{m}\t@{u}\n" for k, x in arms for m, u in x.items())
+    to = os.path.join(a.dir, "near.tsv")
+    if not os.path.exists(to) or open(to, encoding="utf-8").read() != arms:
+        for f in ("near-scores.tsv", "near-scores.tsv.pieces"):   # those belong to another plan
+            if os.path.exists(p := os.path.join(a.dir, f)):
+                os.remove(p)
+    with open(to, "w", encoding="utf-8") as f:
+        f.write(arms)
+    say(f"part sweep: a second round from inside {os.path.basename(a.lines)}: {len(again)} of {len(P)} parts, {sum(map(len, again.values()))} tests")
+
+
+def spread(v):
+    """the noise, squared, of a sum of pieces. v: {text: [what each piece adds]}"""
+    s = 0.0
+    for x in v.values():
+        if (m := len(x)) > 1:
+            mean = sum(x) / m
+            s += m / (m - 1) * sum((y - mean) ** 2 for y in x)
+    return s
+
+
+def in_place(price, alone, inside):
+    """the two rounds put together. alone, inside: {(tensor, TYPE): {text: [pieces]}}, what moving a part there from its size in the plan adds, in the full model
+    and inside the plan. price: {(tensor, TYPE): the larger of the prices of the two sizes}. -> ({(tensor, TYPE): share}, scale, how far the rounds truly differ)
+
+    `scale` is how much more or less any change costs inside the plan. It is the same for all parts, so it moves no choice. What the two rounds still differ by is
+    partly noise, and the share says how much of it can be believed: near 0 where the pieces of the text don't agree on it. In gently squeezed plans that is
+    everywhere, and the prices stay as they were. Half of what is believed goes into the price: each part was moved while all others stood still, and in the new
+    plan many move at once."""
+    keys = list(inside)
+    x, y = ({k: sum(map(sum, d[k].values())) for k in keys} for d in (alone, inside))
+    w = {k: 1 / (spread(inside[k]) + (0.3 * price[k]) ** 2) for k in keys}
+    if (den := sum(w[k] * x[k] ** 2 for k in keys)) <= 0 or (scale := sum(w[k] * x[k] * y[k] for k in keys) / den) <= 0:
+        return dict.fromkeys(keys, 0.0), 1.0, 0.0
+    s = {k: spread({t: [b / scale - c for b, c in zip(inside[k][t], alone[k][t], strict=True)] for t in inside[k]}) for k in keys}
+    r = {k: y[k] / scale - x[k] for k in keys}
+    v = {k: 1 / (s[k] + (0.3 * price[k]) ** 2) ** 2 for k in keys}
+    true = max(0.0, sum(v[k] * (r[k] ** 2 - s[k]) * price[k] ** 2 for k in keys) / sum(v[k] * price[k] ** 4 for k in keys))
+    return {k: true * price[k] ** 2 / (true * price[k] ** 2 + s[k]) if true else 0.0 for k in keys}, scale, math.sqrt(true)
+
+
+def second_round(a, P, B, lines, name):
+    """P: {tensor: {TYPE: price}}, B: by_text(). -> both, with what the second round (near-scores.tsv) says about the plan `name` (lines) worked in"""
+    one, two, plans = (read_pieces(os.path.join(a.dir, f + ".pieces")) for f in ("sweep.tsv", "near-scores.tsv", "plans-scores.tsv"))
+    L, W, first = read_lines(lines), {t: w / len(a.weights) for t, w in a.weights.items()}, front(P)
+    half = lambda n: a.halves[n not in first] if a.halves else 1.0
+    tests = [tuple(k.split("|")[1:]) for k in two if k.startswith("near|")]
+    if lost := [f"{n} at {t}" for n, t in tests if set(two[f"near|{n}|{t}"]) != set(W) or not {f"one|{n}|{t}", f"one|{n}|{L[n]}"} <= set(one)] or [ASIS] * (set(two[ASIS]) != set(W)):
+        stop(f"the second round is not complete, or the first has no scores by piece: {lost[0]}")
+    for t in W:   # the whole plan was read before, by llama.cpp. The second round may have had the other reader
+        if abs((x := sum(two[ASIS][t])) - (y := sum(plans[name][t]))) > 0.1 * max(x, y):
+            stop(f"the second round's reader makes {x:.6f} of the plan on {t}, and llama.cpp {y:.6f}")
+    less = lambda u, v, f=1.0: {t: [f * W[t] * (p - q) for p, q in zip(u.get(t, ()), v.get(t, ()))] for t in W}   # a picture reader's part has no score where there is no picture
+    alone = {(n, t): less(one[f"one|{n}|{t}"], one[f"one|{n}|{L[n]}"], half(n)) for n, t in tests}
+    inside = {(n, t): less(two[f"near|{n}|{t}"], two[ASIS]) for n, t in tests}
+    for k in tests:
+        alone[k] = {t: v or [0.0] * len(inside[k][t]) for t, v in alone[k].items()}
+    share, scale, true = in_place({(n, t): max(P[n][t], P[n][L[n]]) for n, t in tests}, alone, inside)
+    P, B = {n: dict(o) for n, o in P.items()}, {x: {n: dict(o) for n, o in p.items()} for x, p in B.items()}
+    for k in tests:
+        n, t = k
+        for x in W:
+            add = HALF * share[k] * (sum(inside[k][x]) / scale - sum(alone[k][x]))
+            P[n][t] += add
+            B[x][n][t] += add / W[x]
+    say(f"part sweep: second round: {len(tests)} tests, a change costs {scale:.2f} times as much inside the plan, and beyond that the two rounds differ by {true:.0%} of a part's price")
+    return P, B
+
+
 def cmd_agree(a):
     """some of the tests, done over by the other reader: llama.cpp's own arithmetic"""
     S, A = (read_scores(os.path.join(a.dir, f)) for f in ("sweep.tsv", "agree.tsv"))
@@ -651,14 +778,14 @@ def cmd_build(a):
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "rivals", "check", "choose", "agree", "require", "cover")}
+    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "rivals", "check", "choose", "near", "agree", "require", "cover")}
     for n in P:
         if n != "build":
             P[n].add_argument("--ref", required=n != "agree")
             P[n].add_argument("--dir", required=True)
         if n not in ("build", "mixes", "agree"):
             P[n].add_argument("--imatrix", required=True)
-        if n in ("check", "choose", "require", "cover"):
+        if n in ("check", "choose", "near", "require", "cover"):
             P[n].add_argument("--prices", required=True, nargs="+" if n == "choose" else None)
         if n in ("mixes", "check", "choose"):
             P[n].add_argument("--mix", action="append", required=True)
@@ -673,7 +800,8 @@ def main():
     P["prices"].add_argument("--out", required=True)
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
     P["rivals"].add_argument("--rival", action="append", nargs="+", required=True, metavar="X", help="a name, the finished file, and its picture reader")
-    P["cover"].add_argument("--lines", required=True)
+    for n in ("near", "cover"):
+        P[n].add_argument("--lines", required=True)
     a = ap.parse_args()
     globals()["cmd_" + a.cmd](a)
 

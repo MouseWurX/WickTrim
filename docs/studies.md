@@ -3,7 +3,7 @@
 All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
 names the result file behind it. Studies 14, 25 and 36 were made with the program in this repository, study 49 with its next version ([a draft](https://github.com/MouseWurX/WickTrim/pull/24)), and
-studies 50 to 52 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
+studies 50 to 52 and 56 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
 
 KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
 Compare numbers only inside one table: the texts and lengths differ between studies.
@@ -64,6 +64,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
 | 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
 | 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
+| 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 Dec | **better** under 3 bits: 9.6% less drift on Qwen3 at 2.8 bits, 4.2% less on Granite at 2.1, 2.0% more at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
 
 ## 1. Better rounding on trellis codes
 
@@ -1314,6 +1315,42 @@ No price, plan or rounding was made on these pieces, but the check before the ro
 - **The pod switched itself off** at the end.
 - **What it doesn't show.** One small model at one size, on one kind of card. This is closeness, not jobs.
 - Tests, prices, plan and report: [`runs/qwen06-one-line`](../runs/qwen06-one-line).
+
+## 56. A second round of tests, from inside the plan
+
+*27 December 2026.* Four new papers had ideas that might make plans better. We tried each for free, on scores we already had or on our own processor, and judged every plan on text that it had never seen. One idea is now in the program.
+
+**What won.** Benazir and others ([MoE-XBench](https://arxiv.org/abs/2608.21693)) report that compression steps which look fine alone can do harm together. Our prices come from parts tested alone. So we took a finished plan, squeezed the whole model by it, and tested parts again from there, one moved up to two sizes up or down, wherever another size had nearly won.
+What the second round says differently goes into the price by half, and only as far as the pieces of text agree on it. Then the plan is made again.
+
+| Model | Bits a weight | Drift with the second round, against without | Range |
+|---|---|---|---|
+| Qwen3 0.6B | 2.80, from inside our own plan | **9.6% less** | 8.2 to 11.0% less |
+| Qwen3 0.6B | 2.80, from inside RCO's plan | **7.0% less** | 5.7 to 8.2% less |
+| Qwen3 0.6B | 3.70, from inside RCO's plan | level | 1.3% less to 1.4% more |
+| Qwen3 0.6B | 5.36, from inside RCO's plan | 0.2% less | 0.7% less to 0.3% more |
+| Granite 1B, experts only | 2.06 | **4.2% less** | 2.6 to 5.9% less |
+| Granite 1B, experts only | 2.50 | 2.0% more | 0.5 to 3.7% more |
+| Granite 1B, experts only | 3.06 and 3.60 | the same plan | |
+
+Qwen3 was scored on 72 pieces of six kinds of text, Granite on 32. The range is the middle 95% of 1,000 redraws of the pieces: it covers the luck of the text, not that of having tried two small models. [RCO](https://github.com/IST-DASLab/RCO) (Helcig and Alistarh) is another planner; its plans of these sizes were at hand, with such tests made around them.
+
+- **It pays under 3 bits only.** Above that, the two rounds say nearly the same, and going by all of the difference made plans up to 4.2% worse. So the program does it only for plans under 3 bits a weight, and lets the noise rule decide how much to believe.
+- **The whole model has the last word.** As before, every plan is read as a whole model and the best is taken. On Granite at 2.50 bits that turns the second plan down (it came out 4.7% worse there too), at 2.06 bits it takes it (8.4% better there).
+- **On text no version of the rule had been scored on**, 42 of the 72 pieces, the gain on Qwen3 at 2.80 bits was 10.9% (9.4 to 12.4), and all six kinds of text gained. On the other 30 it was 8.0%, with math level.
+- **The Granite tests came from inside plain files**, those of [study 52](#52-prices-from-a-squeezed-model-and-from-whole-files), not from inside our own plan.
+- **The program itself has not done this on a whole real model yet.** These plans come from test scripts with the same rule, 13 types and six kinds of text. The program tests 24 types on seven.
+
+**What lost, and is not in the program.**
+
+- **The worst-hurt text first** ([MESA](https://arxiv.org/abs/2609.04453)). The text that loses most gets more weight, again and again. On Dory2 4B, with plans made from half of the pieces and judged on the other half, that gave 2 to 5% more drift on average at all six sizes, and mostly made the worst text worse too. What the planner already did, more weight for a text where it leads its closest
+  rival least, held up on the unseen half: 0.5 to 1.3% less drift at three sizes and no change at two.
+- **Steadier prices.** Weighing texts by how steady their scores are, or pulling the texts' prices together (an idea near [PARSER](https://arxiv.org/abs/2609.00575), which scores experts by what they do to the layer's output), gave about 1% on Dory2 with half of the text, and 0 to 0.3% with all of it.
+- **Training after the squeeze** ([2609.06076](https://arxiv.org/abs/2609.06076)) is not a planner's step. We have not tried it.
+
+**What leaving out a kind of text costs.** On Qwen3 0.6B a plan whose prices never saw a kind of text is foretold to drift 1 to 3% more on it, and one priced on Wikipedia and code alone 2 to 4% more on tool calls and long chats. So all seven stay.
+
+Two small models. On a large one this is unproven in our lab, as we have yet to test. The scores and plans: [`runs/plan-method`](../runs/plan-method).
 
 ## Tried, with no result
 

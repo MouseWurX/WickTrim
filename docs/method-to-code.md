@@ -50,6 +50,7 @@ curvature of the KL divergence at the full model.
 | no plan while a test is missing | `plain_plan.py` | `main`, which asks the sweep first and again after |
 | reading the prices, setting the budget | `plain_plan.py` | `read_err`, `plan` |
 | a plan that is foretold to lead on every text, not on their mean | `part_sweep.py`, `plain_plan.py` | `cmd_rivals`, `closest`, `ahead_everywhere` |
+| a second round of tests from inside the plan, under 3 bits | `part_sweep.py`, `plain_plan.py` | `cmd_near`, `in_doubt`, `in_place`, `second_round` |
 | spending the bytes: hull walk, filling the gap, swaps | `bits_pick.py` | `pick`; `clean_ladder` and `hull` prepare the choices |
 
 The planner is a good search, not a proof: `pick` never goes over the budget, but its answer may not be the best possible one.
