@@ -56,7 +56,7 @@ The graphs show every maker whose files we've scored, including the sizes where 
 - **14.5 GB:** no clear win. Xylolabs' regular file beats ours on Wikipedia text, 0.020 against 0.024. Ours has 10% less error on C code. With 0.5 GB more room, Unsloth's file is the better pick, and for code
   our own 13 GB one is closer too.
 - **16 GB and up:** ours are the closest we've scored. They're also a little bigger, by 0.2 GB at 16 and 0.6 GB at 18.5.
-- **Our three smallest are new.** We picked them by their scores on this text, so small leads may be partly luck. For the 10.7 and 11.5 GB ones we also chose the last scaling step that way, from three choices. Those two were replaced on 24 December under the same names, so [check your copy](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF) if you have an older one.
+- **Our three smallest are new.** We picked them by their scores on this text, so small leads may be partly luck. For the 10.7 and 11.5 GB ones we also chose the last scaling step that way, from three choices. Those two were replaced on 24 December under the same names, so [check your copy](https://huggingface.co/MouseWurX/Wicked-Muse-Glimmer-1.5-30B-GGUF) if you have an older one.
 
 ### Cascade 3 30B
 
@@ -102,10 +102,10 @@ These are our best files. [All the results](docs/results.md) has every number, w
 
 | model | our files | which one to pick |
 |---|---|---|
-| **[Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Qwen4-35B-A3B-WickTrim-GGUF)** | 24, 25, 26, 27, 29, 31, 34 and 37 GB | the biggest one that fits. 11.5 GB of each can sit in ordinary memory. For coding on a card with less than about 20 GB, try [Unsloth's](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) first |
-| **[Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF)** | 10.7, 11.5, 14.1, 15.3, 16.9 and 19.8 GB | 16.9 or 19.8 GB if one fits. By size, 10.7 GB suits a 12 GB card and 14.1 GB a 16 GB one, but we haven't run them on those yet. Around 12.4 and 15.3 GB [Xylolabs'](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF) or [Unsloth's](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF) can suit you better: see [the graphs](#glimmer-15-30b) |
-| **[Nemotron-Labs Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF)** | 14.3, 15.2, 16.0, 17.0, 18.0, 18.9 and 22.6 GB | 14.3 GB for a 16 GB card, 18.9 GB if you have the room |
-| **[Mistral 5 Nano "NemoChonk" 95B-A7B Preview](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF)** | 27.3, 29.8, 34.0, 40.0 and 45.9 GB | the biggest one that fits your card and ordinary memory together. Go to 40 GB if you can: it has about half the error of 34 GB. With room for 50 GB, take [Unsloth's](https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF) or [Xylolabs'](https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) |
+| **[Qwen 4 35B-A3B](https://huggingface.co/MouseWurX/Wicked-Qwen4-35B-A3B-GGUF)** | 24, 25, 26, 27, 29, 31, 34 and 37 GB | the biggest one that fits. 11.5 GB of each can sit in ordinary memory. For coding on a card with less than about 20 GB, try [Unsloth's](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) first |
+| **[Muse Glimmer 1.5 30B](https://huggingface.co/MouseWurX/Wicked-Muse-Glimmer-1.5-30B-GGUF)** | 10.7, 11.5, 14.1, 15.3, 16.9 and 19.8 GB | 16.9 or 19.8 GB if one fits. By size, 10.7 GB suits a 12 GB card and 14.1 GB a 16 GB one, but we haven't run them on those yet. Around 12.4 and 15.3 GB [Xylolabs'](https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF) or [Unsloth's](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF) can suit you better: see [the graphs](#glimmer-15-30b) |
+| **[Cascade 3 30B-A3B](https://huggingface.co/MouseWurX/Wicked-Cascade3-30B-A3B-GGUF)** | 14.3, 15.2, 16.0, 17.0, 18.0, 18.9 and 22.6 GB | 14.3 GB for a 16 GB card, 18.9 GB if you have the room |
+| **[Mistral 5 Nano "NemoChonk" 95B-A7B Preview](https://huggingface.co/MouseWurX/Wicked-NemoChonk-95B-A7B-Mistral-5-Nano-GGUF)** | 27.3, 29.8, 34.0, 40.0 and 45.9 GB | the biggest one that fits your card and ordinary memory together. Go to 40 GB if you can: it has about half the error of 34 GB. With room for 50 GB, take [Unsloth's](https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF) or [Xylolabs'](https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) |
 
 ## Can I make my own?
 

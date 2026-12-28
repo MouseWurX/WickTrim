@@ -634,6 +634,18 @@ def test_no_test_of_a_part_is_missing_in_study_49():
     assert (len(parts), len(types), texts, len(done)) == (197, 24, {"wiki", "code"}, 197 * 24 * 2)
 
 
+def test_a_finished_file_says_what_it_is():
+    dense = {"token_embd.weight": ("BF16", 0, [1000, 300000]), "blk.0.ffn_up.weight": ("BF16", 0, [1000, 300000])}
+    assert make.called("Qwen3-0.6B", dense, {}, 367_800_000, "IQ4_XS") == "Wicked-Qwen3-0.6B-0.37GB-IQ4_XS.gguf"
+    assert make.called("Tiny", dense, {}, 3_030_000_000, "Q4_K_M") == "Wicked-Tiny-0.6B-3.0GB-Q4_K_M.gguf"
+    experts = {"blk.0.attn_q.weight": ("BF16", 0, [1000, 1_000_000]), "blk.0.ffn_up_exps.weight": ("BF16", 0, [1000, 1000, 32000])}
+    c = {"text_config": {"num_experts": 64, "num_experts_per_tok": 4}}
+    assert make.called("Big-33B", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-14.3GB-MXFP4.gguf"      # 1 + 32 * 4 / 64
+    assert make.called("Big-33B-Instruct", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-Instruct-14.3GB-MXFP4.gguf"
+    assert make.called("Big-33B-A3B", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-14.3GB-MXFP4.gguf"
+    assert make.called("Big", experts, c, 14.3e9, "MXFP4") == "Wicked-Big-33B-A3B-14.3GB-MXFP4.gguf"
+
+
 def test_a_volume_is_asked_and_not_only_counted(tmp_path, monkeypatch):
     from wicktrim import disk
     assert disk.takes(str(tmp_path), 1000) and not disk.takes(str(tmp_path), 10 ** 18) and not list(tmp_path.iterdir())

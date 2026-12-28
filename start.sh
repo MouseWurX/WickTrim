@@ -122,14 +122,14 @@ switch_off() {
   if [ -n "${RUNPOD_POD_ID:-}" ]; then where=RunPod; elif [ -n "${CONTAINER_ID:-}" ] && [ -n "${CONTAINER_API_KEY:-}" ]; then where=Vast.ai; else return 0; fi
   if [ "$STAY" = 1 ]; then say "this $where machine stays on, and you keep paying for it, until you stop it"; return 0; fi
   if ! safe; then
-    if ls "$OUT"/*-WickTrim-*.gguf >/dev/null 2>&1; then
+    if ls "$OUT"/Wicked-*.gguf >/dev/null 2>&1; then
       say "NOT switching this $where machine off: your finished file would be lost. Copy $OUT away, then stop it yourself. YOU PAY UNTIL YOU DO"
       hold; return 0
     fi
     say "no file is finished, and this machine has no volume that would keep the tests. It is switched off all the same, so that it doesn't go on costing you"
   fi
   local wait=${WICKTRIM_GRACE:-120} file
-  file=$(ls "$OUT"/*-WickTrim-*.gguf 2>/dev/null | grep -v '/mmproj-' | head -1)
+  file=$(ls "$OUT"/Wicked-*.gguf 2>/dev/null | head -1)
   if [ -n "$file" ] && [ "$SAVED" = 0 ]; then   # time to fetch it, so that the machine needn't be started again for that
     wait=${WICKTRIM_GRACE:-900}
     say "your file is $file. Fetch it now, before this machine is off"
