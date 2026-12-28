@@ -50,8 +50,9 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
   picker is our own code and spends the bytes by drift.
 - **NariQ** (Nari Labs; [arXiv 2611.26157](https://arxiv.org/abs/2611.26157)): types chosen per part on a model's own
   agent work, the idea our planner grew from.
-- **One budget for cuts and types**, where removing an expert is the 0-bit choice of the same plan. We developed this independently, on 29 November 2026,
-  but not first: all four papers below were public before ours. We found them only on 28 December. We have run none of it, and no cut our planner chose has been measured.
+- **One budget for cuts and types**, where removing an expert is the 0-bit choice of the same plan. The ideas behind this were already out there. The budget
+  follows NariQ and RCO (above), which we knew before we started. An appendix of RCO's paper (E.2) also lets each expert be pruned or given 2 to 5 bits. Our notes from then don't mention it, but we had the paper, so we don't claim to have got here without RCO.
+  We wrote our version on 29 November 2026, without knowing of the four below. We learned of them on 28 December, after they were public and so was our paper. We have run none of the four, and no cut our planner chose has been measured.
   - **Bayesian Bits** (van Baalen et al., 2020; [arXiv 2005.07093](https://arxiv.org/abs/2005.07093)): 0 bits as one more choice beside the other bit sizes.
   - **ProQuant** (Chen, Yan, Bao, Chen, Zhang, October 2026; [arXiv 2610.30779](https://arxiv.org/abs/2610.30779)): the closest to ours. It picks which experts to remove and how many bits the rest get in one step.
   - **DartMoQP** (Zhang, Wang, Li, Qiao, Zhang, December 2026; [arXiv 2612.18252](https://arxiv.org/abs/2612.18252)): the same for slices inside each expert.

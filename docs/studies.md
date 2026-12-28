@@ -96,7 +96,7 @@ The planner's own estimate, not a measurement: at a 2-bit size it preferred to d
 the rest (0.00055 against 0.00065 with all of them kept). The cut file was never built. **No cut
 chosen by the planner has been measured** (study 6 measured a blunter one), and this program makes none.
 
-We came to this idea on our own, but not first. [How it relates to other work](method.md#how-it-relates-to-other-work) names those who published it before us.
+The ideas behind this were already out there. [How it relates to other work](method.md#how-it-relates-to-other-work) names whose they are.
 
 ## 4. Same format, different planner
 
