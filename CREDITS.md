@@ -50,6 +50,12 @@ WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com
   picker is our own code and spends the bytes by drift.
 - **NariQ** (Nari Labs; [arXiv 2611.26157](https://arxiv.org/abs/2611.26157)): types chosen per part on a model's own
   agent work, the idea our planner grew from.
+- **One budget for cuts and types**, where removing an expert is the 0-bit choice of the same plan. We developed this independently, on 29 November 2026,
+  but not first: all four papers below were public before ours. We found them only on 28 December. We have run none of it, and no cut our planner chose has been measured.
+  - **Bayesian Bits** (van Baalen et al., 2020; [arXiv 2005.07093](https://arxiv.org/abs/2005.07093)): 0 bits as one more choice beside the other bit sizes.
+  - **ProQuant** (Chen, Yan, Bao, Chen, Zhang, October 2026; [arXiv 2610.30779](https://arxiv.org/abs/2610.30779)): the closest to ours. It picks which experts to remove and how many bits the rest get in one step.
+  - **DartMoQP** (Zhang, Wang, Li, Qiao, Zhang, December 2026; [arXiv 2612.18252](https://arxiv.org/abs/2612.18252)): the same for slices inside each expert.
+  - **Collaborative Compression** (Chen et al., 2025; [arXiv 2509.25689](https://arxiv.org/abs/2509.25689)): cuts experts first, then mixes llama.cpp's types under a memory budget.
 - **FWSP** (Lin Yao; [arXiv 2611.34612](https://arxiv.org/abs/2611.34612)): editing a finished file with forward passes only, checked in pairs and undone
   on a loss. The idea behind [`forward_tune.py`](https://github.com/MouseWurX/WickTrim/blob/e70309d51f33f138155a6425d00cda031cf75d20/src/wicktrim/scripts/forward_tune.py), which we no longer use. The paper has no public code; ours is our own.
 - **GSQ** (Dadgarnia et al., ISTA-DASLab; [arXiv 2604.18556](https://arxiv.org/abs/2604.18556),
