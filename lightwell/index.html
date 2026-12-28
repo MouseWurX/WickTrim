@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lightwell technical report</title>
+<link rel="icon" href="logo/lightsmith-tile.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eff7;--panel:#ffffff;--ink:#16202e;--mute:#54606f;--rule:#ccd6e3;--teal:#1a5fb0}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:32px 18px 80px}h1,h2,h3,strong,p,li,td,th{color:var(--ink)}h1{font-weight:800;font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px}h2{font-weight:800;font-size:28px;border-top:2px solid var(--ink);padding-top:14px;margin-top:48px}h3{font-size:20px;margin-top:30px}
+table{border-collapse:collapse;font-size:15px;background:var(--panel)}th,td{border-bottom:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top}.tw{overflow-x:auto;margin:14px 0}
+code{font-size:.9em;overflow-wrap:anywhere}pre{overflow-x:auto;background:var(--panel);padding:12px}a{color:var(--teal);overflow-wrap:anywhere}
+figure{margin:22px 0}figcaption{color:var(--mute);font-size:14.5px;margin-top:8px}.still{overflow-x:auto}.still img{display:block;width:100%;min-width:560px}
+.toc{columns:2 260px;font-size:15px;padding:14px 18px;background:var(--panel);border:1px solid var(--rule)}.toc a{display:block;padding:2px 0}
+</style></head><body><header style="max-width:900px;margin:0 auto;padding:28px 18px 0"><a href="https://github.com/MouseWurX/Lightsmith" style="display:inline-flex;align-items:center;gap:14px;color:var(--ink);text-decoration:none"><img src="logo/lightsmith-tile.svg" alt="Lightsmith" width="72" height="72"><span><b style="font-size:22px">Lightwell</b><br>a plugin for Lightsmith</span></a><div id="get-pdf"></div><script src="get-pdf.js" defer></script></header><main id="doc"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script>
+fetch('README.md').then(r=>r.text()).then(t=>{
+  const doc=document.getElementById('doc');
+  doc.innerHTML=marked.parse(t.replace(/^---[\s\S]*?\n---\n/,'')).replace(/<table>/g,'<div class="tw"><table>').replace(/<\/table>/g,'</table></div>');
+  const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
+  // Each image becomes a figure with its caption.
+  for(const img of doc.querySelectorAll('img')){
+    const name=img.alt&&(img.getAttribute('src').match(/([\w-]+)\.svg/)||[])[1];
+    if(!name)continue;
+    const fig=make('figure'),cap=make('figcaption'),box=make('div','still');
+    cap.textContent=img.alt;
+    (img.closest('p')||img).replaceWith(fig);
+    fig.append(box,cap);
+    img.src='graphs/'+name+'.svg';box.append(img);
+  }
+  const toc=make('nav','toc');
+  [...doc.querySelectorAll('h2')].forEach((h,i)=>{h.id='s'+i;const a=make('a');a.href='#s'+i;a.textContent=h.textContent;toc.append(a)});
+  doc.querySelector('h2').before(toc);
+});
+</script></body></html>
