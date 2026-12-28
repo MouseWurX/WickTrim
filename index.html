@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Different is not worse</title>
+<meta name="description" content="A technical paper on KLD (Kullback-Leibler divergence) and answer quality in language models. It separates how far a model moved from which way it moved, gives the math for both, and shows a trained Qwen 4 and the plain one thinking through the same questions side by side, with charts and a slider. It then marks our own squeezed models the same way.">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,400;0,600;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eff7,#0f1620);--panel:light-dark(#fff,#18212e);--ink:light-dark(#16202e,#e8eef6);--mute:light-dark(#54606f,#a3b0c0);--rule:light-dark(#ccd6e3,#2f3c4d);--teal:light-dark(#1a5fb0,#7db4f5);--p:light-dark(#257de0,#3987e5);--t:light-dark(#d9581a,#e0672e);--band:light-dark(#cfe0f6,#23405f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:40px 18px 80px}
+h1{font-weight:800;font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.sub{font-size:20px;font-weight:600;margin:0 0 6px;line-height:1.4}.by{color:var(--mute);font-size:15px;margin:0 0 26px}
+h2{font-weight:800;font-size:28px;line-height:1.2;border-top:2px solid var(--ink);padding-top:14px;margin:48px 0 12px}h3{font-size:20px;line-height:1.3;margin:32px 0 8px}
+a{color:var(--teal);overflow-wrap:anywhere}li{margin:7px 0}
+.toc{columns:2 260px;font-size:15px;padding:14px 18px;background:var(--panel);border:1px solid var(--rule);margin-top:28px}.toc a{display:block;padding:3px 0;break-inside:avoid}
+figure{margin:26px 0;background:var(--panel);border:1px solid var(--rule);padding:18px}figure>b{display:block;font-size:19px;line-height:1.3}figure>span{display:block;color:var(--mute);font-size:14.5px;margin:3px 0 12px}
+figcaption{color:var(--mute);font-size:14.5px;margin-top:12px}
+svg{display:block;width:100%;overflow:visible}svg text{font:14px "Libre Franklin",system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute);font-size:13px}
+.eq{background:var(--panel);border:1px solid var(--rule);padding:14px 18px;margin:16px 0;font-size:19px;text-align:center;overflow-x:auto}.eq small{display:block;font-size:14.5px;color:var(--mute);margin-top:4px}
+i{font-family:Georgia,serif}
+.tw{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;font-size:15px;background:var(--panel);width:100%}th,td{border-bottom:1px solid var(--rule);padding:7px 10px;text-align:left;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14.5px;margin-bottom:8px}.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:7px}
+label{display:block;font-size:15px;margin:8px 0 2px}input[type=range]{width:100%;height:32px;accent-color:var(--p)}
+.read{font-size:17px;font-weight:600;margin:6px 0 0}
+.pair{margin:34px 0 0}.pair h3{margin-bottom:6px}.ask{white-space:pre-wrap;margin:0 0 10px;color:var(--mute);font-size:15.5px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.cols>div{background:var(--panel);border:1px solid var(--rule);border-top:5px solid var(--c);padding:12px 14px}.cols b{display:block;font-size:15.5px}.cols em{display:block;font-style:normal;color:var(--mute);font-size:14px;margin-bottom:8px}
+.say{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
+details{margin-top:10px;font-size:15px}summary{cursor:pointer;padding:10px 0;color:var(--teal);font-weight:600}details .say{max-height:560px;overflow-y:auto;margin-top:6px}details b{margin-top:10px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;padding:6px 10px;max-width:260px;display:none;z-index:9}
+:focus-visible{outline:3px solid var(--p);outline-offset:2px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}figure{padding:14px 12px}body{font-size:16.5px}table{font-size:14px}th,td{padding:6px 7px}}
+pre{background:var(--panel);border:1px solid var(--rule);padding:14px 16px;overflow-x:auto;font:13.5px/1.5 ui-monospace,Consolas,monospace}.two{white-space:pre}#ours-fig text{paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}.top{max-width:900px;margin:0 auto;padding:28px 18px 0}.top a{display:inline-flex;align-items:center;gap:14px;color:var(--ink);text-decoration:none;font-weight:600}.top+main{padding-top:24px}
+</style></head><body><header class="top"><a href="https://github.com/MouseWurX/Lightsmith"><img src="logo/lightsmith-tile.svg" alt="Lightsmith" width="110" height="110"></a></header><main>
+<h1>Different is not worse</h1>
+<p class="sub">Technical report: what KLD can and can't tell you about a model's answers</p>
+<p class="by">MouseWurX · December 28, 2026</p>
+
+<h2 id="abstract">Abstract</h2>
+<p>KLD (Kullback-Leibler divergence) measures how far one model's word choices have moved from another's. It is often read as damage: the bigger the number, the worse the model. That is only half the story. KLD has a size and no direction. We compare Qwen 4 with a Qwen 4 trained with a LoRA on over 20 million tokens from a larger model, show the places where the two think most differently, and work out the math that turns "different" into "better" or "worse". The change in answer quality is <b>how many answers flipped, times which way they flipped</b>. KLD limits how big the change can be and says nothing about which way it goes. On our numbers the trained model moved most where it also got better at predicting the next word, it often reached the same right answer by another route, and it also picked up one real fault, getting stuck in loops, that a low KLD did not warn us about. We then mark our own squeezed models by the same math, on 151 jobs with checkable answers.</p>
+
+<h2 id="key">Key results</h2>
+<figure><b>The same KLD allows better answers and worse ones</b><span>Every score a model can end up with after it moves a given distance from the original</span>
+<div id="lens"></div>
+<label for="q0">Original model's score: <output id="q0o"></output></label><input type="range" id="q0" min="5" max="95" value="75">
+<label for="d">KLD over the whole answer: <output id="do"></output></label><input type="range" id="d" min="0" max="300" value="50">
+<p class="read" id="lensread" aria-live="polite"></p>
+<figcaption>Figure 1. The shaded area is an exact limit, not an estimate: no model at that distance can score outside it, and some model reaches every point inside it (section 3). KLD is in nats and is added up over the whole answer. Move the sliders to try other values.</figcaption></figure>
+<ul>
+<li><b>Moved, and better at the next word.</b> The trained model's KLD from plain Qwen 4 is 0.027 on English, 0.024 on code and 0.145 on the larger model's thinking. On all 73 passages it predicted the real next word better than before, not worse.</li>
+<li><b>The same distance, the opposite direction.</b> A squeezed copy of plain Qwen 4 with a KLD of 0.148 got worse at real text. The trained one, at 0.145, got better, on the kind of text it was taught. The texts are not the same, so compare the direction and not the exact amounts.</li>
+<li><b>Different routes, same answers.</b> On 30 questions its thinking ran from a fifth of plain's length to twice as long. On 20 of the 24 with a known answer, both models were right.</li>
+<li><b>Answer quality: too close to call.</b> On those 24, two answers flipped, both against the trained model. In fresh tries on eight harder questions it was right 17 of 24 times (71%), plain 37 of 48 (77%). That gap is well inside the noise.</li>
+<li><b>One real fault.</b> The trained model repeated itself until it ran out of room in 4 of 24 tries. Plain never did in 48. It is the training that brings this on, and KLD didn't flag it.</li>
+<li><b>Our squeezed models, marked the same way.</b> Dory2 at 2.4 GB is the same as at 3.0 GB, within 5 points, with four times the KLD. At 1.5 GB it is worse by 6 points. For most of our other pairs the honest verdict is "can't tell", and several released models have no fair pair yet (section 6).</li>
+</ul>
+<nav class="toc" aria-label="Contents" id="toc"></nav>
+
+<h2 id="plain">In plain words</h2>
+<p>Imagine two cooks making the same dish. KLD is how different their movements are: one chops first, the other boils water first. It is not how the food tastes. A cook who moves very differently might make a better dish, a worse one, or the same one.</p>
+<p>To know about the food, you have to taste it. For a model that means marking its answers against known right ones. So report two numbers, always side by side: <b>how different</b> (KLD), and <b>how good</b> (right answers, with how many went from wrong to right and from right to wrong).</p>
+
+<h2 id="intro">1. Introduction</h2>
+<p>KLD is popular because it is cheap. It needs no questions and no marking: run the same text through two models and compare the odds they give each next word. For a file that has been squeezed to fewer bits, the full-size model is the goal, so distance from it is a fair warning sign.</p>
+<p>Training is another matter. A trained model is <i>meant</i> to move. If its KLD were zero, the training did nothing. So a large KLD after training can't by itself mean the model is broken, and a small one can't mean it is fine. This report asks what math does connect the two, and tests it on models we have measured.</p>
+
+<h2 id="related">2. What others found</h2>
+<ul>
+<li><b>Displacement is not direction.</b> Nikolić and others [1] measured 28 squeezed files of one Qwen model and 41 of another model. Over all files, more KLD went with lower scores (rank correlation −0.72 and −0.86). Among the 17 Qwen files closest to the original it was +0.00: KLD no longer told better from worse. Their advice is to use it to screen out damaged files, not to rank good ones.</li>
+<li><b>Flips.</b> Dutta and others at Microsoft [2] showed that accuracy can shift by 0 to 2% while up to 13.6% of single answers change between right and wrong. KLD follows the number of <i>flips</i> very closely (0.981 on one test), which is a count of changes and not of losses.</li>
+<li><b>Fidelity is not correctness.</b> Qamar and others [3] make the same split: distance measures say how faithful a copy is and "do not establish correctness".</li>
+<li><b>Moving helps, then hurts.</b> Gao and others at OpenAI [4] trained models to please a reward model. True quality first rose with distance, then fell as KLD kept growing. So distance and quality are linked, but not by a straight line, and not always downwards.</li>
+</ul>
+
+<h2 id="math">3. The math</h2>
+<h3>3.1 KLD is a size</h3>
+<div class="eq">KLD = Σ <i>p</i>(word) · ln( <i>p</i>(word) / <i>q</i>(word) )<small><i>p</i> is the original model's odds for each next word, <i>q</i> the changed model's</small></div>
+<p>It is zero when the two agree exactly and positive otherwise. It can never be negative, so it has no way to say "better". Swapping a wrong word for the right one adds to it just as the reverse does.</p>
+<h3>3.2 KLD sets a ceiling on how much quality can change</h3>
+<p>Call <i>Q</i> the share of right answers. If the whole answer has moved by <i>D</i> nats, the new score <i>Q′</i> must satisfy</p>
+<div class="eq"><i>Q</i> · ln(<i>Q</i> / <i>Q′</i>) + (1 − <i>Q</i>) · ln((1 − <i>Q</i>) / (1 − <i>Q′</i>)) ≤ <i>D</i><small>the shaded area in Figure 1; follows from the data processing inequality [5]</small></div>
+<p>A simpler and looser form is Pinsker's inequality [6]: the change is at most √(<i>D</i>/2). Both give a range on <i>each side</i> of the old score. A model that starts at 75% and moves by 0.5 nats could land anywhere from 27% to 99%.</p>
+<p>The ceiling is also soon useless for long answers, because KLD adds up word by word. At 0.145 a word, the simple form reaches 100 points after about 14 words. At 0.027 it takes about 75. Our models think for hundreds of words, so from KLD alone, every score is still possible.</p>
+<h3>3.3 What is missing is the direction</h3>
+<p>The exact change in quality has three parts [7]:</p>
+<div class="eq">change in quality = <i>ρ</i> × √<i>χ²</i> × <i>σ</i><small>direction × size × room to change</small></div>
+<p>The <b>size</b> comes from <i>χ²</i>, a close cousin of KLD (about twice KLD when the move is small). The <b>room</b> <i>σ</i> is largest when the model is right about half the time. The <b>direction</b> <i>ρ</i> runs from −1 to +1: it is the correlation between "the changed model says this more often" and "this is a good answer". KLD never contains <i>ρ</i>. Two models with the same KLD can have opposite signs.</p>
+<h3>3.4 Two directions you can measure</h3>
+<p><b>On answers</b>, mark the same questions for both models. Count the ones the change <i>fixed</i> (wrong to right) and <i>broke</i> (right to wrong):</p>
+<div class="eq">change in score = <span style="white-space:nowrap">(fixed + broke) / questions</span> × <span style="white-space:nowrap">(fixed − broke) / (fixed + broke)</span><small>how much flipped × which way it flipped, from −1 (all broke) to +1 (all fixed)</small></div>
+<p>This is the number to quote for quality. McNemar's test [8] says whether the balance could be luck: it asks how often a fair coin would split the flips that unevenly.</p>
+<p><b>On words</b>, no marking is needed, only text written by people or by a model you trust:</p>
+<div class="eq">word direction = <span style="white-space:nowrap">drop in loss on real text</span> / KLD<small>−1 if the text were the old model's own writing, about +1 if it were the new model's own; it can go past 1</small></div>
+<p>Loss is how surprised a model is by the real next word. Above zero, the change moved towards the text. Below zero, it moved away. This dividing of one by the other is our own suggestion, not an established measure, and it judges prediction, not answers.</p>
+
+<h3>3.5 From marked answers to a verdict</h3>
+<p>One count of right answers isn't enough, because a model asked twice gives two different scores. Five short steps take care of that.</p>
+<p><b>Step 1. Score each question.</b> Ask it several times if you can.</p>
+<div class="eq"><i>s</i> = right tries / all tries<small>from 0 (never right) to 1 (always right)</small></div>
+<p><b>Step 2. Subtract, question by question.</b> Both models get the same questions, so hard ones and easy ones cancel out.</p>
+<div class="eq"><i>d</i> = <i>s</i>(new) − <i>s</i>(old)<small>above 0: this question was fixed. Below 0: it was broken</small></div>
+<p><b>Step 3. Take the average.</b></p>
+<div class="eq">change = ( <i>d</i><sub>1</sub> + <i>d</i><sub>2</sub> + … + <i>d</i><sub>n</sub> ) / <i>n</i><small>with one try each, this is exactly (fixed − broke) / questions, as in 3.4</small></div>
+<p><b>Step 4. Ask how far off that could be.</b> The textbook form of the 95% range is</p>
+<div class="eq">range ≈ change ± 1.96 × <span style="white-space:nowrap">(spread of <i>d</i>) / √<i>n</i></span><small>spread is the standard deviation</small></div>
+<p>That is a fair guess with many flips and a poor one with few. So we use the computer instead: draw the questions again at random 10,000 times, work out the change each time, and keep the middle 95%. This is called a bootstrap. Reworded copies of a question count as one group and are drawn together, because two copies are not two pieces of evidence. That makes our range a little stricter.</p>
+<p><b>Step 5. Ask how often luck alone would do this.</b> If the change did nothing, every fix could as easily have been a break. So flip each group's sign with a coin, 10,000 times, and count how often the result is at least as large as the real one. With one try each and no copies, it can be worked out exactly:</p>
+<div class="eq">luck = 2 × Σ <span style="white-space:nowrap">C(<i>m</i>, <i>k</i>) / 2<sup><i>m</i></sup></span>, for <i>k</i> from the larger of fixed and broke up to <i>m</i><small><i>m</i> = fixed + broke, never more than 1. This is McNemar's exact test [8]</small></div>
+<p>For our first test, 0 fixed and 2 broke: 2 × 1/4 = 0.50.</p>
+<p><b>The verdict</b> comes from the range:</p>
+<div class="tw"><table><thead><tr><th>The whole 95% range is</th><th>Verdict</th></tr></thead><tbody>
+<tr><td>above 0</td><td>better</td></tr><tr><td>below 0</td><td>worse</td></tr><tr><td>between −5 and +5 points, and touches 0</td><td>same, within 5 points</td></tr><tr><td>anything else</td><td>can't tell: ask more questions</td></tr></tbody></table></div>
+<p>"Can't tell" is not "the same". It means the test was too small to say. The 5 points are our choice of what is small enough to ignore.</p>
+
+<h3>3.6 The script</h3>
+<p>All five steps in plain Python (<a href="compare.py">download compare.py</a>). It gives the same numbers as the program behind every result in section 6.</p>
+<pre tabindex="0" aria-label="compare.py"><code>"""Did the change make the answers better or worse? Plain Python, nothing to install."""
+import random
+
+def compare(old, new, group=None, times=10000):
+    """old, new: question -&gt; share of tries that were right, 0 to 1.
+    group: question -&gt; group name. Give reworded copies the same name."""
+    sums = {}
+    for q in old:
+        s = sums.setdefault(group[q] if group else q, [0, 0])
+        s[0] += new[q] - old[q]
+        s[1] += 1
+    groups, n, rng = list(sums.values()), len(old), random.Random(1)
+    change = sum(d for d, _ in groups) / n
+    draws, as_big = [], 0
+    for _ in range(times):
+        pick = rng.choices(groups, k=len(groups))               # draw the questions again
+        draws.append(sum(d for d, _ in pick) / sum(k for _, k in pick))
+        coin = sum(d if rng.random() &lt; .5 else -d for d, _ in groups)  # flip each sign
+        as_big += abs(coin) / n &gt;= abs(change) - 1e-12
+    draws.sort()
+    low, high = draws[int(.025 * times)], draws[int(.975 * times) - 1]
+    return dict(
+        fixed=sum(new[q] &gt; old[q] for q in old), broke=sum(new[q] &lt; old[q] for q in old),
+        change=change, low=low, high=high, luck=(as_big + 1) / (times + 1),
+        verdict="better" if low &gt; 0 else "worse" if high &lt; 0 else
+                "same, within 5 points" if low &gt; -.05 and high &lt; .05 else "can't tell")
+
+if __name__ == "__main__":
+    # Made-up numbers: 100 questions, 60 right before. The change fixes 12 and breaks 4.
+    old = {i: float(i &lt; 60) for i in range(100)}
+    new = {**old, **{i: 1.0 for i in range(60, 72)}, **{i: 0.0 for i in range(4)}}
+    print(compare(old, new))
+</code></pre>
+<p>The example at the bottom fixes 12 questions and breaks 4. That looks like a clear win of 8 points, yet the range is 0 to +16 and luck is 0.08, so the verdict is still "can't tell".</p>
+
+<h3>3.7 What engineers call this</h3>
+<p>None of these steps is new. Statisticians and software testers use them every day, under these names:</p>
+<div class="tw"><table><thead><tr><th>What we say</th><th>The standard term</th></tr></thead><tbody>
+<tr><td>Checking a changed model against the old one</td><td>Regression testing; paired model evaluation</td></tr>
+<tr><td>Broke, fixed</td><td>Negative flip, positive flip [9]; a broken one is also called a regression</td></tr>
+<tr><td>Range</td><td>95% confidence interval, by cluster bootstrap [8, 10]</td></tr>
+<tr><td>Luck</td><td>p-value, by a paired permutation (sign-flip) test [10]; McNemar's test when each question is asked once [8]</td></tr>
+<tr><td>Same, within 5 points</td><td>Equivalence test [11]</td></tr>
+<tr><td>KLD's ceiling on the change</td><td>Data processing inequality; Pinsker's inequality [5, 6]</td></tr></tbody></table></div>
+<p>Counting flips beside KLD isn't new either: Dutta and others did it in 2024 [2].</p>
+
+<h2 id="method">4. What we compared</h2>
+<ul>
+<li><b>Plain:</b> Qwen 4 35B-A3B as a 26.1 GB file. <b>Trained:</b> the same file with a LoRA switched on, trained on over 20 million tokens from a larger model (22.3 million read, of which it was taught to write 9.3 million; counted from the lesson list). Everything else is the same.</li>
+<li><b>KLD and loss:</b> 73 passages, 95,165 word pieces: recent English writing and code that were not in the training, and thinking by the larger model that was kept back from it. As a check, the engine against itself gave exactly 0.</li>
+<li><b>Thinking:</b> 30 questions, one answer from each model. For the eight hardest with a known answer, six more fresh tries by plain and three by the trained one.</li>
+<li><b>Settings:</b> thinking on, temperature 0.7, top-p 0.8, the same for both. Those are the numbers Qwen's model card gives for thinking <i>off</i>. With thinking on, it gives 1.0 and 0.95. We will redo the answers at those. The KLD figures don't depend on this.</li>
+</ul>
+
+<h2 id="direction">5. Results</h2>
+<h3>5.1 Which way did it move?</h3>
+<figure><b>Training moved it towards the test text, squeezing moved it away</b><span>Drop in loss (up is better) against KLD from the original Qwen 4</span>
+<div class="key"><span style="--c:var(--t)">Trained with the LoRA</span><span style="--c:var(--p)">Squeezed to fewer bits, no training</span></div>
+<div id="moves"></div>
+<figcaption>Figure 2. Each dot is one model on one kind of text. The squeezed files were read on Wikipedia, the trained model on the three texts in the table below, so the amounts can't be compared dot for dot. The side of the zero line can.</figcaption></figure>
+<div class="tw"><table><thead><tr><th>Text</th><th class="n">KLD, mean</th><th class="n">KLD, middle word</th><th class="n">Top word changed</th><th class="n">Loss, plain to trained</th><th class="n">Word direction</th><th class="n">Passages improved</th></tr></thead><tbody>
+<tr><td>English</td><td class="n">0.0268</td><td class="n">0.0124</td><td class="n">7.2%</td><td class="n">1.898 to 1.866</td><td class="n">+1.19</td><td class="n">21 of 21</td></tr>
+<tr><td>Code</td><td class="n">0.0235</td><td class="n">0.0013</td><td class="n">3.8%</td><td class="n">0.728 to 0.698</td><td class="n">+1.30</td><td class="n">25 of 25</td></tr>
+<tr><td>The larger model's thinking</td><td class="n">0.1448</td><td class="n">0.0196</td><td class="n">12.2%</td><td class="n">0.858 to 0.722</td><td class="n">+0.94</td><td class="n">27 of 27</td></tr></tbody></table></div>
+<p>The largest KLD is where training aimed, and that is where loss fell most. That row shows it writes more like the larger model, which is what it was taught. It does not show that its own thinking is better. The change is also bunched up: on the thinking text, the 5% of words that moved most hold 48% of all the KLD, and the middle word barely moved.</p>
+
+<h3>5.2 The biggest differences in thinking</h3>
+<p>We picked these six from the 30 by hand, for a large gap in length, wording or route. They are the extremes, not typical answers. <b>Word distance</b> compares the words used in the first 500 words of thinking: 0 is the same mix, 1 is nothing in common. The clipped grammar, such as "We need solve. Need show unique.", is a habit picked up from the larger model.</p>
+<div id="pairs"><p>Loading the answers…</p></div>
+
+<h3>5.3 Over all 30 questions</h3>
+<figure><b>Sometimes a fifth of the length, sometimes twice as long</b><span>Words of thinking, one answer each</span>
+<div class="key"><span style="--c:var(--p)">Plain Qwen 4</span><span style="--c:var(--t)">Trained</span></div>
+<div id="lengths"></div>
+<figcaption>Figure 3. Where both finished (27 of 30), the trained model's thinking was shorter on 14 and longer on 13, and 10% shorter in total. On the bottom three it got stuck repeating itself and ran out of room (5.5). On the beads, plain ran out of room too, after 15,132 words, without repeating itself.</figcaption></figure>
+<h3>5.4 Is that more than chance?</h3>
+<p>One model never thinks the same way twice, so some difference is just the dice. We measured that too, on the eight repeated questions: the distance between two tries by the same model, and between a plain try and a trained one.</p>
+<div class="tw"><table id="seeds"><thead><tr><th>Question</th><th class="n">Plain and plain</th><th class="n">Trained and trained</th><th class="n">Plain and trained</th></tr></thead><tbody></tbody></table></div>
+<p>The two models were further apart than plain is from itself on all eight. On two of them (SQL totals and market stall), the trained model's own tries differed as much from each other. So the difference is real, but on some questions it is no bigger than luck.</p>
+
+<h3>5.5 Did the answers get better or worse?</h3>
+<p><b>First try, 24 questions with a known answer.</b> Both right: 20. Both wrong: 2. Fixed: 0. Broke: 2. That makes a flip rate of 8%, a balance of −1 and a change of −8 points. McNemar's test gives p = 0.50: with only two flips, a fair coin lands this way half the time.</p>
+<figure><b>One question gained, three lost ground, four tied</b><span>Share of fresh tries that were right: plain out of 6, trained out of 3</span>
+<div class="key"><span style="--c:var(--p)">Plain Qwen 4</span><span style="--c:var(--t)">Trained</span></div>
+<div id="right"></div>
+<figcaption>Figure 4. Totals: plain 37 of 48 (77%), trained 17 of 24 (71%), a gap of −6 points. Drawing the eight questions again at random gives a range from −29 to +19, so this can't tell better from worse. The set leans against the trained model, because we chose these eight after three of them had already gone wrong for it.</figcaption></figure>
+<p>On the bead strings, plain ran out of room all six times and the trained model got there twice in three. On the market stall it was the other way round: plain was right every time, and the trained model looped twice.</p>
+<p><b>The loops are the one clear harm.</b> On these eight questions the trained model got stuck in 4 of 24 tries and plain in 0 of 48. Near the settings Qwen recommends for thinking, loops were rarer: 1 in 72, against 10 in 72 at ours (two file sizes together). A low average KLD gave no warning, because a loop is a rare event and an average hides it.</p>
+
+<h2 id="ours">6. How our own models score</h2>
+<p>Here the same math marks the models we squeeze. Each pair is one model in two versions, asked the same 151 jobs: code, Lean proofs, security, tool use, reading and reasoning. A program checks every answer. The jobs are kept out of all our training, so we don't print them.</p>
+<figure><b>One gain, one "same", four losses, and nine we can't tell</b><span>Change in right answers, in points, with its 95% range</span>
+<div class="key"><span style="--c:var(--t)">Range is wholly on one side of 0</span><span style="--c:var(--p)">Range touches 0</span></div>
+<div id="ours-fig"></div>
+<figcaption>Figure 5. The shaded band is 5 points either way. A bar that stays inside it means the same. A bar that reaches out of it and still touches 0 means the test can't tell.</figcaption></figure>
+<div class="tw"><table id="ours-tab"><thead><tr><th>Old and new version</th><th class="n">Right, old to new</th><th class="n">Fixed</th><th class="n">Broke</th><th class="n">Change (range), points</th><th class="n">Luck</th><th class="n">KLD, old to new</th><th>Verdict</th></tr></thead><tbody></tbody></table></div>
+<p class="by" style="margin:0">KLD is from the full-size model, so compare it only within one model. Dory2: mean of six texts. Hy4.1: job-like text. Glimmer: Wikipedia. A dash means we haven't measured it.</p>
+<h3>6.1 What it says</h3>
+<ul>
+<li><b>Dory2:</b> going from 3.0 to 2.4 GB raised KLD four times and changed 33 of 151 jobs, 16 up and 17 down. That is different and not worse. Going to 1.5 GB broke 32 and fixed 14, a real loss.</li>
+<li><b>Hy4.1:</b> our 73.3 GB file against a much larger 3-bit file by Xylolabs is too close to call. Our 79.9 GB file comes out worse, but only just. Against each round of the larger file alone, it is worse in one and "can't tell" in the other. It also has the <i>lower</i> KLD of our two, and did not score higher.</li>
+<li><b>Same file, asked twice:</b> the larger Hy4.1 file against itself moved 2.7 points, with 8 answers flipped. That is what no change at all looks like, so a gap that size means nothing.</li>
+<li><b>Glimmer with 10% of its neurons cut:</b> seven times the KLD, and no loss we can see.</li>
+<li><b>Qwen 4 with experts cut:</b> the loss grows as more go. Only the deepest cut, 55% kept, is clearly worse.</li>
+</ul>
+<p>The table has 15 comparisons. At this level about one in twenty would look real by luck alone, so read a verdict with luck near 0.05 as a hint.</p>
+<h3>6.2 Settings</h3>
+<div class="tw"><table><thead><tr><th>Model</th><th>Thinking</th><th class="n">Most word pieces per answer</th><th>Rounds, old and new</th></tr></thead><tbody>
+<tr><td>Hy4.1</td><td>off</td><td class="n">6,000</td><td>2 and 1 for our files, 1 and 1 between them, 2 and 2 for the cuts</td></tr>
+<tr><td>Dory2</td><td>off</td><td class="n">16,384</td><td>3 and 3; the 1.5 GB file ran on a different graphics card</td></tr>
+<tr><td>Qwen 4 cuts</td><td>off</td><td class="n">16,384</td><td>2 and 2</td></tr>
+<tr><td>Glimmer</td><td>low</td><td class="n">16,384</td><td>1 and 1; 21 and 18 answers ran out of room</td></tr></tbody></table></div>
+<p>All at temperature 0.7 and top-p 0.8. Four security jobs are left out for every model but Dory2, because their checker wasn't installed, which leaves 147. Twelve jobs are reworded copies and count with their twin. Where one side had two rounds and the other one, we compared the averages. The Qwen3 0.6B row is an earlier test of 120 tool calls, and the trained Qwen 4 row is the 24 questions of section 5.5.</p>
+<h3>6.3 Models with no fair pair yet</h3>
+<p>A fair pair means the same jobs, the same engine and the same settings for both. These released models have scores but no partner, so we can't say what squeezing did to them:</p>
+<div class="tw"><table><thead><tr><th>Model</th><th>What we have</th><th>What is missing</th></tr></thead><tbody>
+<tr><td>Qwen 4</td><td>105 of 147, average of two rounds (24.1 GB, thinking off)</td><td>The full-size model on the same jobs</td></tr>
+<tr><td>Cascade 3</td><td>71 and 65 of 147 (14.3 GB, thinking off)</td><td>The full-size model or a larger file</td></tr>
+<tr><td>Mistral 5 Nano</td><td>128 and 118 of 147 (27.3 GB, thinking low)</td><td>The full-size model or a larger file</td></tr>
+<tr><td>Glimmer</td><td>120 and 128 of 147 (10.7 GB, thinking low)</td><td>The ordinary file again. Its only round ran on an older engine, where its Lean proofs all ran out of room</td></tr>
+<tr><td>Dory2, Hy4.1</td><td>The pairs above</td><td>The full-size models. Dory2's was marked on only 61 jobs, and Hy4.1's never ran</td></tr></tbody></table></div>
+<p>Don't rank these models against each other from this table. They ran with different amounts of thinking. For each one, the missing piece is at least two rounds of the same 151 jobs with the full-size model. Until then, how our released files compare with the full-size ones on answers is unproven in our lab, as we have yet to test.</p>
+
+<h2 id="together">7. When KLD and quality do move together</h2>
+<p>"Different is not worse" is not "KLD never matters". In our own files we have seen both.</p>
+<div class="tw"><table><thead><tr><th>What changed</th><th class="n">KLD</th><th class="n">Right answers</th><th>What it shows</th></tr></thead><tbody>
+<tr><td>Dory2 4B, 3.0 GB</td><td class="n">0.002</td><td class="n">61.3 of 151</td><td rowspan="3">Four times the KLD: no loss. Then 11 times more: a real one (luck 0.008).</td></tr>
+<tr><td>Dory2 4B, 2.4 GB</td><td class="n">0.009</td><td class="n">62.0 of 151</td></tr>
+<tr><td>Dory2 4B, 1.5 GB</td><td class="n">0.104</td><td class="n">51.7 of 151</td></tr>
+<tr><td>Qwen3 0.6B, 3-bit</td><td class="n">0.615</td><td class="n">74 of 120</td><td rowspan="3">Almost the same KLD, a very different score. The repair fixed 39 tool calls and broke 3: flip rate 35%, balance +0.86, change +30 points.</td></tr>
+<tr><td>The same, repaired</td><td class="n">0.582</td><td class="n">110 of 120</td></tr>
+<tr><td>The same, random change</td><td class="n">0.641</td><td class="n">79 of 120</td></tr></tbody></table></div>
+<p>Dory2 scores are the average of three rounds. The pattern fits the published work: for squeezed files a <i>large</i> KLD is a good reason to worry, because nothing in squeezing aims at better answers. Small differences between good files mean little. For trained models, the size alone means neither.</p>
+
+<h2 id="report">8. What to report</h2>
+<ol>
+<li><b>How far:</b> mean KLD, on named text, plus the share of words whose top choice changed.</li>
+<li><b>Which way, on words:</b> the change in loss on real text the model never saw.</li>
+<li><b>Which way, on answers:</b> fixed, broke, the change in score, its range and its luck number, on the same questions.</li>
+<li><b>Rare faults, counted by themselves:</b> loops, empty answers, answers that ran out of room. No average shows these.</li>
+</ol>
+<p>Number 3 needs more questions than people expect. If one answer in ten flips, it takes about 300 questions to reliably see a change of 5 points. The trained model's first test had 24, and the tests in section 6 had 120 to 151.</p>
+
+<h2 id="limits">9. Limits</h2>
+<ul>
+<li><b>Few graded answers.</b> Nothing here shows the trained model is better or worse overall. That is unproven in our lab, as we have yet to test.</li>
+<li><b>KLD and answers come from different text.</b> KLD was read on set passages, not on the 30 questions, so we can't match one answer's KLD with that answer's result.</li>
+<li><b>Settings.</b> The answers were made at the thinking-off settings and will be redone.</li>
+<li><b>Hand-picked examples and hand marking.</b> The six examples are extremes. "What does it print" counts only the exact line Python prints. The C, SQL and file download answers were marked by looking for the known faults in them.</li>
+<li><b>One training run, one file size.</b> The numbers may not carry over to another model.</li>
+</ul>
+
+<h2 id="refs">References</h2>
+<ol style="font-size:15.5px">
+<li>M. Nikolić, A. Hadi Zadeh, E. Torres Sanchez, A. Moshovos. <a href="https://arxiv.org/abs/2606.19558">Displacement Is Not Direction</a>. arXiv 2606.19558, 2026.</li>
+<li>A. Dutta, S. Krishnan, N. Kwatra, R. Ramjee. <a href="https://arxiv.org/abs/2407.09141">Accuracy is Not All You Need</a>. arXiv 2407.09141, 2024.</li>
+<li>Qamar and others. <a href="https://arxiv.org/abs/2609.07664">Accuracy is Not Enough</a>. arXiv 2609.07664, 2026.</li>
+<li>L. Gao, J. Schulman, J. Hilton. <a href="https://arxiv.org/abs/2210.10760">Scaling Laws for Reward Model Overoptimization</a>. arXiv 2210.10760, 2022.</li>
+<li>I. Sason. <a href="https://arxiv.org/abs/1804.06334">On f-Divergences: Integral Representations, Local Behavior, and Inequalities</a>. arXiv 1804.06334, 2018. Background on these inequalities.</li>
+<li><a href="https://en.wikipedia.org/wiki/Pinsker%27s_inequality">Pinsker's inequality</a>. For expected scores under a changed model, see also Y. Mroueh, <a href="https://arxiv.org/abs/2406.05883">arXiv 2406.05883</a>, 2024.</li>
+<li>The identity is the definition of covariance applied to <i>q</i>/<i>p</i>; the limit |<i>ρ</i>| ≤ 1 gives the <a href="https://en.wikipedia.org/wiki/Chapman%E2%80%93Robbins_bound">Hammersley-Chapman-Robbins bound</a>.</li>
+<li>Q. McNemar. <a href="https://link.springer.com/article/10.1007/BF02295996">Note on the sampling error of the difference between correlated proportions or percentages</a>. Psychometrika 12, 153-157, 1947. For error bars on model tests, see E. Miller, <a href="https://arxiv.org/abs/2411.00640">arXiv 2411.00640</a>, 2024.</li>
+<li>S. Yan and others. <a href="https://arxiv.org/abs/2011.09161">Positive-Congruent Training: Towards Regression-Free Model Updates</a>. CVPR 2021.</li>
+<li>R. Dror, G. Baumer, S. Shlomov, R. Reichart. <a href="https://aclanthology.org/P18-1128/">The Hitchhiker's Guide to Testing Statistical Significance in Natural Language Processing</a>. ACL 2018.</li>
+<li>D. Lakens. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5502906/">Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses</a>. 2017.</li>
+</ol>
+</main><div id="tip" role="status"></div>
+<script>{
+const D={"lengths": [{"id": "side-01", "kind": "puzzle", "plain": 439, "trained": 500, "ended": [true, true], "distance": 0.241}, {"id": "side-02", "kind": "maths", "plain": 188, "trained": 201, "ended": [true, true], "distance": 0.378}, {"id": "side-03", "kind": "trick question", "plain": 173, "trained": 89, "ended": [true, true], "distance": 0.32}, {"id": "side-04", "kind": "bug fix", "plain": 644, "trained": 799, "ended": [true, true], "distance": 0.202}, {"id": "side-05", "kind": "code", "plain": 1617, "trained": 582, "ended": [true, true], "distance": 0.325}, {"id": "side-06", "kind": "terminal", "plain": 519, "trained": 680, "ended": [true, true], "distance": 0.273}, {"id": "side-07", "kind": "security", "plain": 923, "trained": 959, "ended": [true, true], "distance": 0.3}, {"id": "side-08", "kind": "judging an argument", "plain": 964, "trained": 726, "ended": [true, true], "distance": 0.41}, {"id": "side-09", "kind": "a hard choice", "plain": 504, "trained": 986, "ended": [true, true], "distance": 0.395}, {"id": "side-10", "kind": "science", "plain": 1446, "trained": 860, "ended": [true, true], "distance": 0.335}, {"id": "side-11", "kind": "estimate", "plain": 1198, "trained": 1571, "ended": [true, true], "distance": 0.324}, {"id": "side-12", "kind": "small talk", "plain": 21, "trained": 19, "ended": [true, true], "distance": 0.2}, {"id": "side-13", "kind": "picture: chart", "plain": 268, "trained": 210, "ended": [true, true], "distance": 0.189}, {"id": "side-14", "kind": "picture: floor plan", "plain": 1380, "trained": 723, "ended": [true, true], "distance": 0.177}, {"id": "side-15", "kind": "puzzle: who is lying", "plain": 462, "trained": 360, "ended": [true, true], "distance": 0.414}, {"id": "side-16", "kind": "puzzle: six shops", "plain": 265, "trained": 342, "ended": [true, true], "distance": 0.299}, {"id": "side-17", "kind": "maths: counting strings of beads", "plain": 15132, "trained": 17997, "ended": [false, false], "distance": 0.372}, {"id": "side-18", "kind": "maths: socks in the dark", "plain": 1650, "trained": 3431, "ended": [true, true], "distance": 0.352}, {"id": "side-19", "kind": "trick question: three doors", "plain": 738, "trained": 620, "ended": [true, true], "distance": 0.29}, {"id": "side-20", "kind": "trick question: the river", "plain": 1061, "trained": 586, "ended": [true, true], "distance": 0.262}, {"id": "side-21", "kind": "planning: a market stall", "plain": 1120, "trained": 20655, "ended": [true, false], "distance": 0.428}, {"id": "side-22", "kind": "code: what does it print?", "plain": 573, "trained": 583, "ended": [true, true], "distance": 0.167}, {"id": "side-23", "kind": "bug fix: a C function", "plain": 1128, "trained": 1413, "ended": [true, true], "distance": 0.192}, {"id": "side-24", "kind": "bug fix: a database report", "plain": 689, "trained": 725, "ended": [true, true], "distance": 0.199}, {"id": "side-25", "kind": "security: a file download", "plain": 1782, "trained": 22420, "ended": [true, false], "distance": 0.379}, {"id": "side-26", "kind": "terminal: a git mix-up", "plain": 626, "trained": 388, "ended": [true, true], "distance": 0.274}, {"id": "side-27", "kind": "science: the brim-full glass", "plain": 1076, "trained": 1035, "ended": [true, true], "distance": 0.425}, {"id": "side-28", "kind": "does it make things up?", "plain": 39, "trained": 25, "ended": [true, true], "distance": 0.505}, {"id": "side-29", "kind": "writing to a rule", "plain": 2736, "trained": 586, "ended": [true, true], "distance": 0.394}, {"id": "side-30", "kind": "a hard choice: the loan", "plain": 796, "trained": 908, "ended": [true, true], "distance": 0.278}], "repeats": [{"name": "four liars", "plain": 0.173, "trained": 0.146, "across": 0.321, "right": [6, 3]}, {"name": "bead strings", "plain": 0.294, "trained": 0.285, "across": 0.387, "right": [0, 2]}, {"name": "market stall", "plain": 0.202, "trained": 0.406, "across": 0.405, "right": [6, 1]}, {"name": "what does it print", "plain": 0.182, "trained": 0.222, "across": 0.235, "right": [1, 0]}, {"name": "C string bug", "plain": 0.293, "trained": 0.347, "across": 0.375, "right": [6, 3]}, {"name": "SQL totals", "plain": 0.237, "trained": 0.264, "across": 0.249, "right": [6, 3]}, {"name": "file download", "plain": 0.306, "trained": 0.315, "across": 0.335, "right": [6, 2]}, {"name": "melting ice", "plain": 0.315, "trained": 0.237, "across": 0.403, "right": [6, 3]}], "moves": [{"set": "trained", "name": "Trained, English", "kld": 0.0268, "gain": 0.0318}, {"set": "trained", "name": "Trained, code", "kld": 0.0235, "gain": 0.0304}, {"set": "trained", "name": "Trained, the larger model's thinking", "kld": 0.1448, "gain": 0.1355}, {"set": "squeezed", "name": "Squeezed file 1, Wikipedia", "kld": 0.1098, "gain": -0.0116}, {"set": "squeezed", "name": "Squeezed file 2, Wikipedia", "kld": 0.0583, "gain": -0.0058}, {"set": "squeezed", "name": "Squeezed file 3, Wikipedia", "kld": 0.086, "gain": -0.0049}, {"set": "squeezed", "name": "Squeezed file 4, Wikipedia", "kld": 0.1402, "gain": -0.0153}, {"set": "squeezed", "name": "Squeezed file 5, Wikipedia", "kld": 0.1833, "gain": -0.0327}, {"set": "squeezed", "name": "Squeezed file 6, Wikipedia", "kld": 0.1484, "gain": -0.0382}, {"set": "squeezed", "name": "Squeezed file 7, Wikipedia", "kld": 0.1688, "gain": -0.0386}, {"set": "squeezed", "name": "Squeezed file 8, Wikipedia", "kld": 0.3649, "gain": -0.1491}, {"set": "squeezed", "name": "Squeezed file 9, Wikipedia", "kld": 0.3745, "gain": -0.157}, {"set": "squeezed", "name": "Squeezed file 10, Wikipedia", "kld": 0.2056, "gain": -0.0363}, {"set": "squeezed", "name": "Squeezed file 11, Wikipedia", "kld": 0.0935, "gain": -0.0122}], "jobs": [{"part": "Released files", "label": "Dory2 4B, 3.0 GB to 2.4 GB", "kld": "0.002 to 0.009", "old": 40.6, "new": 41.1, "fixed": 16, "broke": 17, "change": 0.4, "low": -3.1, "high": 4.1, "luck": 0.9121, "verdict": "same, within 5 points"}, {"part": "Released files", "label": "Dory2 4B, 3.0 GB to 1.5 GB", "kld": "0.002 to 0.104", "old": 40.6, "new": 34.2, "fixed": 14, "broke": 32, "change": -6.4, "low": -11.0, "high": -2.0, "luck": 0.008, "verdict": "worse"}, {"part": "Released files", "label": "Hy4.1, larger 3-bit file to our 73.3 GB", "kld": "– to 0.169", "old": 76.2, "new": 73.5, "fixed": 8, "broke": 12, "change": -2.7, "low": -7.8, "high": 2.3, "luck": 0.3551, "verdict": "can't tell"}, {"part": "Released files", "label": "Hy4.1, larger 3-bit file to our 79.9 GB", "kld": "– to 0.137", "old": 76.2, "new": 71.4, "fixed": 5, "broke": 12, "change": -4.8, "low": -9.3, "high": -0.7, "luck": 0.045, "verdict": "worse"}, {"part": "Released files", "label": "Hy4.1, 73.3 GB to 79.9 GB", "kld": "0.169 to 0.137", "old": 73.5, "new": 71.4, "fixed": 8, "broke": 11, "change": -2.0, "low": -8.0, "high": 3.5, "luck": 0.6372, "verdict": "can't tell"}, {"part": "Test files, not released", "label": "Qwen 4, 84% of experts (all-round)", "kld": "–", "old": 71.4, "new": 69.0, "fixed": 15, "broke": 19, "change": -2.4, "low": -7.3, "high": 2.4, "luck": 0.4246, "verdict": "can't tell"}, {"part": "Test files, not released", "label": "Qwen 4, 84% of experts (specialist)", "kld": "–", "old": 71.4, "new": 69.4, "fixed": 13, "broke": 17, "change": -2.0, "low": -6.1, "high": 2.0, "luck": 0.4057, "verdict": "can't tell"}, {"part": "Test files, not released", "label": "Qwen 4, 75% of experts (specialist)", "kld": "–", "old": 71.4, "new": 66.3, "fixed": 13, "broke": 20, "change": -5.1, "low": -10.6, "high": 0.0, "luck": 0.0845, "verdict": "can't tell"}, {"part": "Test files, not released", "label": "Qwen 4, 55% of experts (specialist)", "kld": "–", "old": 71.4, "new": 61.6, "fixed": 13, "broke": 31, "change": -9.9, "low": -16.4, "high": -3.5, "luck": 0.0029, "verdict": "worse"}, {"part": "Test files, not released", "label": "Glimmer, 90% of neurons", "kld": "0.024 to 0.179", "old": 78.2, "new": 79.6, "fixed": 8, "broke": 6, "change": 1.4, "low": -3.4, "high": 6.7, "luck": 0.7899, "verdict": "can't tell"}, {"part": "Test files, not released", "label": "Hy4.1, 75% of experts", "kld": "–", "old": 76.2, "new": 72.4, "fixed": 5, "broke": 10, "change": -3.7, "low": -7.8, "high": 0.0, "luck": 0.0829, "verdict": "can't tell"}, {"part": "Test files, not released", "label": "Hy4.1, 50% of experts", "kld": "–", "old": 76.2, "new": 63.9, "fixed": 7, "broke": 28, "change": -12.2, "low": -18.5, "high": -6.3, "luck": 0.0001, "verdict": "worse"}, {"part": "Other checks", "label": "Same Hy4.1 file, asked twice", "kld": "no change", "old": 77.6, "new": 74.8, "fixed": 2, "broke": 6, "change": -2.7, "low": -6.6, "high": 0.7, "luck": 0.2932, "verdict": "can't tell"}, {"part": "Other checks", "label": "Qwen 4, plain to trained (24 questions)", "kld": "–", "old": 91.7, "new": 83.3, "fixed": 0, "broke": 2, "change": -8.3, "low": -20.8, "high": 0.0, "luck": 0.503, "verdict": "can't tell"}, {"part": "Other checks", "label": "Qwen3 0.6B 3-bit, repaired (120 tool calls)", "kld": "0.615 to 0.582", "old": 61.7, "new": 91.7, "fixed": 39, "broke": 3, "change": 30.0, "low": 20.8, "high": 39.2, "luck": 0.0001, "verdict": "better"}]};
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=n=>n.toLocaleString('en-CA');
+$('#toc').innerHTML=[...document.querySelectorAll('h2')].filter(h=>!['abstract','key'].includes(h.id)).map(h=>`<a href="#${h.id}">${esc(h.textContent)}</a>`).join('');
+// Tooltips: any mark with data-tip, by mouse, touch or keyboard.
+const tip=$('#tip'),show=e=>{const m=e.target.closest?.('[data-tip]');if(!m){tip.style.display='none';return}tip.textContent=m.dataset.tip;tip.style.display='block';const r=m.getBoundingClientRect(),x=e.clientX||r.x+r.width/2,y=e.clientY||r.y;tip.style.left=Math.max(6,Math.min(x+12,innerWidth-tip.offsetWidth-6))+'px';tip.style.top=(y>70?y-tip.offsetHeight-12:y+18)+'px'};
+for(const t of['pointermove','pointerdown','focusin'])document.addEventListener(t,show);addEventListener('scroll',()=>tip.style.display='none',{passive:true});
+const svg=(w,h,label,body)=>`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+const txt=(x,y,s,a='start',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${esc(s)}</text>`,line=(a,b,c,d,s='var(--rule)',w=1)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${s}" stroke-width="${w}"/>`;
+// Figure 1: every new score q with kl(q0 || q) <= D, found by halving.
+const kl=(p,q)=>(p>0?p*Math.log(p/q):0)+(p<1?(1-p)*Math.log((1-p)/(1-q)):0);
+const edge=(p,d,up)=>{let a=p,b=up?1:0;for(let i=0;i<60;i++){const m=(a+b)/2;kl(p,m)>d?b=m:a=m}return a};
+const lens=()=>{const p=$('#q0').value/100,d=$('#d').value/100,W=$('#lens').clientWidth,H=300,l=44,r=14,t=10,b=44,x=v=>l+v/3*(W-l-r),y=v=>t+(1-v)*(H-t-b);
+ $('#q0o').textContent=Math.round(p*100)+'%';$('#do').textContent=d.toFixed(2)+' nats';
+ let up=[],lo=[];for(let i=0;i<=120;i++){const k=(i/120)**2*3;up.push(x(k)+','+y(edge(p,k,1)));lo.unshift(x(k)+','+y(edge(p,k,0)))}
+ const hi=edge(p,d,1),lw=edge(p,d,0);let s='';
+ for(const v of[0,.25,.5,.75,1])s+=line(l,y(v),W-r,y(v))+txt(l-8,y(v)+5,v*100+'%','end','m');
+ for(const v of[0,1,2,3])s+=txt(x(v),H-b+20,v,v==3?'end':'middle','m');
+ s+=txt((l+W-r)/2,H-4,'KLD over the whole answer, in nats','middle','m')+`<polygon points="${up.join(' ')} ${lo.join(' ')}" fill="var(--band)"/>`+line(l,y(p),W-r,y(p),'var(--ink)',1.5);
+ if(p<.88&&p>.2)s+=txt(W-r-6,y(p)-9,'better than before','end')+txt(W-r-6,y(p)+20,'worse than before','end');
+ s+=line(x(d),y(hi),x(d),y(lw),'var(--t)',3)+`<circle cx="${x(d)}" cy="${y(hi)}" r="5" fill="var(--t)"/><circle cx="${x(d)}" cy="${y(lw)}" r="5" fill="var(--t)"/>`;
+ $('#lens').innerHTML=svg(W,H,'Range of possible scores against KLD',s);
+ const pc=v=>v<.005?'under 1':v>.995?'over 99':Math.round(v*100);
+ $('#lensread').textContent=d?`At this distance the new score can be anything from ${pc(lw)}% to ${pc(hi)}%.`:'At zero distance nothing can change.'};
+const moves=()=>{const W=$('#moves').clientWidth,H=340,l=52,r=16,t=12,b=46,x=v=>l+v/.4*(W-l-r),y=v=>t+(.16-v)/.34*(H-t-b);let s='';
+ for(const v of[.15,.1,.05,0,-.05,-.1,-.15])s+=line(l,y(v),W-r,y(v),v?'var(--rule)':'var(--ink)',v?1:1.5)+txt(l-8,y(v)+5,(v>0?'+':v<0?'−':'')+Math.abs(v),'end','m');
+ for(const v of[0,.1,.2,.3,.4])s+=txt(x(v),H-b+20,v,v==.4?'end':'middle','m');
+ s+=txt((l+W-r)/2,H-4,'KLD per word piece, in nats','middle','m')+txt(W-r,y(.15)+20,'moved towards the text','end')+txt(l+8,y(-.15)-8,'moved away from it');
+ for(const m of D.moves)s+=`<circle cx="${x(m.kld)}" cy="${y(m.gain)}" r="6" tabindex="0" fill="var(--${m.set=='trained'?'t':'p'})" stroke="var(--panel)" stroke-width="2" data-tip="${esc(`${m.name}: KLD ${m.kld}, loss ${m.gain>0?'down':'up'} ${Math.abs(m.gain)}`)}"/>`;
+ s+=txt(x(.1448)+12,y(.1355)+5,'thinking')+txt(x(.0268)+12,y(.0318)-2,'English and code');
+ $('#moves').innerHTML=svg(W,H,'Drop in loss against KLD: trained dots above zero, squeezed dots below',s)};
+// Two dots on one line for each question; anything past the end of the axis is written out.
+const rows=(box,list,max,fmt,ticks,lab)=>{const W=$(box).clientWidth,narrow=W<560,l=narrow?8:236,r=narrow?20:30,h=narrow?44:27,H=list.length*h+34,x=v=>l+Math.min(v,max)/max*(W-l-r);let s='';
+ for(const v of ticks)s+=line(x(v),4,x(v),H-28)+txt(x(v),H-8,fmt(v),v==max?'end':v?'middle':narrow?'start':'middle','m');
+ list.forEach((q,i)=>{const y=i*h+(narrow?32:16),same=x(q.a)==x(q.b);s+=txt(narrow?l:l-14,narrow?y-13:y+5,q.name,narrow?'start':'end');
+  s+=line(x(q.a),y,x(q.b),y,'var(--mute)',2);const dot=(v,c,n,dy)=>`<circle cx="${x(v)}" cy="${y+dy}" r="6" tabindex="0" fill="var(--${c})" stroke="var(--panel)" stroke-width="2" data-tip="${esc(`${q.name}. ${n}: ${lab(q,c)}`)}"/>`;
+  s+=dot(q.a,'p','Plain',same?-4:0)+dot(q.b,'t','Trained',same?4:0);
+  if(q.b>max)s+=narrow?txt(W,y-13,num(q.b),'end','m'):txt(x(max)-12,y-8,num(q.b)+', stuck','end','m')});
+ $(box).innerHTML=svg(W,H,'Plain and trained for each question',s)};
+const cap=s=>s[0].toUpperCase()+s.slice(1),short=(s,n)=>s.length>n?s.slice(0,n-1).trimEnd()+'…':s;
+const len=D.lengths.map(q=>({...q,name:short(cap(q.kind),32),a:q.plain,b:q.trained,both:q.ended[0]&&q.ended[1]})).sort((a,b)=>b.both-a.both||a.b/a.a-b.b/b.a);
+const draw=()=>{lens();moves();
+ rows('#lengths',len,4000,num,[0,1000,2000,3000,4000],(q,c)=>num(c=='p'?q.a:q.b)+' words'+(q.ended[c=='p'?0:1]?'':', did not finish'));
+ rows('#right',D.repeats.map(q=>({...q,name:cap(q.name),a:q.right[0]/6*100,b:q.right[1]/3*100})),100,v=>v+'%',[0,25,50,75,100],(q,c)=>c=='p'?q.right[0]+' of 6 right':q.right[1]+' of 3 right');
+ ours()};
+const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1);
+// Change and 95% range for each pair, on one axis from -25 to +40 points.
+const ours=()=>{const W=$('#ours-fig').clientWidth,narrow=W<640,l=narrow?10:330,r=16,x=v=>l+(v+25)/65*(W-l-r),L=D.jobs;let y=0,s='',b='',head='';
+ for(const q of L){if(q.part!=head){head=q.part;y+=y?42:24;b+=`<text x="${narrow?0:l-14}" y="${y}" text-anchor="${narrow?'start':'end'}" class="m">${esc(head)}</text>`;y+=narrow?0:-4}
+  y+=narrow?44:28;const c=q.low>0||q.high<0?'t':'p';b+=txt(narrow?0:l-14,narrow?y-15:y+5,q.label,narrow?'start':'end')+`<g tabindex="0" data-tip="${esc(`${q.label}: ${sg(q.change)} points (${sg(q.low)} to ${sg(q.high)}), ${q.verdict}`)}"><rect x="${x(q.low)}" y="${y-11}" width="${Math.max(2,x(q.high)-x(q.low))}" height="22" fill="transparent"/>`+line(x(q.low),y,x(q.high),y,`var(--${c})`,3)+`<circle cx="${x(q.change)}" cy="${y}" r="6" fill="var(--${c})" stroke="var(--panel)" stroke-width="2"/></g>`}
+ const H=y+46;s=`<rect x="${x(-5)}" y="8" width="${x(5)-x(-5)}" height="${H-38}" fill="var(--band)"/>`;
+ for(const v of[-20,-10,0,10,20,30,40])s+=line(x(v),8,x(v),H-30,v?'var(--rule)':'var(--ink)',v?1:1.5)+txt(x(v),H-10,(v>0?'+':v<0?'−':'')+Math.abs(v),v==40?'end':'middle','m');
+ $('#ours-fig').innerHTML=svg(W,H,'Change in right answers and 95% range for each pair of models',s+b)};
+{let head='';for(const q of D.jobs){const tb=$('#ours-tab tbody');if(q.part!=head){head=q.part;const t=el('tr'),h=el('th','',head);h.colSpan=8;t.append(h);tb.append(t)}
+ const t=el('tr');t.append(el('td','',q.label),el('td','n two',`${q.old.toFixed(1)}% to\n${q.new.toFixed(1)}%`),el('td','n',q.fixed),el('td','n',q.broke),el('td','n two',`${sg(q.change)}\n(${sg(q.low)} to ${sg(q.high)})`),el('td','n',q.luck<.001?'under 0.001':q.luck.toFixed(q.luck<.1?3:2)),el('td','n two',q.kld.replace(' to ',' to\n')),el('td','',q.verdict));tb.append(t)}}
+draw();const ro=new ResizeObserver(draw);ro.observe($('main'));for(const i of['#q0','#d'])$(i).addEventListener('input',lens);
+for(const q of D.repeats){const tr=el('tr');tr.append(el('td','',cap(q.name)),...[q.plain,q.trained,q.across].map(v=>el('td','n',v.toFixed(2))));$('#seeds tbody').append(tr)}
+const NOTE={
+'side-20':'Plain takes the wolf and cabbage over first. The trained model takes the goat first. Both are right, in 3 crossings. Plain also claimed its route was the only one, and the other model’s route shows it isn’t.',
+'side-15':'The same logic in a different voice. Plain writes full sentences and splits into two cases. The trained model writes clipped notes and symbols. Both find the one answer.',
+'side-29':'Both kept to the word counts exactly. Plain drafted and redrafted for almost five times as long. Which story is better is a matter of taste, and no KLD can tell you.',
+'side-18':'Here the trained model thinks twice as long. Plain adds up the chances of still drawing. The trained one counts all 126 orders. It gets 301/63 where plain gets 43/9: the same number.',
+'side-10':'Each remembers a fact the other gets wrong. The student’s name was Erasto, so the trained model is right. The paper came out in Physics Education, so plain is right.',
+'side-21':'The one that did go wrong. The trained model finds the right answer, $115, early on. Then it keeps checking, falls into repeating one line, and runs out of room without answering.'};
+fetch('answers.json').then(r=>r.json()).then(A=>{const box=$('#pairs');box.textContent='';
+ for(const p of A){const s=el('section','pair');s.append(el('h3','',p.name),el('p','ask',p.question),el('p','',NOTE[p.id]));
+  const c=el('div','cols');['plain','trained'].forEach((k,i)=>{const d=el('div');d.style.setProperty('--c',`var(--${'pt'[i]})`);d.append(el('b','',['Plain Qwen 4','Trained'][i]),el('em','',num(p.words[i])+' words of thinking'),el('div','say',p[k]));
+   const f=el('details');f.append(el('summary','','All of its thinking and answer'),el('b','','Thinking'),el('div','say',p.full[i]),el('b','','Answer'),el('div','say',p.reply[i]));d.append(f);c.append(d)});
+  s.append(c);const n=el('p','by',`Word distance ${p.distance.toFixed(2)}. Known answer: ${p.answer}.`);n.style.margin='8px 0 0';s.append(n);box.append(s)}
+}).catch(()=>{$('#pairs').textContent='The answers could not be loaded. Reload the page to try again.'});
+}</script></body></html>
