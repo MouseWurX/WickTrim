@@ -2,6 +2,17 @@
 
 WickTrim is made by MouseWurX, and was developed inside [Bob](https://github.com/MouseWurX/Bob), our local AI agent.
 
+## Who made this
+
+From the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper):
+
+I am not an engineer and I have no formal training in this field. I worked this out by trial and error, with AI assistants that
+wrote much of the code, and I got lucky a few times. Some earlier work we knew and built on, and the Credits name it. Other work we
+found only on 28 December 2026, after this report was already public: ProQuant, DartMoQP, Bayesian Bits and Collaborative
+Compression. Where our work overlaps with theirs, they published first. If we have missed someone, please tell us and we will add them.
+
+*MouseWurX*
+
 ## Used at run time, not included here
 
 - **llama.cpp and ggml** ([ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp), MIT), by Georgi Gerganov and
