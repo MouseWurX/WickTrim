@@ -166,3 +166,8 @@ Until noon on 25 December 2026 a plan had to be 2% ahead on every single text. N
 
 At 3 bits our files are [comparable to the public GSQ-RCO files: ahead of some and behind others](results.md#against-gsq-rco). We have not measured WickTrim against files published by the
 NariQ authors.
+
+**Cuts and bits as one choice.** The paper describes removing an expert as the 0-bit step of the same plan. This program makes no cuts. The ideas behind it were already out there. The budget follows NariQ and RCO, which we knew, and an appendix of RCO's paper also lets each expert be pruned or given 2 to 5 bits.
+We wrote our version on 29 November 2026 without knowing of four others: [Bayesian Bits](https://arxiv.org/abs/2005.07093) (2020),
+[ProQuant](https://arxiv.org/abs/2610.30779) (October 2026) and [DartMoQP](https://arxiv.org/abs/2612.18252) (December 2026) also make a cut the 0-bit choice, and [Collaborative Compression](https://arxiv.org/abs/2509.25689) (2025) cuts experts and then mixes llama.cpp's types under a memory budget.
+We learned of them on 28 December 2026. They all tested their cuts and we have not, so we make no claim to be better.

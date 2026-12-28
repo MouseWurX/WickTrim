@@ -384,7 +384,7 @@ We scored theirs with an 8-bit one and ours with its own 4-bit one.
 
 **Thank you** to [llama.cpp](https://github.com/ggml-org/llama.cpp), which defines the format and writes every file, and to the people behind
 [YAQA](https://arxiv.org/abs/2505.22988), [RCO](https://arxiv.org/abs/2605.00649), [GSQ](https://arxiv.org/abs/2604.18556) and
-[NariQ](https://arxiv.org/abs/2611.26157), whose ideas this builds on. [CREDITS.md](CREDITS.md) says what came from where.
+[NariQ](https://arxiv.org/abs/2611.26157), whose ideas this builds on. [CREDITS.md](CREDITS.md) says what came from where, and who published the idea of one budget for cuts and bits before us.
 
 **Licence:** GPL-3.0-or-later. The app in `gui/` is GPL-3.0-only, because [Lightsmith](https://github.com/MouseWurX/Lightsmith) is, whose look it uses. A model
 file you make stays under the licence of the model it came from.
