@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GUPPI technical paper</title>
+<link rel="icon" href="logo/lamplight-tile.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eff7;--panel:#ffffff;--ink:#16202e;--mute:#54606f;--rule:#ccd6e3;--teal:#1a5fb0}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:900px;margin:0 auto}header{padding:28px 18px 0}main{padding:32px 18px 80px}
+.letterhead{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:16px}
+.letterhead a{display:flex;align-items:center;gap:14px;color:var(--ink);text-decoration:none;font-weight:800;font-size:22px;overflow-wrap:normal}
+.letterhead a:last-child{flex-direction:row-reverse}.letterhead img{display:block;width:72px;height:72px}
+h1,h2,h3,strong,p,li,td,th{color:var(--ink)}h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.08;margin:0 0 10px}h2{font-weight:800;font-size:28px;border-top:2px solid var(--ink);padding-top:14px;margin-top:48px}h3{font-size:20px;margin-top:30px}
+table{border-collapse:collapse;font-size:15px;background:var(--panel)}th,td{border-bottom:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top}.tw{overflow-x:auto;margin:14px 0}
+code{font-size:.9em;overflow-wrap:anywhere}pre{overflow-x:auto;background:var(--panel);padding:12px;line-height:1.45}pre code{overflow-wrap:normal}a{color:var(--teal);overflow-wrap:anywhere}
+blockquote{margin:18px 0;padding:10px 18px;background:var(--panel);border:1px solid var(--rule)}blockquote p{margin:4px 0}
+.eq{overflow-x:auto;overflow-y:hidden;margin:16px 0;padding:4px 0}
+figure{margin:22px 0}figcaption{color:var(--mute);font-size:14.5px;margin-top:8px}.still{overflow-x:auto}.still img{display:block;width:100%;min-width:560px}
+.toc{columns:2 260px;font-size:15px;padding:14px 18px;background:var(--panel);border:1px solid var(--rule)}.toc a{display:block;padding:2px 0}
+@media(max-width:480px){.letterhead a{font-size:16px;gap:9px}.letterhead img{width:50px;height:50px}.eq{font-size:14px}}
+</style></head><body><header><div class="letterhead"><a href="https://github.com/MouseWurX/lamplight"><img src="logo/lamplight-tile.svg" alt="">Lamplight</a><a href="https://github.com/MouseWurX/Lightsmith"><img src="logo/lightsmith-tile.svg" alt="">Lightsmith</a></div><div id="get-pdf"></div><script src="get-pdf.js" defer></script></header><main id="doc"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+fetch('README.md').then(r=>r.text()).then(t=>{
+  const doc=document.getElementById('doc');
+  doc.innerHTML=marked.parse(t.replace(/^---[\s\S]*?\n---\n/,'')).replace(/<table>/g,'<div class="tw"><table>').replace(/<\/table>/g,'</table></div>');
+  const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
+  // Formulas. Without KaTeX they stay readable as their source.
+  for(const c of doc.querySelectorAll('code.language-latex')){
+    if(!window.katex)break;
+    const eq=make('div','eq');katex.render(c.textContent,eq,{displayMode:true,throwOnError:false});c.parentElement.replaceWith(eq);
+  }
+  // Each image becomes a figure with its caption.
+  for(const img of doc.querySelectorAll('img')){
+    const fig=make('figure'),cap=make('figcaption'),box=make('div','still');
+    cap.textContent=img.alt;(img.closest('p')||img).replaceWith(fig);fig.append(box,cap);box.append(img);
+  }
+  const toc=make('nav','toc');
+  [...doc.querySelectorAll('h2')].forEach((h,i)=>{h.id='s'+i;const a=make('a');a.href='#s'+i;a.textContent=h.textContent;toc.append(a)});
+  doc.querySelector('h2').before(toc);
+});
+</script></body></html>
