@@ -21,7 +21,7 @@ after this word counts.
 A .looks file: "WICKLOOK", how many pieces, then for each the picture's path, the prompt with <__media__> where the picture goes, and the answer, each
 behind its length. part_sweep.cpp fills in the answers and reads them."""
 
-import argparse, json, os, re, shutil, struct, sys
+import argparse, json, os, re, struct, sys
 
 import numpy as np
 
@@ -55,12 +55,6 @@ def scored(path):
     if not half.any():
         sys.exit(f"words: nothing counts in the second halves of {path}")
     return half.size / int(half.sum())
-
-
-def make_room(base):
-    """the full model's odds take 5 to 10 GB a text: they go when the disk has no room for the next ones, and are read again if they are asked for again"""
-    if os.path.isfile(base) and shutil.disk_usage(os.path.dirname(base)).free < 2 * os.path.getsize(base):
-        os.remove(base)
 
 
 def tokenizer(model):

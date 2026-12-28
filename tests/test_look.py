@@ -255,9 +255,9 @@ def test_a_rented_machine_is_switched_off(tmp_path, run_code):
 @sh
 def test_a_finished_file_can_be_fetched_before_the_machine_is_off(tmp_path):
     done = tmp_path / "me" / "wicktrim" / "b"
-    done.mkdir(parents=True), (done / "b-WickTrim-IQ4_XS.gguf").touch(), (done / "mmproj-b-WickTrim-IQ4_XS.gguf").touch()
+    done.mkdir(parents=True), (done / "Wicked-b-0.6B-0.37GB-IQ4_XS.gguf").touch(), (done / "mmproj-Wicked-b-0.6B-0.37GB-IQ4_XS.gguf").touch()
     code, said, calls = start(tmp_path, "a/b", CONTAINER_ID=7, CONTAINER_API_KEY="k")
-    assert f"your file is {done}/b-WickTrim-IQ4_XS.gguf. Fetch it now" in said and "vastai stop instance 7" in calls
+    assert f"your file is {done}/Wicked-b-0.6B-0.37GB-IQ4_XS.gguf. Fetch it now" in said and "vastai stop instance 7" in calls
 
 
 @sh
@@ -274,7 +274,7 @@ def test_a_rented_machine_stays_on_when_asked_or_when_the_file_would_be_lost(tmp
     assert "no key" not in said and "stop pod p" in calls
     (tmp_path / "calls").unlink()
     done = tmp_path / "me" / "wicktrim" / "b"
-    done.mkdir(), (done / "b-WickTrim-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
+    done.mkdir(), (done / "Wicked-b-1.2GB-IQ4_XS.gguf").touch()   # finished, but it couldn't be saved
     code, said, calls = start(tmp_path, "a/b", "--save", "me/m", code=1, RUNPOD_POD_ID="p")
     assert "NOT switching" in said and "stop pod" not in calls and "pod stop" not in calls
 

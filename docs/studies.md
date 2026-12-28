@@ -97,6 +97,8 @@ The planner's own estimate, not a measurement: at a 2-bit size it preferred to d
 the rest (0.00055 against 0.00065 with all of them kept). The cut file was never built. **No cut
 chosen by the planner has been measured** (study 6 measured a blunter one), and this program makes none.
 
+The ideas behind this were already out there. [How it relates to other work](method.md#how-it-relates-to-other-work) names whose they are.
+
 ## 4. Same format, different planner
 
 Both planned files use the same trellis codes and the same bytes as IQ2_XXS. NARIQ is our own reading of the NariQ paper's
@@ -510,7 +512,7 @@ Is our 17.98 GB file the best choice near its size? We scored it again beside ot
 - **At its own size our file is the closest of the three we scored**, by 35% on wikitext and 31% on code over the next one.
 - **Our rounding helps here too**: 9% on wikitext and 10% on code. On code that is about the size of the error.
 - IQ4_NL wrote at 103% of the speed of MXFP4 on this card.
-- The rounded file is on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF). Asked our
+- The rounded file is on the [model page](https://huggingface.co/MouseWurX/Wicked-Cascade3-30B-A3B-GGUF). Asked our
   short questions after its release, it got 9 of 10 right and none of 4 long replies looped, the same as our 17.98 GB file.
 
 ## 29. Glimmer beside public GSQ-RCO files
@@ -592,7 +594,7 @@ the same size stood beside them, in one run on one A100.
 - **At 15.2 GB** we found no public file to compare with. It drifts 9% less than our 14.31 GB file on wikitext and 12% less on code, for 0.9 GB more.
 - **The last gigabyte matters most.** Even llama.cpp's own 17.98 GB file (0.0747) is about level with our 17 GB mix on wikitext (0.0778), and slightly closer. So the three are for people who can't fit an 18 GB file.
 - Each mix got 9 of 10 short questions right, and none of its 4 long replies looped. They write as fast as our 17.98 GB file.
-- **All three are released** on the [model page](https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF). Their plans can be
+- **All three are released** on the [model page](https://huggingface.co/MouseWurX/Wicked-Cascade3-30B-A3B-GGUF). Their plans can be
   [looked up](reproduce.md#1-the-published-plans), and the script, plans and raw scores are in [`runs/cascade-sizes`](../runs/cascade-sizes).
 
 ## 32. The same mix at 18 GB
@@ -853,7 +855,7 @@ it drifted less on all three fresh texts.
 - **Beside ISTA DASLab's IQ3_S**, which takes the same room on the card: 9%, 35% and 29% less.
 - Unsloth's file of this size came later, in [study 42](#42-every-maker-on-fresh-text): it is closer than ours on Wikipedia and on other code.
 - It writes at the same speed as before the tune (99.9%). It got 10 of 10 short questions right and none of its 4 long replies looped, the same as before.
-- A file with a new plan has [since replaced it](#46-new-plans-and-a-bigger-importance-matrix-for-glimmer). The old one is in [the page's history](https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF/tree/00b1b040453362c5fd2df5f565451151cd0c1c9f).
+- A file with a new plan has [since replaced it](#46-new-plans-and-a-bigger-importance-matrix-for-glimmer). The old one is in [the page's history](https://huggingface.co/MouseWurX/Wicked-Muse-Glimmer-1.5-30B-GGUF/tree/00b1b040453362c5fd2df5f565451151cd0c1c9f).
 - It is the first tune that was worth releasing. On two Qwen 4 files it had found nothing.
 
 We also scored both files on 14 programming languages, one public project each, 8 pieces of 2,048 tokens (7 for CUDA). "Clear" means the gap is outside the 95% range of the piece by piece difference:
