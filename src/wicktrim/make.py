@@ -364,13 +364,15 @@ def make(a, say=print, tell=None):
     # the statistics: what goes into each weight, for the rounding. Prices come from the tests below, not from these
     frame_t = tensors(frame)
     every = [n for n, (t, _, sh) in frame_t.items() if t == "Q8_0" and re.match(r"blk\.\d+\..+\.weight$", n)]
+    around = [n for n, (t, _, sh) in frame_t.items() if t == "Q8_0" and re.match(r"(?!blk\.)(?!.*_embd).+\.weight$", n)]   # the output layer, and what stands around a loop
+    beside = "".join(f"|^{re.escape(n)}$" for n in around)
     hess, im, eye_im = W("stats"), W("imatrix.gguf"), W("eye-imatrix.gguf")
 
     def stats():
         shutil.rmtree(hess, ignore_errors=True)
         core.python("hess_hf.py", ["--model", hf, "--text", read, "--spans", spans, "--out", hess, "--chunks", chunks, "--ctx", ctx, "--devices", max(1, len(mem)),
-                                   "--match-gguf", ref, "--only", pattern(every), "--no-out"], W("logs", "stats.log"), ll.env())
-    step("measure what matters", [], [hess], stats)
+                                   "--match-gguf", ref, "--only", pattern(every) + beside, "--no-out"], W("logs", "stats.log"), ll.env())
+    step("measure what matters", around, [hess], stats)
     step("importance matrix", ["output layer"], [im], lambda: core.run([ll["llama-imatrix"], "-m", frame, "-f", read, "-c", ctx, "--chunks", chunks, "--parse-special", "--process-output", "-o", im], W("logs", "imatrix.log"), ll.env("llama-imatrix")))
     if sees:   # llama-imatrix doesn't look at pictures
         step("importance matrix of the picture reader", [], [eye_im], lambda: core.run([reader, "--ref", exact, "--mmproj", exact_eye, "--pictures", f"{EYE}={looks('train')}", "--eye-sums", eye_im, "--threads", jobs], W("logs", "eye-imatrix.log"), ll.env("llama-perplexity")))
@@ -656,7 +658,7 @@ def make(a, say=print, tell=None):
     def do_round():
         if not won["round"]:
             return {"used": False, "why": "it was not shown to help on every text (" + "; ".join(won["round_why"]) + ")"}
-        own = ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names), "--report", W("round.json")]
+        own = ["--gate", gate.dir, "--ref", ref, "--file", plan, "--hess", hess, "--out", rounded, "--match", pattern(names) + beside, "--keep", W("rounded-parts"), "--report", W("round.json")]
         if len(mem) > 1:
             core.python("side_by_side.py", ["round", "--cards", str(len(mem)), "--", sys.executable, core.script("iq_round.py"), *own], W("logs", "round.log"), ll.env())
         else:

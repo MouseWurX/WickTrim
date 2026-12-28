@@ -73,6 +73,9 @@ The planner is a good search, not a proof: `pick` never goes over the budget, bu
 | choosing codes and signs again, a group of columns at a time | `iq_round.py` | `Mat.codes` |
 | choosing the scales again | `iq_round.py` | `Mat.scales`, `Mat.restart` |
 | the K types, which also have an offset | `iq_round.py` | `MatK` |
+| sums that don't fit on the card together: the text is read again for the rest | `hess_hf.py` | `in_passes` |
+| how many different inputs a matrix has read | `hess_hf.py` | `note_rows`, `rows_of` |
+| a matrix that an earlier file already has at the same type | `iq_round.py` | `put`, `kept` |
 | a type's bytes to codes and back | `iq_round.py` | `unpack`, `pack`, `unpack_k`, `pack_k` |
 
 A move is taken only if it lowers $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The rounding looks at the input side only; $`H_{out}`$ was used
