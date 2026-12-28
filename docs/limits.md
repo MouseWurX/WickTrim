@@ -56,6 +56,8 @@
   promise: the finished file can still lose.
 - **No experts are cut.** The paper describes cuts as the 0-bit step of the same plan. No cut it chose has been measured, and this program makes none. Others published that idea before us and did test it ([credits](../CREDITS.md#ideas)).
 - **Several cards at once** (`side_by_side.py`, and `wicktrim make` by itself where there is more than one card) has only been tried with several programs on one processor: three readers gave the scores of one, byte for byte, and three rounders the same file. With real cards it is unproven in our lab, as we have yet to test. The steps before and after the tests still use one card.
+- **Rounding the output layer**, reading the text in several passes when the sums don't fit on the card, and rounding a model that loops over its layers with this program alone have only been tried on made-up models of a few MB, on a processor. On real models it is unproven in our lab, as we have yet to test. Our Dory2 files
+  were rounded with parts of this done by hand, and their output layer has llama.cpp's rounding.
 - **Speed on home cards** is unproven in our lab, as we have yet to test. The planner does not price speed yet. Our
   Qwen 4 files write at 96% to 106% of the speed of llama.cpp's on a rented A100, in single runs that can be 5% off, and our first plan for a 4-bit Glimmer file was 11% slower
   on another A100. The one we published in its place came from timing four plans on the card, which the

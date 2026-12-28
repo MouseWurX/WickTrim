@@ -126,6 +126,8 @@ refuses them if more than 1% of their passages are also in one that was.
 
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
+The output layer is rounded this way too, and so are the matrices around a loop in models that run some of their layers several times for each word (NVIDIA's Dory2). A matrix that reads the loop's own number instead of a word sees too few different inputs, and keeps
+llama.cpp's rounding. So does the word embedding, and every weight in Q2_K, Q3_K, Q4_0, Q4_1, Q5_1, Q8_0 or Q1_0, types this search doesn't know.
 
 This is a search for a better rounding, not proof of the best one. It lowers the error on the inputs each matrix sees, which is not the same as the model's own drift: on one Glimmer file it helped code and hurt Wikipedia
 ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). It is not weighted by jobs. For our large models it read wikitext-2's train part and our own source code. NemoChonk's also read the text behind the prices, and

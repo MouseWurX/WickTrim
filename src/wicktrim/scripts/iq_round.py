@@ -38,6 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 QK = 256
+ROWS = 32768  # of one matrix at a time
 # group: columns a grid entry covers; sub: columns a 4-bit scale covers; scale = d * (a + b * ls); even: an even number of
 # minus signs in every 8 columns (7 sign bits are stored, the eighth follows)
 KIND = {
@@ -789,13 +790,31 @@ def share_of(sizes, k, n):
     return mine
 
 
-def piece(folder, name):
-    return os.path.join(folder, name.replace("/", "_"))
+def work(ne):
+    """about how long a matrix takes, from its sizes [columns, rows, experts]: one step a column, and long columns make a step slower. On Dory2, sharing by size
+    left cards waiting for the one that had the wide matrices"""
+    return ne[0] * (1 + (ne[1] if len(ne) > 1 else 1) / 8192) * (ne[2] if len(ne) > 2 else 1)
 
 
-def kept(folder, name, hangs_on, size):
+def piece(folder, name, kind):
+    return os.path.join(folder, f"{name.replace('/', '_')}.{kind}")
+
+
+def put(folder, name, kind, raw, note, hangs_on):
+    """leave a rounded weight in the folder. The note comes last: without it the weight does not count"""
+    p = piece(folder, name, kind)
+    with open(p + ".raw", "wb") as o:
+        o.write(raw)
+        o.flush()
+        os.fsync(o.fileno())
+    with open(p + ".part", "w", encoding="utf-8") as o:
+        json.dump({**note, "from": hangs_on, "sha": sha(raw)}, o)
+    os.replace(p + ".part", p + ".json")
+
+
+def kept(folder, name, kind, hangs_on, size):
     """a weight that a share has rounded, if it was made from just this -> (its bytes, its note), or None"""
-    p = piece(folder, name)
+    p = piece(folder, name, kind)
     if not os.path.isfile(p + ".json"):
         return None
     with open(p + ".json", encoding="utf-8") as f:
@@ -813,6 +832,8 @@ def main():
                     "--share puts them in the file. A weight that no share has made it rounds itself")
     for k in ("gate", "ref", "file", "hess", "out"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--keep", default="", metavar="DIR", help="leave every rounded weight here too. Another file that holds it at the same type, made from the same model "
+                    "and numbers, takes it from here")
     ap.add_argument("--match", default=r"^blk\.")
     ap.add_argument("--sweeps", type=int, default=4)
     ap.add_argument("--damp", type=float, default=0.3)
@@ -832,14 +853,16 @@ def main():
     lay = [plan_gate.NAME.match(n) for n in types if re.search(a.match, n)]
     plan_gate.allow(a.gate, a.ref, types, {int(m[1]) for m in lay} if all(lay) else None)
     ref = {t.name: t for t in gguf.GGUFReader(a.ref).tensors}
-    tmp, notes, shares = a.out + ".part", a.out + ".part.jsonl", a.out + ".shares"
+    tmp, notes, shares = a.out + ".part", a.out + ".part.jsonl", a.keep or a.out + ".shares"
+    if a.keep:
+        os.makedirs(shares, exist_ok=True)
     mine = None
     if a.share:
         k, n = (int(x) for x in a.share.split("/"))
         if not 1 <= k <= n:
             sys.exit("iq_round: --share wants K/N, the first is 1/N")
         os.makedirs(shares, exist_ok=True)
-        mine = share_of({t.name: int(t.n_elements) for t in gguf.GGUFReader(a.file).tensors if re.search(a.match, t.name) and t.tensor_type.name in KIND and t.name in ref
+        mine = share_of({t.name: work([int(x) for x in t.shape]) for t in gguf.GGUFReader(a.file).tensors if re.search(a.match, t.name) and t.tensor_type.name in KIND and t.name in ref
                          and os.path.exists(os.path.join(a.hess, t.name + ".pt"))}, k, n)
     rows = [] if a.share else begun(a, tmp, notes)
     done = {r["name"] for r in rows}
@@ -862,7 +885,7 @@ def main():
             r = ref[t.name]
             if os.path.isdir(shares):
                 hangs_on = sha(np.asarray(r.data).tobytes(), np.asarray(t.data).tobytes(), os.path.join(a.hess, t.name + ".pt"), [kind, ne, a.sweeps, a.damp, a.batch, a.min_rows], __file__)
-                if got := kept(shares, t.name, hangs_on, np.asarray(t.data).nbytes):
+                if got := kept(shares, t.name, kind, hangs_on, np.asarray(t.data).nbytes):
                     if not a.share:
                         f.seek(int(t.data_offset))
                         f.write(got[0])
@@ -872,7 +895,7 @@ def main():
                         note.flush()
                     few += got[1].pop("few")
                     rows.append(got[1])
-                    print(f"iq_round: {t.name} {kind} is there from a share", flush=True)
+                    print(f"iq_round: {t.name} {kind} is there from {'an earlier run' if a.keep else 'a share'}", flush=True)
                     continue
             W = torch.from_numpy(np.array(dequantize(r.data, r.tensor_type), dtype=np.float32)).reshape(*ne[::-1])
             Hs, ns = hessians(a, t.name, W)
@@ -882,7 +905,16 @@ def main():
             # an expert few words picked keeps llama-quantize's rounding: on the other experts' average it came out 1.7x
             # worse in a synthetic test, and nothing in the measured text would show it
             live = [e for e in range(len(W)) if ns[e] >= a.min_rows]
-            few += len(W) - len(live)
+            lone = len(W) - len(live)
+            few += lone
+            if W.shape[0] == 1 and W.shape[1] > ROWS and live:  # an output layer has a row a word, 150,000 and more. Rows don't hang on each other
+                h = Hs([0])
+                for i in range(0, W.shape[1], ROWS):
+                    at = slice(i * (raw.shape[1] // W.shape[1]), (i + ROWS) * (raw.shape[1] // W.shape[1]))
+                    raw[0, at], x0, x1 = improve(kind, raw[0, at], W[:, i : i + ROWS], h, a.device, a.sweeps, a.damp)
+                    b0 += float(x0.sum()) * ns[0]
+                    b1 += float(x1.sum()) * ns[0]
+                live = []
             for i in range(0, len(live), a.batch):
                 es = live[i : i + a.batch]
                 bl = raw[es]
@@ -891,15 +923,10 @@ def main():
                 nn = torch.tensor([ns[e] for e in es])
                 b0 += float((x0.cpu() * nn).sum())
                 b1 += float((x1.cpu() * nn).sum())
+            note_ = {"name": t.name, "type": kind, "before": b0, "after": b1, "few": lone}
+            if a.share or a.keep:
+                put(shares, t.name, kind, raw.tobytes(), note_, hangs_on)
             if a.share:
-                p = piece(shares, t.name)
-                with open(p + ".raw", "wb") as o:
-                    o.write(raw.tobytes())
-                    o.flush()
-                    os.fsync(o.fileno())
-                with open(p + ".part", "w", encoding="utf-8") as o:
-                    json.dump({"name": t.name, "type": kind, "before": b0, "after": b1, "few": len(W) - len(live), "from": hangs_on, "sha": sha(raw.tobytes())}, o)
-                os.replace(p + ".part", p + ".json")
                 rows.append({"name": t.name})
                 print(f"iq_round: {t.name} {kind} error x{b1 / max(b0, 1e-30):.3f}, {time.time() - t0:.1f} s", flush=True)
                 continue
@@ -908,7 +935,7 @@ def main():
             f.flush()
             os.fsync(f.fileno())  # the note comes after the weights are really on the disk
             rows.append({"name": t.name, "type": kind, "before": b0, "after": b1})
-            note.write(json.dumps({**rows[-1], "few": len(W) - len(live)}) + "\n")
+            note.write(json.dumps(note_) + "\n")
             note.flush()
             print(f"iq_round: {t.name} {kind} error x{b1 / max(b0, 1e-30):.3f}, {time.time() - t0:.1f} s", flush=True)
     if a.share:
@@ -922,7 +949,8 @@ def main():
         sys.exit("iq_round: the file changed size")
     os.replace(tmp, a.out)
     os.remove(notes)
-    shutil.rmtree(shares, ignore_errors=True)
+    if not a.keep:
+        shutil.rmtree(shares, ignore_errors=True)
     g = float(np.exp(np.mean([np.log(max(r["after"], 1e-30) / max(r["before"], 1e-30)) for r in rows])))
     if a.report:
         json.dump(
@@ -931,7 +959,7 @@ def main():
             indent=1,
         )
     print(
-        f"iq_round: {len(rows)} tensors, mean error x{g:.3f}; {len(skipped)} left as they are (other types, or no Hessian); {few} rarely picked expert matrices left as they were"
+        f"iq_round: {len(rows)} tensors, mean error x{g:.3f}; {len(skipped)} left as they are (other types, or no Hessian); {few} matrices that read too few words left as they were"
     )
 
 
