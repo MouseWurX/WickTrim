@@ -1419,7 +1419,7 @@ cards do the same through CUDA, going by llama.cpp's source, but round smaller g
 
 The smallest scores stay the least sure. Through Vulkan the engine can multiply without that rounding, and the program switches it off there.
 
-**One difference.** The tests behind the first table let the model pick its experts afresh, and the program holds the start's picks. Whether plans from a squeezed start come out level that way too is unproven in our lab, as we have yet to test.
+**With the experts' picks held.** The tests behind the first table let the model pick its experts afresh, and the program holds the start's picks. So Granite from Q5_K_M was priced and planned once more that way, all 274 tests. Against the same plans from the full weights its files drift 0.6% less at 2.5 bits (3.0% less to 1.8% more), 5.0% less at 3.06 (7.0 to 2.9% less) and 1.7% less at 3.7 (4.0% less to 0.7% more). So this is level too, or a little better. We haven't priced the full weights with held picks on these pages, so we can't say yet if the holding is what helped.
 
 **What this doesn't show.** Two small models, and a shorter recipe than the program's: two layers tested at 8 sizes, the others at one. Our own rounding was left out, and this is drift, not jobs. Nothing above 3.7 bits was tried. A large model, and a real graphics card, are unproven in our lab, as we have yet to test. `make` doesn't offer the squeezed start yet; the
 script does. Scores and plans: [`runs/plan-method`](../runs/plan-method), the `squeezed-start-` files.
