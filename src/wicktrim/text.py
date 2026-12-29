@@ -72,6 +72,7 @@ PAPERS = {
 TOOLS = "https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1/resolve/dae3e1d28cfbcf4b915c04ea1e072030529b4bda/func-calling.json"
 # long chats: a coding agent at work on real bug reports, a hundred turns each (Nebius, CC BY 4.0). (address, bytes, how many chats are looked at)
 LONG = ("https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories/resolve/35455389ab51bf5e2306bfd436ef72d0f98bf882/trajectories.parquet", 2079503354, 128)
+LEAST = 0.02   # the smallest share of the text that the rounding learns from that each kind may have. In the text we picked the chats have about 5% each, the rest 16% to 19%
 # what a run reads, in this order, as reports call it
 KINDS = dict(zip(TEXTS, ("Wikipedia", "code", "medicine", "science and engineering", "math", "tool calls", "long chats"), strict=True))
 
@@ -268,6 +269,26 @@ def in_turn(*lists):
         out.append(lists[i].pop(0))
         had[i] += sum(len(q) + len(a) for q, a in out[-1])
     return out
+
+
+def shares(text, spans, sources, step=1000, look=80):
+    """{kind: its share of the words that count}. sources: {kind: what it could have come from}. Read off the finished text, a look every `step` letters, so
+    that a kind that got lost anywhere on the way there shows. Your own prompts' answers are in no source and don't count here"""
+    had = dict.fromkeys(sources, 0)
+    for a, b, w in spans:
+        for i in range(a, b, step) if w else ():
+            n = min(step, b - i)
+            x = text[i:i + min(look, n)]
+            if x.strip() and (k := next((k for k, s in sources.items() if x in s), None)):
+                had[k] += n
+    return {k: n / (sum(had.values()) or 1) for k, n in had.items()}
+
+
+def covered(had):
+    """stops a run whose text lacks one of the kinds in KINDS. They are asked for by name: what is missing can't be seen in the text itself"""
+    if gone := [k for k in KINDS if had.get(k, 0) < LEAST]:
+        raise SystemExit(f"wicktrim: the text that the rounding learns from has too little of these kinds: {', '.join(f'{KINDS[k]} ({had.get(k, 0):.1%})' for k in gone)}. "
+                         f"Each needs {LEAST:.0%} or more, because a squeezed model can lose the jobs it wasn't shown. Look at {', '.join(k + '-train' for k in gone)} in the text folder")
 
 
 def every(folder):

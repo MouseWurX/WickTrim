@@ -41,6 +41,10 @@ model is clearly better at it. Each part is tested on six pieces of 384 words of
 project, article, book or function: one for the importance matrix and the rounding, one for the prices, one for the check against the rivals and the last test. In a chat with functions, the model's own template writes the list of functions, the calls and the answers, and only what the
 assistant says or calls is scored. Those pieces are 768 words long, because much of them is the list.
 
+All seven must also be in the text that the importance matrix and the rounding learn from. It is counted on the finished text, by name, and `make` stops if any kind has under 2% of the words that count. With our own text the two kinds of chats have about 5% each and the
+other five 16% to 19%. Why: on LFM2 8B at 1.8 bits, choosing without tool calls and math in the text cost 21 to 28 of 164 right answers for squeezing alone (102, against 123 and 130), though how chats were scored changed at the same time. A kind of job that is not among the seven,
+such as everyday chat, is only covered if you give your own prompts.
+
 **Long chats.** Losses can build up with the length of what was read, so one text is the work of a coding agent on real bug reports, some 60 turns a chat. A part is tested on the first 4,096 tokens of two of them, plans and finished files on the first 8,192 of eight. Only what the assistant says in the second half counts, when it has read thousands of
 tokens already. What a tool sent back is cut to a page of 3,000 letters, and the orders that all these chats began with are left out. A model that can't read that far gets shorter pieces.
 
@@ -52,8 +56,9 @@ squeezed alone at every size like the rest, and every matrix of the model is tes
 uses 32-bit arithmetic: in 16 bits the reading alone added more error than many parts do. On Qwen3 0.6B and four processor cores a test takes about 7 seconds. It took 80 when llama.cpp read four times as many words from the
 start. A graphics card keeps the full model's reading of as many texts as fit, so that each matrix is squeezed once and not once a text, and the next ones are squeezed while it reads. Before the rest is run, its first eight tests are done over in llama.cpp itself and must agree within 10%. A model it can't follow to the bit, and every model with experts, is read by llama.cpp
 ([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits, on a processor
-and on a graphics card. On an RTX 4090 that alone added 0.00005 to 0.00008 to every score of Qwen3 0.6B, as much as some whole parts cost at 4 bits. A card too small for the 32-bit copy is told to multiply the 16-bit file in 32 bits (`GGML_CUDA_CUBLAS_COMPUTE_TYPE`);
-whether that gives the same scores is unproven in our lab, as we have yet to test.
+and on a graphics card. On an RTX 4090 that alone added 0.00005 to 0.00008 to every score of Qwen3 0.6B, as much as some whole parts cost at 4 bits. A card too small for the 32-bit copy is told to multiply the 16-bit file in 32 bits (`GGML_CUDA_CUBLAS_COMPUTE_TYPE`).
+On Qwen3 0.6B and 1.7B that came within 0.000003 of the 32-bit file's scores on an RTX 5070 Ti, where the 16-bit file without it was 0.00005 off. **It does not cover experts:** by the code of the llama.cpp we build on, what goes into a 16-bit expert is still
+rounded to 16 bits. How much that adds to an expert's test is unproven in our lab, as we have yet to test.
 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone.

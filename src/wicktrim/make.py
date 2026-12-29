@@ -326,6 +326,9 @@ def make(a, say=print, tell=None):
             with text.Server(ll["llama-server"], frame, W("logs", "server.log"), ll.env("llama-server")) as s:
                 pairs, kept = text.answers(s, use, say=say), text.answers(s, back, say=say)
         t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn, chats=text.in_turn(*chats), share=len(kinds), chatty=2)
+        had = text.shares(t, sp, {**dict(zip(prose, all_of)), **{n: "\n".join(x for c in L for _, x in c) for n, L in zip(("tools", "long"), chats)}})
+        say("  kinds of text that it learns from: " + ", ".join(f"{text.KINDS[n]} {x:.0%}" for n, x in had.items()))
+        text.covered(had)
         with open(read, "w", encoding="utf-8", newline="") as f:
             f.write(t)
         with open(spans, "w", encoding="utf-8") as f:

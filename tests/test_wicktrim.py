@@ -70,6 +70,22 @@ def test_held_back_prompts_are_never_read():
     assert text.split_prompts(p[:3])[1] == []
 
 
+def test_every_kind_must_be_in_the_text_that_it_learns_from():
+    S = {k: "".join(f"{k} line {i}\n" for i in range(9000)) for k in text.KINDS}
+    chats = [[[("question", S[k][i:i + 900])] for i in range(0, 60000, 900)] for k in ("tools", "long")]
+    prose = [k for k in S if k not in ("tools", "long")]
+    make = lambda leave=(), pairs=(): text.blend(list(pairs), text.turns([S[k] for k in prose if k not in leave], 4000, 400_000), 400_000, chats=text.in_turn(*(L for k, L in zip(("tools", "long"), chats) if k not in leave)), share=7, chatty=2)
+    had = text.shares(*make(), S)
+    assert abs(sum(had.values()) - 1) < 1e-9 and min(had.values()) > 0.05
+    text.covered(had)
+    text.covered(text.shares(*make(pairs=[("prompt", "my own answer. " * 200)] * 40), S))   # your own prompts don't push a kind out
+    for k in S:
+        with pytest.raises(SystemExit, match=re.escape(text.KINDS[k])):
+            text.covered(text.shares(*make(leave=[k]), S))
+    with pytest.raises(SystemExit, match="math"):   # a kind that nobody counted is missing too
+        text.covered({k: x for k, x in had.items() if k != "math"})
+
+
 def test_blend_spans():
     t, sp = text.blend([("PROMPT", "answer")], "x" * 9000, chars=6000)
     assert sp[0] == [0, 6, 0.0] and t[sp[1][0]:sp[1][1]] == "answer\n\n" and sp[1][2] == 1.0
