@@ -12,7 +12,7 @@ short_description: One model file built from other makers' parts
 
 MouseWurX · December 29, 2026 · First draft
 
-> **First draft.** The first model, Dory2 4B, is finished and [public](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF). The second, Inkling 2 Mini 26B, is scored, but we haven’t asked it questions yet. The test texts are short.
+> **First draft.** The first model, Dory2 4B, is finished and [public](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF). The second, Inkling 2 Mini 26B, is scored, but we haven’t shown yet that it runs and answers well on a home computer. The test texts are short.
 
 ## Abstract
 
@@ -178,7 +178,7 @@ So the second plan starts from Xylolabs’ own 11.66 GB file and swaps in smalle
 
 ### 5.3 Still being tested
 
-- **Real answers from the Inkling file,** the way Dory2’s were asked.
+- **Real answers from the Inkling file on a home laptop,** the way Dory2’s were asked. It didn’t open on the laptop’s 6 GB graphics card, so we’re trying the processor alone.
 
 We’ll add the result here, whichever way it goes.
 
@@ -199,7 +199,7 @@ The goal is to cost less and to be doable at home, so this section matters more 
 | Dory2: squeeze three sizes ourselves with learned rounding, scoring included | about 16 minutes of rounding | not logged | 3.03 |
 | Dory2: squeeze four small sizes and one held back | not logged | not logged | 5.65 |
 
-**Did we meet the goal?** With Inkling 2 Mini, yes. Its part tests cost nothing and ran on four processor cores with no graphics card, though in the cloud. A home laptop joined the file, and it beat the other makers’ files nearest its size. With Dory2, only partly: joining was free and worked at home, but the best plans came from a paid test.
+**Did we meet the goal?** For making the file, yes with Inkling 2 Mini. Its part tests cost nothing and ran on four processor cores with no graphics card, though in the cloud. A home laptop joined the file, and it had less error than the other makers’ files nearest its size. Running it at home isn’t shown yet: the file is too big for our laptop’s 6 GB graphics card, which ran out of memory while loading it. We’re now trying it on the laptop’s processor alone. With Dory2, only partly: joining was free and worked at home, but the best plans came from a paid test.
 
 **The Dory2 comparison needs care.** The files that beat Xylolabs’ were planned from the $23.62 part test, which we had already paid for. Somebody starting from nothing would pay for a test like it, or plan from public data. The public plan was free and came out level at 2.40 GB and 3% behind at 2.05 GB.
 
