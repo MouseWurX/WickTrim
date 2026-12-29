@@ -1,8 +1,8 @@
-"""The tables of studies 50 to 52, 56 and 57, from the raw scores beside this file: python runs/plan-method/compare.py
+"""The tables of studies 50 to 52 and 56 to 58, from the raw scores beside this file: python runs/plan-method/compare.py
 
 Each score is the KL divergence of one file from the full model on one piece of text. Pieces are averaged as a geometric mean inside a kind of
 text, then over the kinds, so a hard piece doesn't decide alone. The range is the middle 95% of 1,000 redraws of the pieces. Study 57 was written with
-plain means inside a kind and 4,000 redraws, so its table is made that way."""
+plain means inside a kind and 4,000 redraws, so its table is made that way. Study 58 compares the plain means over all kinds."""
 
 import os
 
@@ -85,6 +85,14 @@ def main():
         for size, plan in read(name)[0]:
             if size != "other" and plan != "full size":
                 print(f"{name[15:-4]:11} {size:9} {plan:95}" + "{:+.1%} ({:+.1%} to {:+.1%})".format(*from_squeezed(name, size, plan)))
+
+    print("\nDory2.0 planned at home (study 58), against the plan from the paid test")
+    z, kinds = read("squeezed-start-dory2.tsv")
+    for size, plan in z:
+        a, b, r = np.exp(z[size, plan]), np.exp(z[size, "paid test: every part at every size"]), np.random.default_rng(0)
+        change = lambda pick: np.mean([a[p].mean() for p in pick]) / np.mean([b[p].mean() for p in pick]) - 1
+        again = np.percentile([change([r.choice(i, len(i)) for i in kinds.values()]) for _ in range(4000)], [2.5, 97.5])
+        print(f"{size}  {plan:45}{np.mean([a[i].mean() for i in kinds.values()]):8.4f}" + ("   {:+.1%} ({:+.1%} to {:+.1%})".format(change(list(kinds.values())), *again) if plan != "paid test: every part at every size" else ""))
 
 
 if __name__ == "__main__":

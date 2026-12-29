@@ -66,6 +66,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
 | 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 Dec | **better** under 3 bits: 9.6% less drift on Qwen3 at 2.8 bits, 7.7% less on Granite at 2.1, level at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
 | 57 | [Planning from a squeezed start](#57-planning-from-a-squeezed-start) | Qwen3 0.6B, Granite 1B | 28 Dec | **level** with plans from the full weights: from Q8, Q6 and Q5 files within 0.3% on average, from MXFP4 about 1% worse |
+| 58 | [Dory2.0 planned at home](#58-dory20-planned-at-home) | NVIDIA Nemotron-Labs Dory2.0 4B | 28 to 29 Dec | **worse** than the plans from the paid test by +16% to +24% at 1.65 to 2.4 GB and +39% at 1.53; without tests it is +195% to +801% |
 
 ## 1. Better rounding on trellis codes
 
@@ -1423,6 +1424,34 @@ The smallest scores stay the least sure. Through Vulkan the engine can multiply 
 
 **What this doesn't show.** Two small models, and a shorter recipe than the program's: two layers tested at 8 sizes, the others at one. Our own rounding was left out, and this is drift, not jobs. Nothing above 3.7 bits was tried. A large model, and a real graphics card, are unproven in our lab, as we have yet to test. `make` doesn't offer the squeezed start yet; the
 script does. Scores and plans: [`runs/plan-method`](../runs/plan-method), the `squeezed-start-` files.
+
+## 58. Dory2.0 planned at home
+
+*28 to 29 December 2026.* [Study 53](#53-dory20-every-part-tested-at-every-size) planned Dory2.0 4B from 12,632 tests on a rented card, for about $24. How close does an evening on a laptop come? The laptop's card has 6 GB and can't hold the full weights, so the tests started from another maker's Q5_K_M file
+([study 57](#57-planning-from-a-squeezed-start)). Not from ours, whose layout came out of the paid tests. How the plans would be made and judged was written down before any score.
+
+- **The tests:** 1,032 on an RTX 3060 under Windows, through Vulkan, in 3.2 hours. 240 matrices alone, and the 228 small ones around the loop in 18 groups, each at IQ3_XXS, Q2_K, Q4_K and Q8_0. Six pieces of 384 words, one a kind of text. The paid test had up to 27 types a matrix and six pieces a kind.
+- **The other types** lie on a line between the tested ones, by how much each rounds the matrix. Types as fine as Q5 follow the rule of study 57. The same picker then spent the same bytes.
+- **The judging:** every plan made from the full weights with llama.cpp's ordinary rounding, on 24 fresh pieces of 1,024 words, four a kind.
+
+Drift against the plan from the paid test, at the same bytes. Lower is better. The range is the middle 95% of 4,000 redraws of the pieces.
+
+| Size | Paid test: the drift itself | At home, from the Q5 file | The same 1,032 tests from the full weights | No tests: rounding error times size |
+|---|---|---|---|---|
+| 1.53 GB | 0.132 | +39% (34 to 45) | | +195% |
+| 1.65 GB | 0.094 | +24% (21 to 27) | | +231% |
+| 1.83 GB | 0.061 | +16% (10 to 24) | +11% (6 to 16) | +289% |
+| 2.05 GB | 0.033 | +21% (17 to 25) | +14% (10 to 18) | +395% |
+| 2.40 GB | 0.013 | +20% (16 to 24) | +16% (12 to 21) | +801% |
+| 2.69 GB | 0.007 | +8% (4 to 11) | | +1,358% |
+
+- **Not as good as the paid plans.** We had set 3% as the limit for that, and no size reaches it. Going by rounding error alone is far worse, so the evening of tests does most of the work.
+- **Most of the gap is the short recipe,** two thirds to four fifths of it. The fourth column is the paid test's own scores, cut down to the same matrices, types and pieces of text (its tool-call piece was twice as long). The Q5 start costs the rest. On the two small models of study 57 it cost nothing.
+- **Against other makers' files,** by way of study 53's scores on other pages: at 1.8, 2.05 and 2.4 GB the home plans would drift less than every file of that size we scored there but Xylolabs' and our own. That is a calculation, not a reading.
+- **16-bit arithmetic spoils such tests.** On the first try the card added up in 16 bits, which put 0.0003 to 0.0007 under every score. Half of the tests at IQ3_XXS cost less than that. In 32 bits, a matrix moved from Q5_K to Q8_0 scores 0.000002, as its rounding error says it should. The paid test ran in 16 bits too. Going by its
+  Q8_0 tests that put about 0.00005 under its scores, and its plans take that off.
+
+**What this doesn't show.** One model without experts, one card, ordinary rounding, drift and not jobs. The tests ran on a laptop with other programs open. A second round of tests from inside the plan ([study 56](#56-a-second-round-of-tests-from-inside-the-plan)) might close part of the gap: unproven in our lab, as we have yet to test. Tests, plans and scores: [`runs/plan-method`](../runs/plan-method), the `squeezed-start-dory2` files.
 
 ## Tried, with no result
 

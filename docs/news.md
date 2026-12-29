@@ -1,5 +1,7 @@
 # News
 
+- **29 December 2026.** Dory2.0 4B planned on a laptop: 1,032 short tests from a Q5 file on an RTX 3060, in 3.2 hours. The plans drift 16 to 24% more than those from the paid test of every part at 1.65 to 2.4 GB, and 39% more at 1.53. Plans without tests drift 3 to 9 times as much ([study 58](studies.md#58-dory20-planned-at-home)). The part tests
+  run on Windows by themselves now, and through Vulkan in 32 bits.
 - **28 December 2026.** A model can be planned without its full weights in memory: the part tests may start from a Q5, Q6 or Q8 file. On two small models, one of them with experts, such plans drift the same as plans from the full weights, within 0.3% on average at 2.5, 3.06 and 3.7 bits. From MXFP4 they were about 1% worse
   ([study 57](studies.md#57-planning-from-a-squeezed-start)). For now it is an option of the test script, not of `make`, and no large model has been planned with it.
 - **28 December 2026.** The program does more of the rounding by itself: the output layer, the matrices around a loop in models like Dory2, and models whose sums are too big for the card in one go. A second size from the same work folder takes over every matrix that the first already has at the same type
