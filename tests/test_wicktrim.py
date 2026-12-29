@@ -70,6 +70,53 @@ def test_held_back_prompts_are_never_read():
     assert text.split_prompts(p[:3])[1] == []
 
 
+def kinds_of_text(folder, leave=(), **other):
+    """small files of all seven kinds, as every() names them, and their chats as written"""
+    S = {k: "" if k in leave else other.get(k) or "".join(f"{k} line {i}\n" for i in range(9000)) for k in text.KINDS}
+    files = {}
+    for k in S:
+        files[k] = {"train": str(folder / f"{k}-train.{'json' if k in text.CHATS else 'txt'}")}
+        chats = [{"messages": [{"role": "user", "content": "question"}, {"role": "assistant", "content": S[k][i:i + 900]}], "tools": []} for i in range(0, min(len(S[k]), 60000), 900)]
+        with open(files[k]["train"], "w", encoding="utf-8", newline="") as f:
+            f.write(json.dumps(chats) if k in text.CHATS else S[k])
+    return files, {k: [[("question", S[k][i:i + 900])] for i in range(0, min(len(S[k]), 60000), 900)] for k in text.CHATS}
+
+
+def test_every_kind_must_be_in_the_text_that_it_learns_from(tmp_path):
+    files, chats = kinds_of_text(tmp_path)
+    had = text.learned(files, chats, 400_000)[2]
+    assert abs(sum(had.values()) - 1) < 1e-9 and min(had.values()) > 0.05
+    text.covered(had)
+    text.covered(text.learned(files, chats, 400_000, pairs=[("prompt", "my own answer. " * 200)] * 40)[2])   # your own prompts don't push a kind out
+    for k in text.KINDS:
+        with pytest.raises(SystemExit, match=re.escape(text.KINDS[k])):
+            text.covered(text.learned(*kinds_of_text(tmp_path, leave=[k]), 400_000)[2])
+    with pytest.raises(SystemExit, match="math"):   # a kind that nobody counted is missing too
+        text.covered({k: x for k, x in had.items() if k != "math"})
+
+
+def test_words_that_two_kinds_share_count_for_both(tmp_path):
+    science = "".join(f"science line {i}\n" for i in range(9000))
+    had = text.learned(*kinds_of_text(tmp_path, science=science, medicine=science), 400_000)[2]
+    assert had["science"] == had["medicine"] > 0.2
+    text.covered(had)
+
+
+def test_a_missing_kind_stops_the_run_before_the_model_is_fetched(tmp_path, monkeypatch):
+    fetched = []
+    monkeypatch.setattr(make, "get_model", lambda *x: fetched.append(x) or (_ for _ in ()).throw(SystemExit("fetched")))
+    monkeypatch.setattr(make, "Llama", lambda *_: type("L", (dict,), {"root": "", "missing": lambda s: [], "compiler_missing": lambda s: "", "has_planner": lambda s: True})())
+    run = lambda **x: cli.main(["make", "some/model", "--size", "4", "--out", str(tmp_path / "out")])
+    for leave, why in ((["tools"], "tool calls"), (["math"], "math")):
+        monkeypatch.setattr(text, "every", lambda _, leave=leave: kinds_of_text(tmp_path, leave)[0])
+        with pytest.raises(SystemExit, match=why):
+            run()
+        assert not fetched
+    monkeypatch.setattr(text, "every", lambda _: kinds_of_text(tmp_path)[0])
+    with pytest.raises(SystemExit, match="fetched"):
+        run()
+
+
 def test_blend_spans():
     t, sp = text.blend([("PROMPT", "answer")], "x" * 9000, chars=6000)
     assert sp[0] == [0, 6, 0.0] and t[sp[1][0]:sp[1][1]] == "answer\n\n" and sp[1][2] == 1.0

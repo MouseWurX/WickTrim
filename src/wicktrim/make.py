@@ -213,6 +213,15 @@ def make(a, say=print, tell=None):
     steps = lambda sees: [s for s in STEPS if ("planner" not in s or ll.has_planner()) and (sees or "picture reader" not in s)]
     step.tell(steps=steps(False))
 
+    # the text first, and whether every kind is in it: that needs no model, and a run that would stop for it hours later stops here. Your own prompts don't change it
+    kinds = text.every(a.text or W("text"))
+    from .scripts import words   # needs numpy
+    rough = {}
+    for n in text.CHATS:
+        with open(kinds[n]["train"], encoding="utf-8") as f:
+            rough[n] = [words.by_hand(c) for c in json.load(f)]
+    text.covered(text.learned(kinds, rough, chunks * ctx * 6)[2])
+
     # the model
     if not os.path.isdir((step.done.get("get the model") or {}).get("result") or ""):   # saved work that was carried to another machine without the model
         step.done.pop("get the model", None)
@@ -225,7 +234,6 @@ def make(a, say=print, tell=None):
         raise SystemExit(f"wicktrim: this model can see, so its picture reader has to be tested too. {gone}")
     step.tell(steps=steps(sees))
     # all that has to be downloaded comes first: a line that is down for good ends the run here, and not after hours
-    kinds = text.every(a.text or W("text"))
     asked = pictures.every(a.text or W("text")) if sees else {}
     if a.beat_eye and not sees:
         raise SystemExit("wicktrim: --beat-eye, but this model's config names no part that looks at pictures")
@@ -284,7 +292,7 @@ def make(a, say=print, tell=None):
     reader = ll.reader = W("part_sweep-" + made_by[0] + "-eyes" * sees)
     part = lambda what, *x, ok=(0,): core.python("part_sweep.py", [what, *x], W("logs", f"sweep-{what}.log"), ll.env(), ok=ok)
 
-    prose = [n for n in kinds if n not in ("tools", "long")]   # chats are written by the model's template already
+    prose = [n for n in kinds if n not in text.CHATS]   # chats are written by the model's template already
 
     def perplexity(log):
         with open(W("logs", log), encoding="utf-8") as f:
@@ -310,22 +318,19 @@ def make(a, say=print, tell=None):
 
     def make_text():
         shutil.rmtree(W("words"), ignore_errors=True)
-        turn, all_of = chat_turn(), []
-        for n in prose:
-            with open(kinds[n]["train"], encoding="utf-8") as f:
-                all_of.append(f.read())
-        plain = text.turns(all_of, 4000, chunks * ctx * 6)
-        chats = []
-        for n in ("tools", "long"):
+        turn, chats = chat_turn(), {}
+        for n in text.CHATS:
             core.python("words.py", ["chats", "--model", hf, "--out", W(n + "-chats.json"), kinds[n]["train"]], W("logs", "chats.log"), ll.env())
             with open(W(n + "-chats.json"), encoding="utf-8") as f:
-                chats.append(json.load(f))
+                chats[n] = json.load(f)
         use, back = text.split_prompts(prompts)
         pairs, kept = [], []
         if prompts:
             with text.Server(ll["llama-server"], frame, W("logs", "server.log"), ll.env("llama-server")) as s:
                 pairs, kept = text.answers(s, use, say=say), text.answers(s, back, say=say)
-        t, sp = text.blend(pairs, plain, chars=chunks * ctx * 6, turn=turn, chats=text.in_turn(*chats), share=len(kinds), chatty=2)
+        t, sp, had = text.learned(kinds, chats, chunks * ctx * 6, pairs, turn)
+        say("  kinds of text that it learns from: " + ", ".join(f"{text.KINDS[n]} {x:.0%}" for n, x in had.items()))
+        text.covered(had)
         with open(read, "w", encoding="utf-8", newline="") as f:
             f.write(t)
         with open(spans, "w", encoding="utf-8") as f:
@@ -350,7 +355,6 @@ def make(a, say=print, tell=None):
                 json.dump(L, f)
             core.python("words.py", ["ask", "--model", hf, "--out", looks(part_of + "-asked"), W("looks", part_of + ".json")], W("logs", "ask.log"), ll.env())
             core.run([reader, "--ref", exact, "--mmproj", exact_eye, "--pictures", f"{EYE}={looks(part_of + '-asked')}", "--answer", looks(part_of), "--most", SAY[part_of], "--threads", jobs], W("logs", f"answer-{part_of}.log"), ll.env("llama-perplexity"))
-            from .scripts import words   # needs numpy
             got = words.load_looks(looks(part_of))
             if len(got) < 0.75 * len(L):
                 raise SystemExit(f"wicktrim: the full model has an answer to only {len(got)} of {len(L)} questions about pictures, so nothing can be measured on them")
