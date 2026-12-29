@@ -839,9 +839,9 @@ int main(int argc, char ** argv) {
     }
     // in a place of its own a weight changes type from test to test: llama.cpp must not take the last reading's graph again, nor Lamplight move experts by itself
     if (own_type) { tell("LLAMA_GRAPH_REUSE_DISABLE", "1", true); tell("LLAMA_GUPPI", "0", true); }
-    // engines round what they multiply a squeezed weight with to 8 bits, and any change makes that fall differently. Where a switch turns it off, it is off. A processor
-    // has none, and CUDA only when it is built (GGML_CUDA_FORCE_CUBLAS): there part_sweep.py takes it off the scores
-    if (own_type) { tell("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", "1", false); tell("GGML_CUDA_CUBLAS_COMPUTE_TYPE", "f32", false); }
+    // engines round what they multiply a squeezed weight with to 8 bits, and any change makes that fall differently; numbers in 16 bits do the same on
+    // a smaller scale. Where a switch turns it off, it is off: Vulkan has both, and there a weight at Q8_0 then costs next to nothing, as it should. A processor has none, and CUDA only when it is built (GGML_CUDA_FORCE_CUBLAS): there part_sweep.py takes it off the scores
+    if (own_type) { tell("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", "1", false); tell("GGML_VK_DISABLE_F16", "1", false); tell("GGML_CUDA_CUBLAS_COMPUTE_TYPE", "f32", false); }
 
     llama_log_set([](ggml_log_level l, const char * s, void *) { if (l >= GGML_LOG_LEVEL_WARN && l != GGML_LOG_LEVEL_CONT) fputs(s, stderr); }, nullptr);
     ggml_backend_load_all(); llama_backend_init();
