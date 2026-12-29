@@ -52,7 +52,9 @@ These are the closest projects we found and read.
 | [Thireus’ GGUF Tool Suite](https://github.com/Thireus/GGUF-Tool-Suite) | Plans a type for every part, then downloads and joins them | Its parts are all made by its own author for this purpose |
 | [CALM: CKA-guided modular quantization](https://arxiv.org/abs/2512.16282) (Zhang, Zhang, Cheng) | Squeezes a model with several methods and picks one method for each layer | They squeeze everything themselves |
 
-We did not find anyone who builds a file only from other makers’ finished parts, several makers at once, by a measured plan. That is only what our search turned up. What we describe here was independently developed, and the people above were there before us.
+So the main ideas here were already out there. Others had joined finished files byte for byte, had put two makers’ parts in one file, and had planned a size for every part. We came to ours separately, and found most of these projects while writing.
+
+What our search didn’t turn up is all of it together: a file made only from parts that other makers had already published, taken from several makers, with each part chosen by measured prices. Somebody may have done that too. If so, please tell us.
 
 ### A close relative: merging different models
 
@@ -61,7 +63,7 @@ We did not find anyone who builds a file only from other makers’ finished part
 - **What is alike:** both start from finished open models, need no training, and use a small set of sample texts to decide what matters.
 - **What they join:** Uni-Merge joins what different models have learned, such as math, code and reading pictures. A Franken file joins differently squeezed copies of one model, so it learns nothing new.
 - **How they join it:** Uni-Merge’s CADS-Flow code calculates a new matrix from all the fine-tunes’ changes to the base. In a Franken file every matrix is an unchanged copy from one maker.
-- **What comes out:** Uni-Merge aims for a more capable model, which is then squeezed like any other. A Franken file aims to lose less at a small size.
+- **What comes out:** Uni-Merge aims for a more capable model, which is then squeezed like any other. A Franken file aims for the size you need, about as good as other files of that size, for less time and money than squeezing it yourself.
 
 The two could follow each other: merge first, then join the squeezed versions. We have not tried that.
 
