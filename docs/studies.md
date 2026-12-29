@@ -1365,6 +1365,7 @@ Qwen3 was scored on 72 pieces of six kinds of text, Granite on 32. The range is 
 - **The noise rule is gone.** That is worth about 1%, and one thing less to go wrong. Above 3 bits it did help (4.2% on Granite at 3.06 bits), but there is no second round there.
 - **At 2.82 bits it gained less than our test script did at 2.80**, 4.4% against 9.6%. The program's first plan already drifted less, so there was less to win.
 - **Every kind of text gained** at both sizes, but for math at 2.82 bits, which stayed level.
+- **The program took both.** Read as whole models on the pricing text, the second plans were ahead on all seven texts, 7% less drift at 2.82 bits and 13% at 2.31, so it picked them over its first ones. (That run still had the noise rule at 2.82 bits. For this test it was also told to go on where its first check would have stopped it, see below.)
 [Scored on 72 pieces of six kinds of text no price had seen; not rounded yet. One small model, two sizes.]
 
 #### The check that stopped small files
