@@ -39,7 +39,7 @@ def sweep(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     monkeypatch.setattr(ps, "important", lambda p: {n for n in T if n != "token_embd.weight"} if p else set())
     (tmp_path / "config.json").write_text("{}")
-    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "small": False, "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
+    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "small": False, "squeezed_start": False, "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
                        "lines": str(tmp_path / "plan.lines"), "mix": []})
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
@@ -486,3 +486,48 @@ def test_a_small_file_whose_parts_add_up_is_judged_like_any_other(sweep, capsys)
     a.small = True
     ps.cmd_prices(a); real(a); ps.cmd_check(a)
     assert not json.load(open(os.path.join(a.dir, "check.json")))["doubts"] and "the parts add up" in capsys.readouterr().out
+
+
+def test_a_squeezed_start(sweep, capsys):
+    """--ref is a finished file: nothing is planned from it unless that was asked for, and it can't say what a size as fine as its own costs"""
+    T, a, tests, write = sweep
+    for n, (w, r, d, ty) in list(T.items()):
+        if ty == "BF16" and w % 256 == 0:
+            T[n] = (w, r, d, "Q6_K" if n.endswith("ffn_down.weight") else "Q5_K")
+    assert "say --squeezed-start" in stops(ps.cmd_arms, a, capsys)
+    a.squeezed_start = True
+    ps.cmd_arms(a)
+    assert sorted(l.split("\t") for l in open(os.path.join(a.dir, "arms.tsv")).read().splitlines()) == sorted(tests)   # the same tests as from full weights
+    # what the reader finds: as fine as the start or finer, a size looks free
+    rough = {n: ps.ROUGH[T[n][3]] if T[n][3] in ps.ROUGH else 0 for n in T}
+    with open(os.path.join(a.dir, "sweep.tsv"), "w") as f:
+        for k, n, t in tests:
+            t = t.strip()[1:]
+            if not n.startswith("mtp"):
+                f.writelines(f"{k}\t{x}\t{1e-7 if ps.ROUGH[t] <= 1.02 * rough[n] else 5 * ps.ROUGH[t]!r}\t0\n" for x in ps.TEXTS)
+    capsys.readouterr()
+    T2, _, full, _ = ps.complete(a)
+    assert "It can't show what those cost" in capsys.readouterr().out
+    ps.cmd_prices(a)
+    P = ps.own_prices(a)[1]
+    for n, o in P.items():
+        assert all(abs(v / o["Q4_K"] * ps.ROUGH["Q4_K"] / ps.ROUGH[t] - 1) < 1e-6 for t, v in o.items() if "Q4_K" in o), n
+    assert T2["mtp.head.weight"][3] == "BF16" and "mtp.head.weight" in full   # not tested, so it stays full in the finished file, and its bytes count as that
+    B = ps.by_text(a, P)
+    assert all(abs(B["wiki"]["blk.0.attn_q.weight"][t] / P["blk.0.attn_q.weight"][t] - 1) < 1e-6 for t in P["blk.0.attn_q.weight"])
+    T["output.weight"] = (*T["output.weight"][:3], "MYSTERY")
+    ps.BLOCK["MYSTERY"] = (32, 20)
+    try:
+        assert "nothing is known about how finely MYSTERY rounds" in stops(ps.complete, a, capsys)
+    finally:
+        del ps.BLOCK["MYSTERY"]
+
+
+def test_a_full_start_that_was_called_squeezed(sweep, capsys):
+    T, a, _, _ = sweep
+    a.squeezed_start = True
+    assert "holds full numbers" in stops(ps.cmd_arms, a, capsys)
+
+
+def test_every_size_has_its_rounding_error():
+    assert set(ps.TYPES.split()) <= set(ps.ROUGH) and set(ps.ROUGH) <= set(ps.BLOCK)

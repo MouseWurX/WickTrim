@@ -2,7 +2,7 @@
 """Squeeze every part of the model alone, at every size it can be written in, and measure what that does to its answers.
 
     part_sweep.py build  --llama LLAMA_CPP_SOURCE --bin BUILD/bin --out part_sweep
-    part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --config HF_DIR/config.json [--eye EYE.gguf --eye-imatrix EYE-IM.gguf] [--also IQ1_M]
+    part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --config HF_DIR/config.json [--eye EYE.gguf --eye-imatrix EYE-IM.gguf] [--also IQ1_M] [--squeezed-start]
     part_read.py or part_sweep --ref REF.gguf --arms SWEEP/arms.tsv --out SWEEP/sweep.tsv --imatrix IM.gguf --words wiki=.. --words code=.. ...
     part_sweep.py count  --ref REF.gguf --imatrix IM.gguf --dir SWEEP           what is tested and what is missing, from the files
     part_sweep.py prices --ref REF.gguf --imatrix IM.gguf --dir SWEEP --out prices.tsv
@@ -32,6 +32,11 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
    times too high or too low against the last, there is a second table with that put right, and both get a plan. Past 2 times it stops.
  - `choose` reads the whole model as each plan would make it, all matrices squeezed at once, and keeps the plan that costs least there. If that is more
    than 1.5 times what was foretold, on any text, there is no plan.
+ - --squeezed-start: --ref is a finished file (Q8_0, Q6_K, Q5_K_M ...) because the full weights don't fit in this computer. The parts are squeezed from it and
+   scored against it, and the plan is then used to make the file from the full weights, somewhere else or a piece at a time: a file made from the start itself
+   came out 1 to 5% worse from Q6_K or Q5_K_M and 32 to 55% worse from MXFP4. Such a start can't show what a size as fine as its own costs, it looks free. So
+   those tests are read like the others, but not believed: the price is that of the last coarser size, times how much smaller plain rounding makes the error
+   (ROUGH). On Qwen3 0.6B and Granite 3.1 1B, at 2.5 to 3.7 bits, plans made this way were level with those from the full weights (docs/studies.md).
  - `near` is a second round of tests, on top of the first and never instead of it. In a hard-squeezed model errors work on each other, and a part tested
    alone can't show that. So parts are tested again from inside the chosen plan: everything squeezed as planned, and one part moved up to two sizes
    up or down. Only parts for which another size nearly won are tested again. `in_place` puts the two rounds together.
@@ -48,6 +53,11 @@ TYPES = "Q1_0 IQ1_S TQ1_0 IQ1_M IQ2_XXS TQ2_0 Q2_0 IQ2_XS IQ2_S Q2_K IQ3_XXS IQ3
 BLOCK = {
     "F32": (1, 4), "F16": (1, 2), "BF16": (1, 2), "Q8_0": (32, 34), "Q5_0": (32, 22), "Q5_1": (32, 24), "Q4_0": (32, 18), "Q4_1": (32, 20), "IQ4_NL": (32, 18), "MXFP4": (32, 17), "Q2_0": (64, 18), "Q6_K": (256, 210), "Q5_K": (256, 176), "Q4_K": (256, 144), "Q3_K": (256, 110), "Q2_K": (256, 84), "IQ4_XS": (256, 136), "IQ3_S": (256, 110), "IQ3_XXS": (256, 98), "IQ2_S": (256, 82), "IQ2_XS": (256, 74), "IQ2_XXS": (256, 66), "IQ1_M": (256, 56), "IQ1_S": (256, 50), "TQ1_0": (256, 54), "TQ2_0": (256, 66), "Q1_0": (128, 18), "NVFP4": (64, 36), "F8_E4M3": (1, 1), "PTQ1_0": (128, 28),
 }  # fmt: skip
+# plain rounding error, as a share of what is there: random numbers, squeezed once with uneven importance. Only used for a squeezed start (finer)
+ROUGH = {
+    "TQ1_0": 0.652, "TQ2_0": 0.652, "PTQ1_0": 0.589, "Q2_0": 0.515, "Q1_0": 0.36, "IQ1_S": 0.214, "IQ1_M": 0.176, "IQ2_XXS": 0.102, "IQ2_XS": 0.0772, "Q2_K": 0.0642, "IQ2_S": 0.056, "IQ3_XXS": 0.0278, "Q3_K": 0.0195, "IQ3_S": 0.0164, "MXFP4": 0.0132, "NVFP4": 0.00907, "Q4_0": 0.00635, "IQ4_XS": 0.00543, "IQ4_NL": 0.00533, "Q4_K": 0.00464, "Q4_1": 0.00452, "Q5_0": 0.00156, "Q5_K": 0.00118, "Q5_1": 0.00106, "F8_E4M3": 0.000702, "Q6_K": 0.000282, "Q8_0": 2.86e-05,
+}  # fmt: skip
+FULL = ("F32", "F16", "BF16")
 NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses these without importance data
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
@@ -133,14 +143,14 @@ def read_lines(path):
 # --- what to measure ----------------------------------------------------------------------------------------------------
 
 
-def lay_out(T, types, have):
+def lay_out(T, types, have, squeezed=False):
     """T: tensors(). have: tensors with importance data. -> ({test: (tensor, TYPE)}, {tensor that is never squeezed: reason}, {tensor: why some sizes can't be written})"""
     tests, full, less = {}, {}, {}
     for n, (w, r, d, ty) in T.items():
         if ty.startswith("I") and ty[1:].isdigit():
             full[n] = "whole numbers, not weights"
-        elif ty not in ("F32", "F16", "BF16"):
-            stop(f"{n} holds {ty}. The sweep wants the model in full numbers")
+        elif ty not in FULL and not squeezed:
+            stop(f"{n} holds {ty}. The sweep wants the model in full numbers (or --squeezed-start, if those don't fit in this computer)")
         elif d < 2:
             full[n] = "one row of numbers"
         elif KEPT.search(n):
@@ -199,7 +209,7 @@ def layout_of(a):
         if not (seen := important(told.get("eye_imatrix"))):
             stop("there is no importance data for the picture reader (part_sweep --eye-sums makes it)")
         have |= seen
-    return (T := all_tensors(a.ref, a.dir)), *lay_out(T, list(dict.fromkeys(TYPES.split() + told.get("also", []))), have)
+    return (T := all_tensors(a.ref, a.dir)), *lay_out(T, list(dict.fromkeys(TYPES.split() + told.get("also", []))), have, told.get("squeezed", False))
 
 
 def cmd_arms(a):
@@ -208,8 +218,13 @@ def cmd_arms(a):
         stop(f"--also: {odd[0]} is no size to squeeze to")
     if sees(a.config) != bool(a.eye):
         stop("this model can see: its picture reader has to be tested too (--eye, from convert_hf_to_gguf.py --mmproj)" if not a.eye else "--eye: this model's config names no part that looks at pictures")
+    held = {n: t for n, (_, _, _, t) in tensors(a.ref).items() if t in BLOCK and t not in FULL}
+    if bool(held) != a.squeezed_start:
+        stop(f"{a.ref} is a squeezed file ({next(iter(held))} holds {next(iter(held.values()))}). If the full weights don't fit in this computer, say --squeezed-start" if held else f"--squeezed-start: {a.ref} holds full numbers")
+    if held and a.eye:
+        stop("a model that can see is tested from its full weights only")
     os.makedirs(os.path.join(a.dir, "cache"), exist_ok=True)
-    told = {"also": also, "texts": sorted({*TEXTS, *a.texts, *([PICTURES] if a.eye else [])}), **({"eye": os.path.abspath(a.eye), "eye_imatrix": a.eye_imatrix and os.path.abspath(a.eye_imatrix)} if a.eye else {})}
+    told = {"also": also, **({"squeezed": True} if held else {}), "texts": sorted({*TEXTS, *a.texts, *([PICTURES] if a.eye else [])}), **({"eye": os.path.abspath(a.eye), "eye_imatrix": a.eye_imatrix and os.path.abspath(a.eye_imatrix)} if a.eye else {})}
     json.dump(told, open(os.path.join(a.dir, "sweep.json"), "w"))
     T, tests, full, _ = layout_of(a)
     # in a mixed order, always the same: the first tests then stand for all of them, and the "min left" can be believed early
@@ -324,6 +339,33 @@ def counted(T, tests, full, less, S, texts, unread=()):
     return out, gone, full
 
 
+def finer(T, tests, S):
+    """the scores of a sweep from a squeezed start, with those put right that it can't show: where a size rounds as finely as the start's own or finer, next to
+    nothing changes, and that is not what the size costs from full weights. -> (scores, how many tests)"""
+    out, noise, many, by = defaultdict(dict, S), S.get("(again)", {}), 0, defaultdict(dict)
+    for k, (n, t) in tests.items():
+        by[n][t] = k
+    for n, L in by.items():
+        if (own := T[n][3]) in FULL:
+            continue
+        if lost := [t for t in (own, *L) if t not in ROUGH]:
+            stop(f"{n}: nothing is known about how finely {lost[0]} rounds, which a squeezed start needs")
+        seen = [t for t in L if ROUGH[t] > 1.02 * ROUGH[own]]
+        if not seen:
+            stop(f"{n} holds {own} in the start, and no size is coarser: start from a finer file")
+        last = min(seen, key=ROUGH.get)
+        base = above(S[L[last]], noise)
+        for t in set(L) - set(seen):
+            out[L[t]] = {x: (noise.get(x, (0, 0))[0] + v * ROUGH[t] / ROUGH[last], S[L[t]][x][1]) for x, v in base.items()}
+            many += 1
+    return out, many
+
+
+def believed(a, tests, S):
+    """the scores, put right if the sweep's start was squeezed. -> (scores, how many)"""
+    return finer(tensors(a.ref), tests, S) if asked(a.dir).get("squeezed") else (S, 0)
+
+
 def complete(a):
     """count, or stop -> (T, {test: (tensor, TYPE)}, {tensor kept: reason}, scores)"""
     T, tests, full, less = layout_of(a)
@@ -335,7 +377,12 @@ def complete(a):
     if gone or not tests:
         stop("Nothing may be planned or rounded until every part was tested at every size")
     say("RESULT: every part was tested alone at every size")
-    return T, {k: v for k, v in tests.items() if v[0] not in full}, full, S
+    tests = {k: v for k, v in tests.items() if v[0] not in full}
+    S, many = believed(a, tests, S)
+    if asked(a.dir).get("squeezed"):
+        say(f"The start is squeezed: {many:,} of these tests are of sizes as fine as its own or finer. It can't show what those cost, so their prices are worked out from the last coarser size")
+        T = {n: (w, r, d, "BF16" if n in full and ty not in FULL and ty in BLOCK else ty) for n, (w, r, d, ty) in T.items()}   # what isn't planned stays full in the finished file
+    return T, tests, full, S
 
 
 def cmd_count(a):
@@ -405,7 +452,7 @@ def halved(a, tests):
         for i in (0, 1):
             out[i][f[0]][f[1]] = (sum(v[i::2]) * len(v) / len(v[i::2]), 0.0)
     out = tuple(sighted(a, tests, x) for x in out)
-    return out if all(set(x.get(k, ())) >= wanted(a) for k in tests for x in out) else None
+    return tuple(believed(a, tests, x)[0] for x in out) if all(set(x.get(k, ())) >= wanted(a) for k in tests for x in out) else None
 
 
 # --- do they add up? ----------------------------------------------------------------------------------------------------
@@ -533,7 +580,8 @@ def cmd_check(a):
 def by_text(a, P):
     """{text: {tensor: {TYPE: price}}}: what each text says by itself"""
     S = read_scores(os.path.join(a.dir, "sweep.tsv"))
-    S = sighted(a, {f"one|{n}|{k}": (n, k) for n, o in P.items() for k in o}, S)
+    S = sighted(a, tests := {f"one|{n}|{k}": (n, k) for n, o in P.items() for k in o}, S)
+    S, _ = believed(a, tests, S)
     noise = S.get("(again)", {})
     out = {t: {n: {k: above(S[f"one|{n}|{k}"], noise)[t] for k in o} for n, o in P.items()} for t in a.weights}
     return {t: righted(x, a.halves) for t, x in out.items()} if a.halves else out
@@ -813,6 +861,7 @@ def main():
     P["arms"].add_argument("--config", required=True, help="the model's own config.json: it says whether the model can see")
     P["arms"].add_argument("--eye", help="its picture reader in 16 bits (convert_hf_to_gguf.py --mmproj)")
     P["arms"].add_argument("--eye-imatrix", help="importance data for it (part_sweep --eye-sums)")
+    P["arms"].add_argument("--squeezed-start", action="store_true", help="--ref is a finished file, for a computer that the full weights don't fit in")
     P["arms"].add_argument("--also", default="", help="types to test besides the usual ones, e.g. NVFP4. None can be left out")
     P["arms"].add_argument("--texts", nargs="*", default=[], help="texts every test must be read on, besides wiki and code")
     P["prices"].add_argument("--out", required=True)
