@@ -58,7 +58,7 @@ that key misses the experts, whose inputs are still rounded to 16 bits: on Grani
 **A start that is squeezed already.** If the full weights don't fit in your computer, the tests can start from a finished file, best a Q5_K_M, Q6_K or Q8_0 (`part_sweep.py arms --squeezed-start`). It stays on the drive, and memory and card hold what fits. Each part is squeezed further from what that file holds, at every size as always, and scored against that file. Sizes
 as fine as the file's own can't be told from it, so their prices are the last coarser size's, times how much finer they round. On two small models such plans came out level with plans from the full weights ([study 57](studies.md#57-planning-from-a-squeezed-start)). The finished file is still made from the full weights, which don't have to fit for that. Engines round what they multiply a squeezed weight with
 to 8 bits, which adds the same small error to every test of a part. Its test at the finest size shows that error alone, so it comes off the others. A graphics card used through Vulkan doesn't need that: there the program has the engine multiply in 32 bits, and
-the error is gone. `make` doesn't offer this yet.
+the error is gone (one card tried, an RTX 3060). `make` doesn't offer this yet.
 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone.
