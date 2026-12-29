@@ -114,6 +114,11 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     raw[0].write_bytes(bytes(len(raw[0].read_bytes())))
     assert "is there from a share" not in go("two.gguf") and (tmp_path / "two.gguf").read_bytes() == whole
 
+    # what is kept serves the next file with the same matrices, and not one with other settings
+    assert "earlier run" not in go("first.gguf", "--keep", "kept") and (tmp_path / "first.gguf").read_bytes() == whole
+    assert go("second.gguf", "--keep", "kept").count("is there from an earlier run") == 3 and (tmp_path / "second.gguf").read_bytes() == whole
+    assert "earlier run" not in go("third.gguf", "--keep", "kept", "--sweeps", "1")
+
     # other settings: nothing of the old work is used
     killed()
     said = go("again.gguf", "--sweeps", "1")

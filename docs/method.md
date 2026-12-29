@@ -133,6 +133,8 @@ refuses them if more than 1% of their passages are also in one that was.
 
 **Round.** llama.cpp rounds each column of a weight on its own. We search the codes, signs and scales again by coordinate descent, looking at how the columns
 act together, and minimise $`\mathrm{tr}(\Delta W\,H_{in}\,\Delta W^\top)`$. The result is used only if it measures closer than the file before it.
+The output layer is rounded this way too, and so are the matrices around a loop in models that run some of their layers several times for each word (NVIDIA's Dory2). A matrix that reads the loop's own number instead of a word sees too few different inputs, and keeps
+llama.cpp's rounding. So does the word embedding, and every weight in Q2_K, Q3_K, Q4_0, Q4_1, Q5_1, Q8_0 or Q1_0, types this search doesn't know.
 
 This is a search for a better rounding, not proof of the best one. It lowers the error on the inputs each matrix sees, which is not the same as the model's own drift: on one Glimmer file it helped code and hurt Wikipedia
 ([study 43](studies.md#43-where-glimmers-wikipedia-loss-comes-from)). It is not weighted by jobs. For our large models it read wikitext-2's train part and our own source code. NemoChonk's also read the text behind the prices, and
@@ -173,3 +175,8 @@ Until noon on 25 December 2026 a plan had to be 2% ahead on every single text. N
 
 At 3 bits our files are [comparable to the public GSQ-RCO files: ahead of some and behind others](results.md#against-gsq-rco). We have not measured WickTrim against files published by the
 NariQ authors.
+
+**Cuts and bits as one choice.** The paper describes removing an expert as the 0-bit step of the same plan. This program makes no cuts. The ideas behind it were already out there. The budget follows NariQ and RCO, which we knew, and an appendix of RCO's paper also lets each expert be pruned or given 2 to 5 bits.
+We wrote our version on 29 November 2026 without knowing of four others: [Bayesian Bits](https://arxiv.org/abs/2005.07093) (2020),
+[ProQuant](https://arxiv.org/abs/2610.30779) (October 2026) and [DartMoQP](https://arxiv.org/abs/2612.18252) (December 2026) also make a cut the 0-bit choice, and [Collaborative Compression](https://arxiv.org/abs/2509.25689) (2025) cuts experts and then mixes llama.cpp's types under a memory budget.
+We learned of them on 28 December 2026. They all tested their cuts and we have not, so we make no claim to be better.

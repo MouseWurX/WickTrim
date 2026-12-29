@@ -25,7 +25,7 @@ Where to start reading: main() at the bottom, then recording_forward() (experts)
 layers) and read_text(), which runs one chunk forward and back.
 """
 
-import argparse, contextlib, gc, subprocess, sys, json, os, re, time, types
+import argparse, contextlib, gc, itertools, subprocess, sys, json, os, re, time, types
 
 import torch
 import torch.nn.functional as F
@@ -87,6 +87,8 @@ def match_names(model, base, log=print):
         m = re.match(r"blk\.(\d+)\.", t.name)
         if m and len(dims(t)) in (2, 3):
             by_blk.setdefault(int(m[1]), []).append(t)
+        elif not m and len(dims(t)) == 2 and t.name.endswith(".weight") and "_embd" not in t.name:
+            by_blk.setdefault(None, []).append(t)  # outside the layers: the output layer, and what stands around a model's loop
 
     def rows(t, n=64, start=0):  # n rows from start (expert 0 for 3D) as float32, without reading the whole tensor
         ne = dims(t)
@@ -117,9 +119,7 @@ def match_names(model, base, log=print):
 
     for name, mod in model.named_modules():
         m = re.search(r"layers\.(\d+)\.", name + ".")
-        if not m:
-            continue
-        blk = int(m[1])
+        blk = int(m[1]) if m else None
         if isinstance(mod, torch.nn.Linear) and mod.weight.dim() == 2:
             w = mod.weight.detach()[:64].float().cpu().numpy()
             c, g = find(blk, tuple(mod.weight.shape), w)
@@ -136,7 +136,7 @@ def match_names(model, base, log=print):
                 used.add(g)
             elif name.endswith("linear_attn.out_proj"):
                 log(f"hess_hf: {name}: no GGUF tensor matches (best cosine {c:.4f})")
-        elif name in expert_modules_cache:
+        elif m and name in expert_modules_cache:
             d = {}
             for part in ("gate_up_proj", "down_proj"):
                 p = upw(mod, part).detach()
@@ -329,6 +329,35 @@ ROW_KIND = [None]
 N_KIND = [0]
 KIND_NAMES = []
 COL_PERM = {}  # {hf module: column order of its GGUF tensor}: GGUF column j is HF column idx[j], so H_in -> H_in[idx][:, idx]
+
+
+def note_rows(d, x):
+    """count the rows that say something new. A matrix that reads the loop's own number, not a word, gets the same few rows in every chunk: two at two loops,
+    however long the text. iq_round.py leaves a matrix with few rows alone, so this is the number it has to see"""
+    if len(x) > 8:
+        d["own"] += len(x)
+        return
+    for v in x.cpu().numpy():
+        if len(d["kinds"]) < 4096:
+            d["kinds"].add(v.tobytes())
+        else:
+            d["own"] += 1
+
+
+def rows_of(d):
+    return d["own"] + len(d["kinds"])
+
+
+def in_passes(sizes, room):
+    """names in runs whose sums fit together: sizes {name: (device, GB)}, room {device: GB}. What is bigger than the room alone still gets a pass"""
+    out, used = [], {}
+    for name, (dev, gb) in sizes.items():
+        if not out or used.get(dev, 0) and used[dev] + gb > room[dev]:
+            out.append([])
+            used = {}
+        out[-1].append(name)
+        used[dev] = used.get(dev, 0) + gb
+    return out or [[]]
 
 
 def only_experts(exps, only):
@@ -737,10 +766,14 @@ def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, 
     orig = [L.forward for L in layers]
     took = []
     sick = set()
+    ran = []
 
     def wrap(i):
         def f(hidden_states, *args, **kw):
             t = time.time()
+            if ran and i <= ran[-1]:  # this writes a layer's output over its input, and saves its sums when it ends: both are wrong on the second time around
+                raise SystemExit(f"hess_hf: --by-layer: this model runs layer {i + 1} more than once a word (it loops). Leave --by-layer out")
+            ran.append(i)
             if cuda and i and not stop_after:  # the first layer's peak counts what putting the whole text on the card took
                 torch.cuda.reset_peak_memory_stats()
             for k in mine[i]:
@@ -810,6 +843,7 @@ def by_layer(m, x, rows, exps, start_rec, save_rec, acc, log=print, flush=None, 
         acc.clear()
         took.clear()
         sick.clear()
+        ran.clear()
         rows //= 2
         gc.collect()
         torch.cuda.empty_cache()
@@ -995,6 +1029,11 @@ def main():
         f"hess_hf: {len(names)} linears, {len(SEGS)} fused/split linears and {len(exps)} expert blocks mapped to GGUF names",
         flush=True,
     )
+    head = next((k for k, mod in m.named_modules() if mod is m.get_output_embeddings()), None)
+    if a.by_layer and (gone := [k for k in names if not re.search(r"layers\.\d+\.", k + ".")]):
+        print(f"hess_hf: --by-layer reads the layers only, no sums for {', '.join(names.pop(k) for k in gone)}", flush=True)
+    if a.no_out and head in names:  # its input is all that is wanted, and the odds of every word would be most of the work on a small model
+        m.get_output_embeddings().forward = lambda x: x.new_zeros(*x.shape[:-1], 1)
     seg_hf = {k for segs in SEGS.values() for k, *_ in segs}
     # a fused tensor's later parts read the same input as its first: their H_in is never used (and hc's 8192-wide
     # inputs make it big), so only their H_out is summed
@@ -1007,24 +1046,25 @@ def main():
 
     def fwd(name):
         def f(mod, inp, out):
-            if not rec_dense[0]:
+            if not rec_dense[0] or name not in dense_now:
                 return
             x = inp[0].detach().reshape(-1, inp[0].shape[-1]).float()
             x = x[torch.isfinite(x).all(1)]
             if name in seg_no_hin:
-                acc.setdefault(name, {"H_in": None, "H_out": None, "n": 0, "n_out": 0})
+                acc.setdefault(name, {"H_in": None, "H_out": None, "n": 0, "n_out": 0, "own": 0, "kinds": set()})
                 return
             if name not in acc:  # made once: a wide layer's square is over half a GB
-                acc[name] = {"H_in": torch.zeros(x.shape[1], x.shape[1], device=x.device), "H_out": None, "n": 0, "n_out": 0}
+                acc[name] = {"H_in": torch.zeros(x.shape[1], x.shape[1], device=x.device), "H_out": None, "n": 0, "n_out": 0, "own": 0, "kinds": set()}
             d = acc[name]
             d["H_in"].addmm_(x.T, x)
             d["n"] += x.shape[0]
+            note_rows(d, x)
 
         return f
 
     def bwd(name):
         def f(mod, gin, gout):
-            if not rec_dense[0]:
+            if not rec_dense[0] or name not in dense_now:
                 return
             g = gout[0].detach().reshape(-1, gout[0].shape[-1]).float()
             g = g[torch.isfinite(g).all(1)]
@@ -1037,28 +1077,34 @@ def main():
         return f
 
     rec_dense = [True]
+    dense_now = set()  # the ordinary matrices this pass sums
     first_pass = [True]
     hooks = []
     for name, mod in m.named_modules():
         if name in names or name in seg_hf:
             hooks.append(mod.register_forward_hook(fwd(name)))
-            if not a.no_out:
+            if not a.no_out and name != head:  # the head's output side is as wide as the vocabulary: its square does not fit anywhere
                 hooks.append(mod.register_full_backward_hook(bwd(name)))
     # with --only, the backward pass starts at the
     # first measured layer. Nothing before it is measured, so the sums stay the same and those layers keep no memory
     late = None
     parts = Parts(m) if a.parts and a.group_names is None else None
     if (a.only or a.group_names is not None) and not a.no_out and not a.by_layer and not parts:
-        at = [re.search(r"layers\.(\d+)\.", k + ".") for k in (*names, *exps, *seg_hf)]
-        first = min(int(x[1]) for x in at) if all(at) else 0
+        at = [re.search(r"layers\.(\d+)\.", k + ".") for k in (*names, *exps, *seg_hf) if k != head]
+        first = min(int(x[1]) for x in at) if at and all(at) else 0
         late = (
             next((mod for nm, mod in m.named_modules() if re.search(rf"(^|\.)layers\.{first}$", nm)), None)
             if first
             else None
         )
     if late is not None:
+        begun = []  # a looped layer comes by again: cut there a second time, the loops before would get no gradient
+        hooks.append(m.register_forward_pre_hook(lambda *_: begun.clear()))
 
         def begin(mod, args):
+            if begun:
+                return
+            begun.append(1)
             if args and torch.is_tensor(args[0]) and torch.is_grad_enabled():
                 return (args[0].detach().requires_grad_(True), *args[1:])
 
@@ -1181,9 +1227,10 @@ def main():
     import inspect
 
     # without the backward pass nobody reads the odds, and on a small model they are a quarter of the work
-    last_only = {"logits_to_keep": 1} if "logits_to_keep" in inspect.signature(m.forward).parameters else {}
+    last_only = {"logits_to_keep": 1} if head not in names and "logits_to_keep" in inspect.signature(m.forward).parameters else {}
 
     def read_text(tag):
+        torch.manual_seed(a.seed)  # every pass samples the same labels
         for c in range(n):
             if a.half and c % 2 != (a.half == "B"):
                 continue  # the other half's chunk (sums are means over what was read)
@@ -1217,7 +1264,7 @@ def main():
                     del logits, e
                     if len(bad) == 1:
                         diagnose(x)
-                    if len(bad) > max(1, n // 4) * len(groups):
+                    if len(bad) > max(1, n // 4) * max(1, len(turns)):
                         raise SystemExit(f"hess_hf: {len(bad)} chunks with non-finite odds: too many to leave out")
                     continue
                 with torch.no_grad():
@@ -1402,8 +1449,32 @@ def main():
             idx = COL_PERM.get(name)
             if idx is not None:
                 h = h[idx][:, idx]
-            torch.save({"H_in": h.bfloat16().cpu().contiguous(), "n": d["n"]}, os.path.join(a.out, names[name] + ".pt"))
+            torch.save({"H_in": h.bfloat16().cpu().contiguous(), "n": rows_of(d)}, os.path.join(a.out, names[name] + ".pt"))
             acc[name] = None
+
+    def save_linear(name):
+        d = acc[name]
+        if not d["n"]:
+            raise SystemExit(f"hess_hf: nothing finite went into {names[name]}, so there are no numbers for it")
+        out = {"H_in": (d["H_in"] / d["n"]).cpu(), "n": rows_of(d)}
+        if name in COL_PERM:
+            idx = COL_PERM[name]
+            out["H_in"] = out["H_in"][idx][:, idx].contiguous()
+        if d["H_out"] is not None:
+            out["H_out"] = (d["H_out"] / max(d["n_out"], 1)).cpu()
+        torch.save(out, os.path.join(a.out, names[name] + ".pt"))
+
+    def settle():
+        """after a pass: its sums leave the card. What is part of a fused tensor waits in ordinary memory for the rest of it"""
+        for name in [k for k in acc if k in dense_now and acc[k] is not None]:
+            if name in names:
+                save_linear(name)
+            if name not in seg_hf:
+                acc[name] = None
+                continue
+            for side in ("H_in", "H_out"):
+                if acc[name][side] is not None:
+                    acc[name][side] = acc[name][side].cpu()
 
     # expert layers in groups that fit --expert-gb per card
     def need(name):
@@ -1470,16 +1541,33 @@ def main():
             f"{', '.join(f'{d} {c:.1f} GB' for d, c in caps.items())})",
             flush=True,
         )
-    for gi, g in enumerate(groups):
+    # the ordinary matrices' sums: all in the first pass if they fit in half of the card's free memory (a quarter beside experts, whose sums take
+    # half), or the text is read again for the rest
+    sums = {}
+    for name, mod in m.named_modules():
+        if name in names or name in seg_hf:
+            o, i = mod.weight.shape
+            sums[name] = (mod.weight.device, 4 * ((name not in seg_no_hin) * i * i + (not a.no_out and name != head) * o * o) / 1e9)
+    room = {d: (0.25 if exps else 0.5) * torch.cuda.mem_get_info(d)[0] / 1e9 if d.type == "cuda" else float("inf") for d, _ in sums.values()}
+    dense = in_passes(sums, room)
+    if a.by_layer:
+        dense_now.update(sums)
+    elif len(dense) > 1:
+        print(f"hess_hf: the other matrices' sums are {sum(gb for _, gb in sums.values()):.1f} GB, too much at once: {len(dense)} passes of the text for them", flush=True)
+    turns = [(d, g) for d, g in itertools.zip_longest(dense, groups[:1], fillvalue=[])] + [([], g) for g in groups[1:]] if groups else []
+    for gi, (now, g) in enumerate(turns):
+        dense_now.clear()
+        dense_now.update(now)
         for name in g:
             start_rec(name)
         if gi == 0:
             probe(g)
-        read_text(f"pass {gi + 1}/{len(groups)}")
+        rec_dense[0] = bool(now)
+        read_text(f"pass {gi + 1}/{len(turns)}")
         first_pass[0] = False
         if parts and gi == 0:
             parts.save(a.parts, n * a.ctx)
-        rec_dense[0] = False  # dense linears are summed in the first read only
+        settle()
         for name in g:
             save_rec(name)
         if cuda:
@@ -1494,7 +1582,7 @@ def main():
         return
     for gname, segs in SEGS.items():  # fused or split linears: H_in of the shared input, H_out cut and joined by span
         ds = [acc[k] for k, *_ in segs]
-        out = {"H_in": (ds[0]["H_in"] / ds[0]["n"]).cpu(), "n": ds[0]["n"]}
+        out = {"H_in": (ds[0]["H_in"] / ds[0]["n"]).cpu(), "n": rows_of(ds[0])}
         if segs[0][0] in COL_PERM:
             idx = COL_PERM[segs[0][0]]
             out["H_in"] = out["H_in"][idx][:, idx].contiguous()
@@ -1505,15 +1593,8 @@ def main():
             )
         torch.save(out, os.path.join(a.out, gname + ".pt"))
     for name, d in acc.items():
-        if name not in names or d is None:
-            continue
-        out = {"H_in": (d["H_in"] / d["n"]).cpu(), "n": d["n"]}
-        if name in COL_PERM:
-            idx = COL_PERM[name]
-            out["H_in"] = out["H_in"][idx][:, idx].contiguous()
-        if d["H_out"] is not None:
-            out["H_out"] = (d["H_out"] / max(d["n_out"], 1)).cpu()
-        torch.save(out, os.path.join(a.out, names[name] + ".pt"))
+        if name in names and d is not None and a.by_layer:
+            save_linear(name)
     if later:  # a second pass in the same process once gave non-finite odds at once, so later passes run in fresh ones
         del m, emb
         acc = dict.fromkeys(acc)
@@ -1543,7 +1624,6 @@ def main():
             )
             if r.returncode:
                 raise SystemExit(f"hess_hf: pass {gi} stopped (exit {r.returncode})")
-        groups = [None] * (len(later) + 1)
     json.dump(
         {
             "model": a.model,
@@ -1552,7 +1632,7 @@ def main():
             "half": a.half,
             "tensors": len(names) + len(SEGS),
             "expert_tensors": sum(1 if isinstance(g, str) else len(g) for v in exps.values() for g in v.values()),
-            "passes": len(groups) or 1,
+            "passes": len(turns) + len(later) or 1,
             "chunks_left_out": len(bad),
             "seconds": round(time.time() - t0, 1),
             "out_factor": not a.no_out,
@@ -1571,7 +1651,7 @@ def main():
     )
     print(
         f"hess_hf: {len(acc)} linears + {sum(1 if isinstance(g, str) else len(g) for v in exps.values() for g in v.values())} expert tensors, {n} chunks of {a.ctx}, "
-        f"{len(groups) or 1} pass(es), {time.time() - t0:.0f} s -> {a.out}"
+        f"{len(turns) + len(later) or 1} pass(es), {time.time() - t0:.0f} s -> {a.out}"
     )
 
 

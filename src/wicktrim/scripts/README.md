@@ -55,4 +55,4 @@ It has no class in a released Transformers, so `hess_hf.py` can't open it by its
 
 On the real weights, the class was compared with our engine on 8 pieces of text: a KL divergence of 0.0019 between the two. The
 measuring step read 192 pieces of 2048 words in 616 seconds on one H200, with 98.9 GB in use at the peak. Other cards are unproven in our lab, as we
-have yet to test. Our files of this model are on its [page](https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF).
+have yet to test. Our files of this model are on its [page](https://huggingface.co/MouseWurX/Wicked-NemoChonk-95B-A7B-Mistral-5-Nano-GGUF).
