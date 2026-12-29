@@ -43,6 +43,23 @@ Files can be uploaded before a page opens to everyone.
 > **Tried it? Please tell us how it went.** Good or bad, your report helps make the next files better. [Here's how to reach us and how to help](#can-you-tell-us-how-it-went).
 <!-- /feedback-top -->
 
+## Recommended settings
+
+**Temperature 0.7, top_p 0.9, reasoning off.** These are ours for this file, not Amazon's (1.0 and 0.99). At Amazon's settings, 3 of 16 replies started with broken text or lost the task. At ours, none of 16 did.
+
+    llama-server -m WordSmith-Ergo-564B-A55B-154.7GB-IQ2_XXS.gguf --jinja -c 32768 --temp 0.7 --top-p 0.9 --top-k 0 --min-p 0 --chat-template-kwargs '{"enable_thinking":false}'
+
+We haven't tried it with reasoning on.
+
+## What we found
+
+- **Good at:** stories, dialogue, essays and poems. They read smoothly and stayed on the task.
+- **Facts:** it makes them up with confidence. Asked about one city, it listed the sights of another. Use it for writing, not for looking things up.
+- **Names:** in one story it kept misspelling a character's name.
+- **Speed:** 24.6 tokens a second on Lamplight, on a rented computer with one RTX PRO 6000 card and 188 GB of ordinary memory.
+
+[The test and its numbers are further down](#how-does-it-do-in-tests).
+
 <details>
 <summary><h2 id="which-file-should-i-download" style="display:inline">Which file should I download?</h2></summary>
 
@@ -122,7 +139,7 @@ The pages: [our Lean and maths lessons](https://huggingface.co/datasets/MouseWur
 
 ![Scores of the original models, not our file. Amazon Ergo: near the top here at coding and long jobs. General ability: Kimi K3.1 Pro 161.08, Mistral 5 Flash 160.13, DeepSeek 1017 158.75, Inkling 2 Small 158.46, GLM-5.4 157.52, Mistral 5 Nano 157.43, Ergo 157.22, Muse Glimmer 1.5 156.81, GLM-5.3 Flash 153.42. Real work, overall: DeepSeek 1214 70.24, Mistral 5 Flash 69.97, DeepSeek 1017 67.61, Kimi K3.1 Pro 66.28, GLM-5.4 66.09, Mistral 5 Nano 64.55, MiMo-V2.6 Pro 62.23, Inkling 2 Small 61.34, MiniMax-M3.1 Flash 61.22, Muse Glimmer 1.5 61.18, Ergo 60.45, GLM-5.3 Flash 59.42. Coding: Inkling 2 Small 69.8, DeepSeek 1214 67.3, Mistral 5 Flash 66.3, Ergo 65.6, DeepSeek 1017 64.1, GLM-5.3 Flash 63.4, Mistral 5 Nano 61.5, GLM-5.4 60.4, Muse Glimmer 1.5 55.6, MiniMax-M3.1 Flash 53.7, Kimi K3.1 Pro 51, MiMo-V2.6 Pro 42. Long jobs on its own: Mistral 5 Flash 46.3, DeepSeek 1214 45.8, Ergo 43.9, GLM-5.4 41.3, Mistral 5 Nano 39.5, DeepSeek 1017 38.8, Kimi K3.1 Pro 38.7, Muse Glimmer 1.5 37, MiMo-V2.6 Pro 36.4, Inkling 2 Small 28.8, MiniMax-M3.1 Flash 25.7, GLM-5.3 Flash 20.7. Research: Inkling 2 Small 88.5, GLM-5.4 86, MiMo-V2.6 Pro 84.8, DeepSeek 1214 82.4, Kimi K3.1 Pro 82.1, Ergo 81.7, Muse Glimmer 1.5 81.3, DeepSeek 1017 78.6, MiniMax-M3.1 Flash 76.7, Mistral 5 Flash 76.5, GLM-5.3 Flash 73.9, Mistral 5 Nano 68.4. Using a web browser: MiniMax-M3.1 Flash 80.6, MiMo-V2.6 Pro 77.3, Kimi K3.1 Pro 75.9, DeepSeek 1214 70.8, Mistral 5 Flash 69.6, DeepSeek 1017 67.2, GLM-5.4 64.5, GLM-5.3 Flash 59.8, Mistral 5 Nano 58, Muse Glimmer 1.5 48.4, Inkling 2 Small 37.1, Ergo 0. Very hard maths: Mistral 5 Flash 82.11, Kimi K3.1 Pro 78.25, Mistral 5 Nano 77.54, Muse Glimmer 1.5 74.74, DeepSeek 1017 71.23, Ergo 69.82, GLM-5.4 67.37, GLM-5.3 Flash 55.79. Facts from memory: Kimi K3.1 Pro 62.2, DeepSeek 1017 42.5, Ergo 39.3, GLM-5.4 37, Mistral 5 Flash 29.6, Mistral 5 Nano 14.7, Muse Glimmer 1.5 12.5.](https://mousewurx-wicktrim-paper.static.hf.space/graphs/standings-ergo.svg)
 
-Scores: [Epoch AI](https://epoch.ai/benchmarks) (downloaded 26 December 2026) and [LiveBench 2.0](https://livebench.ai) (16 December 2026), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We drew the chart. None of these tests is about writing stories or essays.
+Scores: [Epoch AI](https://epoch.ai/data) (downloaded 26 December 2026) and [LiveBench 2.0](https://livebench.ai) (16 December 2026), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We drew the chart. None of these tests is about writing stories or essays.
 
 **Arena's agent score.** This one comes from people's real tasks, not a fixed test.
 
@@ -157,11 +174,11 @@ Sources: [Amazon's page](https://huggingface.co/Amazon-FMR/Ergo) and [HumanjavaE
 
 You need llama.cpp with Ergo support, or [Lamplight](https://github.com/MouseWurX/lamplight), our build of it:
 
-    llama-server -m WordSmith-Ergo-564B-A55B-154.7GB-IQ2_XXS.gguf --jinja -c 32768
+    llama-server -m WordSmith-Ergo-564B-A55B-154.7GB-IQ2_XXS.gguf --jinja -c 32768 --temp 0.7 --top-p 0.9 --top-k 0 --min-p 0 --chat-template-kwargs '{"enable_thinking":false}'
 
 The engine works out how much fits on your graphics cards and puts the rest in ordinary memory. If it doesn't all fit in the two together, it reads the rest from the drive, which is very slow. We've only tried this file on Lamplight. The quant it comes from was made for ordinary llama.cpp (`ee467158` or newer), so it should run there too, but we haven't tested that. With this command it loaded on Lamplight 59, on a rented computer with 1 RTX PRO 6000 Blackwell Server Edition card. **With Amazon's settings this pick wrote gibberish too often, so use temperature 0.7 and top_p 0.9 instead.** We tested it that way.
 
-**Amazon's recommended settings**
+**Amazon's settings for the whole model (not for this file)**
 
 Temperature 1.0, top-p 0.99. Reasoning is on by default. Turn it off with `--chat-template-kwargs '{"enable_thinking":false}'`.
 
@@ -189,14 +206,14 @@ This file was asked at temperature 0.7 and top_p 0.9, the whole Ergo at Amazon's
 
 **This is enough to catch a broken file, not to rank it.** With so few questions, a gap of a few can be luck. A program marks the answers. For writing and chats it only looks for faults it can count, such as an empty or cut-off reply, repeating, a missed word limit or a missing name. It can't tell good writing from dull writing.
 
-We also read its replies. At temperature 0.7 and top_p 0.9 the stories, dialogue, essays and poems read smoothly and stayed on the task. Two faults showed. In one story it kept misspelling a character's name. And it makes up facts with confidence: asked about one city, it listed the sights of another. Use it for writing, not for looking things up. This was one reader (Claude), who knew which file wrote them, on a few dozen short replies.
+We also read its replies, and [what we found](#what-we-found) is near the top of this page. This was one reader (Claude), who knew which file wrote them, on a few dozen short replies.
 
 </details>
 
 <details>
 <summary><h2 id="how-fast-is-it" style="display:inline">How fast is it?</h2></summary>
 
-**24.6 tokens a second**, on average over three short replies, one chat at a time, on the rented computer described under [How do I run it?](#how-do-i-run-it). Home computers: not measured yet, and most have less memory than this file needs.
+[The speed near the top](#what-we-found) is an average over three short replies, one chat at a time, on the rented computer described under [How do I run it?](#how-do-i-run-it). Home computers: not measured yet, and most have less memory than this file needs.
 
 Test it on yours if you like, and [share your numbers](#can-you-tell-us-how-it-went).
 
