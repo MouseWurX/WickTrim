@@ -12,7 +12,7 @@ short_description: Functioning Models from pieces of different donors
 
 MouseWurX · December 29, 2026 · First draft
 
-> **First draft.** The first model, Dory2 4B, is finished and [public](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF). The second, Inkling 2 Mini 26B, is scored, but we haven’t shown yet that it runs and answers well on a home computer. The test texts are short.
+> **First draft.** Both models are public: [Franken Dory2 4B](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF) and [Franken Inkling 2 Mini 26B](https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF). The test texts are short, and section 8 lists what we haven’t shown.
 
 ## Abstract
 
@@ -20,7 +20,7 @@ Quantized (“squeezed”) versions of open models are published by many people,
 
 It can. A GGUF file keeps every matrix as a separate part, and parts from different makers fit together when they come from the same original model. On NVIDIA’s Dory2.0 4B, files joined this way had 7% and 8% less error than the best files of the same size from other makers. They were still 4% and 15% behind our own released files, which cost more to make. Joining one took under a minute on a fast line, and about seven minutes on a home laptop. When we uploaded two of them, only 2.3% of the bytes had to be sent.
 
-On Inkling 2 Mini 26B, planned from free tests, our first two joined files were a mixed result. A simpler second plan, parts from two makers, had 18% less error than a published file 3% bigger, and 43% less than the two others nearest in size.
+On Inkling 2 Mini 26B, planned from free tests, our first two joined files were a mixed result. A simpler second plan, parts from two makers, had 18% less error than a published file 3% bigger, and 43% less than the two others nearest in size. We joined it, asked it questions and uploaded it from a home laptop, for free.
 
 The results have limits. On Dory2, all the gain came from choosing better among **one** maker’s files, and that choice relied on a part-by-part test that had cost us $23.62. On Inkling, a published file 13% bigger still has about half the error of our best one.
 
@@ -131,6 +131,12 @@ We asked the two public files (the five-maker ones) 100 things each on a home la
 
 This shows that the files hold together. It’s too small a test to rank them.
 
+### 4.3 Can it be tuned afterward?
+
+[Norm Tweaking](https://arxiv.org/abs/2309.02784) (Li and others) and [SandwichQuant](https://arxiv.org/abs/2608.24173) (Xia, Pang) adjust the small norm weights after squeezing to win back quality. We tried a simple relative of that, without training: compare how loud each channel is in the full model and in the squeezed one, and correct the norms and feed-forward weights a little. The size stays the same.
+
+On copies of the two public files it made things worse. On texts it hadn’t been fitted to, the error went up 13% at 2.40 GB and 12% at 2.05 GB. So we dropped it, and the public files are untouched. Our guess, not tested, is that carefully rounded parts are already balanced. Other ways of tuning may still work. We found nobody else who has tuned a joined file.
+
 ## 5. Inkling 2 Mini 26B: the second try worked
 
 Inkling 2 Mini is a mixture-of-experts model, and most of its bytes are experts. We had no paid part test for it. The plan came from 29 part tests that ran for 51 minutes on four processor cores, at no cost. Each test read one 192-word piece of each kind of text. The planner multiplied what they said about a layer by the rounding error of each maker’s part, weighted with [ggml-org’s published importance file](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF). To save time, that error was read from 4 of the 128 experts in each layer.
@@ -176,11 +182,15 @@ So the second plan starts from Xylolabs’ own 11.66 GB file and swaps in smalle
 - **It didn’t gain everywhere.** On medicine it’s level with the first try (+1%).
 - **A second maker helped here,** because Unsloth’s smaller file had parts in the size we needed. Mixing five makers by rounding error didn’t.
 
-### 5.3 Still being tested
+### 5.3 Does it still answer?
 
-- **Real answers from the Inkling file on a home laptop,** the way Dory2’s were asked. It didn’t open on the laptop’s 6 GB graphics card, so we’re trying the processor alone.
+We asked the second-try file 44 things on the same home laptop, always taking the likeliest word. The passing marks were written down first: 10 short questions, 20 tool calls, and at most one long answer stuck.
 
-We’ll add the result here, whichever way it goes.
+| File | Short questions right | Tool calls right | Long answers that got stuck |
+| --- | --- | --- | --- |
+| Joined, 10.3 GB | 12 of 12 | 22 of 24 | 0 of 8 |
+
+The file didn’t open on the laptop’s 6 GB graphics card, so it ran on the processor alone. That took 38 minutes for all 44, about 5 tokens a second. We haven’t asked the full model the same things.
 
 ## 6. What it costs
 
@@ -193,19 +203,20 @@ The goal is to cost less and to be doable at home, so this section matters more 
 | Dory2: upload two files from the home laptop | 68 seconds | 0.1 GB sent | 0 |
 | Inkling 2 Mini: join one file of 10.3 GB, fast line | 1 min 42 s | 10.3 GB | 0 |
 | Inkling 2 Mini: join one file of 10.3 GB, home laptop, checksum included | 15 min 26 s | 10.3 GB | 0 |
+| Inkling 2 Mini: upload it from the home laptop | 90 seconds | 0.1 GB sent | 0 |
 | Dory2: read the public planning data | 3.6 minutes | 2.6 GB | 0 |
 | Inkling 2 Mini: 29 part tests on four processor cores | 51 minutes | 8.3 GB, plus the 22.9 GB reference | 0 |
 | Dory2: our full part test on rented cards | about 21 hours | not logged | 23.62 |
 | Dory2: squeeze three sizes ourselves with learned rounding, scoring included | about 16 minutes of rounding | not logged | 3.03 |
 | Dory2: squeeze four small sizes and one held back | not logged | not logged | 5.65 |
 
-**Did we meet the goal?** For making the file, yes with Inkling 2 Mini. Its part tests cost nothing and ran on four processor cores with no graphics card, though in the cloud. A home laptop joined the file, and it had less error than the other makers’ files nearest its size. Running it at home isn’t shown yet: the file is too big for our laptop’s 6 GB graphics card, which ran out of memory while loading it. We’re now trying it on the laptop’s processor alone. With Dory2, only partly: joining was free and worked at home, but the best plans came from a paid test.
+**Did we meet the goal?** With Inkling 2 Mini, mostly yes. Its part tests cost nothing and ran on four processor cores with no graphics card, though in the cloud. A home laptop joined the file, ran it and uploaded it, and it had less error than the other makers’ files nearest its size. But it was too big for that laptop’s 6 GB graphics card, and on the processor alone it’s slow. With Dory2, only partly: joining was free and worked at home, but the best plans came from a paid test.
 
 **The Dory2 comparison needs care.** The files that beat Xylolabs’ were planned from the $23.62 part test, which we had already paid for. Somebody starting from nothing would pay for a test like it, or plan from public data. The public plan was free and came out level at 2.40 GB and 3% behind at 2.05 GB.
 
 **We tried a middle way.** We also planned Dory2 at home from 1,032 short tests, starting from another maker’s 3.1 GB file. It took 3.2 hours on a laptop’s RTX 3060 and cost no money. Files joined from those plans came out level with Xylolabs’ own at 2.40 GB and 6% behind at 2.05 GB. So for Dory2, a home plan did no better than downloading Xylolabs’ file. It would only help at a size nobody has published.
 
-**Uploading is almost free too.** Hugging Face stores files in chunks of about 64 KB and keeps each chunk once. When we uploaded both Dory2 files, only 104 MB of 4.46 GB was really sent. The other 97.7% was already there, in the makers’ own files. At the same 1.84 MB/s, sending everything would have taken about 40 minutes (estimate). For a large model on a home line, that matters more than the join.
+**Uploading is almost free too.** Hugging Face stores files in chunks of about 64 KB and keeps each chunk once. When we uploaded both Dory2 files, only 104 MB of 4.46 GB was really sent. The other 97.7% was already there, in the makers’ own files. At the same 1.84 MB/s, sending everything would have taken about 40 minutes (estimate). With Inkling 2 Mini it was 116 MB of 10.29 GB, about 1%. For a large model on a home line, that matters more than the join.
 
 ## 7. What goes wrong
 
@@ -221,8 +232,7 @@ The goal is to cost less and to be doable at home, so this section matters more 
 - **Long texts.** Each scored piece is under 200 words, so nothing here covers long chats.
 - **Large models.** Dory2 4B and Inkling 2 Mini 26B are both small enough for a home computer. Very large models, where a missing size hurts most, are untested.
 - **Speed.** We haven’t timed the joined files against the makers’ own.
-- **Uploading in general.** We have measured the skipped upload on one model only.
-- **Tuning afterward.** [Norm Tweaking](https://arxiv.org/abs/2309.02784) (Li and others) and [SandwichQuant](https://arxiv.org/abs/2608.24173) (Xia, Pang) adjust the small norm weights after squeezing to win back quality. We’d like to try a version of that without training on a joined file. We found nobody who has, and we haven’t yet either.
+- **Uploading in general.** We have measured the skipped upload on two models only.
 
 ## 9. Credits, licences and files
 
@@ -239,4 +249,4 @@ These files are other people’s work, joined. Every part of every joined file i
 
 Both licences allow a file like this to be shared as long as the licence and notices travel with it. Xylolabs’ notice for Inkling also points to Thinking Machines’ [Model Acceptable Use Policy](https://thinkingmachines.ai/model-acceptable-use-policy/), so a joined Inkling file has to carry that too.
 
-None of the makers named here took part in this work or endorses it. The joining program, the plans and the list of where every part came from are in the [`make` folder](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF/tree/main/make) of the Dory2 page.
+None of the makers named here took part in this work or endorses it. The joining program, the plans and the list of where every part came from are in the [`make` folder](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF/tree/main/make) of the Dory2 page, and in the [one on the Inkling page](https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF/tree/main/make).

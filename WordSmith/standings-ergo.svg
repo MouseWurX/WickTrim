@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1656" width="1000" height="1656" role="img" font-family="Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"><title>Amazon Ergo: near the top here at coding and long jobs. General ability: Kimi K3.1 Pro 161.08, Mistral 5 Flash 160.13, DeepSeek 1017 158.75, Inkling 2 Small 158.46, GLM-5.4 157.52, Mistral 5 Nano 157.43, Ergo 157.22, Muse Glimmer 1.5 156.81, GLM-5.3 Flash 153.42. Real work, overall: DeepSeek 1214 70.24, Mistral 5 Flash 69.97, DeepSeek 1017 67.61, Kimi K3.1 Pro 66.28, GLM-5.4 66.09, Mistral 5 Nano 64.55, MiMo-V2.6 Pro 62.23, Inkling 2 Small 61.34, MiniMax-M3.1 Flash 61.22, Muse Glimmer 1.5 61.18, Ergo 60.45, GLM-5.3 Flash 59.42. Coding: Inkling 2 Small 69.8, DeepSeek 1214 67.3, Mistral 5 Flash 66.3, Ergo 65.6, DeepSeek 1017 64.1, GLM-5.3 Flash 63.4, Mistral 5 Nano 61.5, GLM-5.4 60.4, Muse Glimmer 1.5 55.6, MiniMax-M3.1 Flash 53.7, Kimi K3.1 Pro 51, MiMo-V2.6 Pro 42. Long jobs on its own: Mistral 5 Flash 46.3, DeepSeek 1214 45.8, Ergo 43.9, GLM-5.4 41.3, Mistral 5 Nano 39.5, DeepSeek 1017 38.8, Kimi K3.1 Pro 38.7, Muse Glimmer 1.5 37, MiMo-V2.6 Pro 36.4, Inkling 2 Small 28.8, MiniMax-M3.1 Flash 25.7, GLM-5.3 Flash 20.7. Research: Inkling 2 Small 88.5, GLM-5.4 86, MiMo-V2.6 Pro 84.8, DeepSeek 1214 82.4, Kimi K3.1 Pro 82.1, Ergo 81.7, Muse Glimmer 1.5 81.3, DeepSeek 1017 78.6, MiniMax-M3.1 Flash 76.7, Mistral 5 Flash 76.5, GLM-5.3 Flash 73.9, Mistral 5 Nano 68.4. Using a web browser: MiniMax-M3.1 Flash 80.6, MiMo-V2.6 Pro 77.3, Kimi K3.1 Pro 75.9, DeepSeek 1214 70.8, Mistral 5 Flash 69.6, DeepSeek 1017 67.2, GLM-5.4 64.5, GLM-5.3 Flash 59.8, Mistral 5 Nano 58, Muse Glimmer 1.5 48.4, Inkling 2 Small 37.1, Ergo 0. Very hard maths: Mistral 5 Flash 82.11, Kimi K3.1 Pro 78.25, Mistral 5 Nano 77.54, Muse Glimmer 1.5 74.74, DeepSeek 1017 71.23, Ergo 69.82, GLM-5.4 67.37, GLM-5.3 Flash 55.79. Facts from memory: Kimi K3.1 Pro 62.2, DeepSeek 1017 42.5, Ergo 39.3, GLM-5.4 37, Mistral 5 Flash 29.6, Mistral 5 Nano 14.7, Muse Glimmer 1.5 12.5.</title><rect width="1000" height="1656" rx="8" fill="#fff4f0"/><text x="20.0" y="38.0" font-size="23" fill="#1a1817" text-anchor="start" font-weight="700">Amazon Ergo: near the top here at coding and long jobs</text>
+<text x="20.0" y="62.0" font-size="15" fill="#5b524e" text-anchor="start" font-weight="400">Third at long jobs and at facts from memory. LiveBench lists it at 0 for using a web browser, and that lowers its overall score.</text>
+<rect x="20" y="78" width="14" height="14" rx="3" fill="#00707f"/>
+<text x="41.0" y="90.0" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">This model</text>
+<rect x="136.0" y="78" width="14" height="14" rx="3" fill="#6fbcc7"/>
+<text x="157.0" y="90.0" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Other models on our page</text>
+<rect x="358.4" y="78" width="14" height="14" rx="3" fill="#c9bdb7"/>
+<text x="379.4" y="90.0" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Other open models</text>
+<text x="20.0" y="128.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">General ability</text>
+<text x="20.0" y="147.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">Epoch Capabilities Index, many tests in one score</text>
+<text x="20.0" y="175.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<line x1="188" x2="438" y1="170.5" y2="170.5" stroke="#e8c4ba"/>
+<line x1="393.8" x2="428.0" y1="170.5" y2="170.5" stroke="#c9bdb7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="410.0" cy="170.5" r="6" fill="#c9bdb7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="175.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">161</text>
+<text x="20.0" y="200.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<line x1="188" x2="438" y1="195.5" y2="195.5" stroke="#e8c4ba"/>
+<line x1="385.9" x2="421.6" y1="195.5" y2="195.5" stroke="#c9bdb7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="403.2" cy="195.5" r="6" fill="#c9bdb7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="200.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">160</text>
+<text x="20.0" y="225.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<line x1="188" x2="438" y1="220.5" y2="220.5" stroke="#e8c4ba"/>
+<line x1="378.3" x2="410.4" y1="220.5" y2="220.5" stroke="#c9bdb7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="393.4" cy="220.5" r="6" fill="#c9bdb7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="225.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">159</text>
+<text x="20.0" y="250.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Inkling 2 Small</text>
+<line x1="188" x2="438" y1="245.5" y2="245.5" stroke="#e8c4ba"/>
+<line x1="373.1" x2="411.5" y1="245.5" y2="245.5" stroke="#c9bdb7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="391.3" cy="245.5" r="6" fill="#c9bdb7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="250.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">158</text>
+<text x="20.0" y="275.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<line x1="188" x2="438" y1="270.5" y2="270.5" stroke="#e8c4ba"/>
+<line x1="368.2" x2="401.6" y1="270.5" y2="270.5" stroke="#c9bdb7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="384.6" cy="270.5" r="6" fill="#c9bdb7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="275.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">158</text>
+<text x="20.0" y="300.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<line x1="188" x2="438" y1="295.5" y2="295.5" stroke="#e8c4ba"/>
+<line x1="368.2" x2="401.5" y1="295.5" y2="295.5" stroke="#6fbcc7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="383.9" cy="295.5" r="6" fill="#6fbcc7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="300.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">157</text>
+<rect x="14" y="308" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="20.0" y="325.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<line x1="188" x2="438" y1="320.5" y2="320.5" stroke="#e8c4ba"/>
+<line x1="366.9" x2="399.0" y1="320.5" y2="320.5" stroke="#00707f" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="382.4" cy="320.5" r="6" fill="#00707f" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="325.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">157</text>
+<text x="20.0" y="350.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<line x1="188" x2="438" y1="345.5" y2="345.5" stroke="#e8c4ba"/>
+<line x1="363.6" x2="396.4" y1="345.5" y2="345.5" stroke="#6fbcc7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="379.5" cy="345.5" r="6" fill="#6fbcc7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="350.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">157</text>
+<text x="20.0" y="375.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<line x1="188" x2="438" y1="370.5" y2="370.5" stroke="#e8c4ba"/>
+<line x1="342.9" x2="368.9" y1="370.5" y2="370.5" stroke="#c9bdb7" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+<circle cx="355.3" cy="370.5" r="6" fill="#c9bdb7" stroke="#fff4f0" stroke-width="1.5"/>
+<text x="486.0" y="375.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">153</text>
+<text x="20.0" y="399.0" font-size="12" fill="#5b524e" text-anchor="start" font-weight="400">Not scored: 3 of the 12 models</text>
+<text x="510.0" y="128.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Real work, overall</text>
+<text x="510.0" y="147.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">LiveBench 2.0, out of 100</text>
+<text x="510.0" y="175.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">DeepSeek 1214</text>
+<path d="M678 162.5h171.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="175.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">70</text>
+<text x="510.0" y="200.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M678 187.5h170.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="200.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">70</text>
+<text x="510.0" y="225.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M678 212.5h165.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="225.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">68</text>
+<text x="510.0" y="250.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M678 237.5h161.7a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="250.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">66</text>
+<text x="510.0" y="275.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M678 262.5h161.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="275.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">66</text>
+<text x="510.0" y="300.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M678 287.5h157.4a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="300.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">65</text>
+<text x="510.0" y="325.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiMo-V2.6 Pro</text>
+<path d="M678 312.5h151.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="325.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">62</text>
+<text x="510.0" y="350.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Inkling 2 Small</text>
+<path d="M678 337.5h149.3a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="350.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">61</text>
+<text x="510.0" y="375.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiniMax-M3.1 Flash</text>
+<path d="M678 362.5h149.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="375.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">61</text>
+<text x="510.0" y="400.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M678 387.5h149.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="400.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">61</text>
+<rect x="504" y="408" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="510.0" y="425.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<path d="M678 412.5h147.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#00707f"/>
+<text x="976.0" y="425.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">60</text>
+<text x="510.0" y="450.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<path d="M678 437.5h144.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="450.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">59</text>
+<text x="20.0" y="498.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Coding</text>
+<text x="20.0" y="517.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">LiveBench 2.0, out of 100</text>
+<text x="20.0" y="545.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Inkling 2 Small</text>
+<path d="M188 532.5h170.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="545.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">70</text>
+<text x="20.0" y="570.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">DeepSeek 1214</text>
+<path d="M188 557.5h164.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="570.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">67</text>
+<text x="20.0" y="595.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M188 582.5h161.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="595.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">66</text>
+<rect x="14" y="603" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="20.0" y="620.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<path d="M188 607.5h160.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#00707f"/>
+<text x="486.0" y="620.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">66</text>
+<text x="20.0" y="645.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M188 632.5h156.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="645.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">64</text>
+<text x="20.0" y="670.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<path d="M188 657.5h154.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="670.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">63</text>
+<text x="20.0" y="695.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M188 682.5h149.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="695.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">62</text>
+<text x="20.0" y="720.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M188 707.5h147.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="720.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">60</text>
+<text x="20.0" y="745.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M188 732.5h135.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="745.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">56</text>
+<text x="20.0" y="770.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiniMax-M3.1 Flash</text>
+<path d="M188 757.5h130.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="770.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">54</text>
+<text x="20.0" y="795.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M188 782.5h123.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="795.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">51</text>
+<text x="20.0" y="820.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiMo-V2.6 Pro</text>
+<path d="M188 807.5h101.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="820.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">42</text>
+<text x="510.0" y="498.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Long jobs on its own</text>
+<text x="510.0" y="517.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">LiveBench 2.0 Long Agentic, out of 100</text>
+<text x="510.0" y="545.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M678 532.5h111.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="545.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">46</text>
+<text x="510.0" y="570.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">DeepSeek 1214</text>
+<path d="M678 557.5h110.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="570.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">46</text>
+<rect x="504" y="578" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="510.0" y="595.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<path d="M678 582.5h105.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#00707f"/>
+<text x="976.0" y="595.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">44</text>
+<text x="510.0" y="620.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M678 607.5h99.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="620.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">41</text>
+<text x="510.0" y="645.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M678 632.5h94.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="645.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">40</text>
+<text x="510.0" y="670.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M678 657.5h93.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="670.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">39</text>
+<text x="510.0" y="695.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M678 682.5h92.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="695.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">39</text>
+<text x="510.0" y="720.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M678 707.5h88.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="720.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">37</text>
+<text x="510.0" y="745.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiMo-V2.6 Pro</text>
+<path d="M678 732.5h87.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="745.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">36</text>
+<text x="510.0" y="770.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Inkling 2 Small</text>
+<path d="M678 757.5h68.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="770.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">29</text>
+<text x="510.0" y="795.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiniMax-M3.1 Flash</text>
+<path d="M678 782.5h60.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="795.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">26</text>
+<text x="510.0" y="820.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<path d="M678 807.5h47.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="820.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">21</text>
+<text x="20.0" y="868.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Research</text>
+<text x="20.0" y="887.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">LiveBench 2.0, out of 100</text>
+<text x="20.0" y="915.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Inkling 2 Small</text>
+<path d="M188 902.5h217.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="915.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">89</text>
+<text x="20.0" y="940.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M188 927.5h211.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="940.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">86</text>
+<text x="20.0" y="965.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiMo-V2.6 Pro</text>
+<path d="M188 952.5h208.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="965.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">85</text>
+<text x="20.0" y="990.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">DeepSeek 1214</text>
+<path d="M188 977.5h202.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="990.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">82</text>
+<text x="20.0" y="1015.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M188 1002.5h201.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1015.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">82</text>
+<rect x="14" y="1023" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="20.0" y="1040.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<path d="M188 1027.5h200.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#00707f"/>
+<text x="486.0" y="1040.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">82</text>
+<text x="20.0" y="1065.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M188 1052.5h199.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="1065.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">81</text>
+<text x="20.0" y="1090.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M188 1077.5h192.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1090.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">79</text>
+<text x="20.0" y="1115.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiniMax-M3.1 Flash</text>
+<path d="M188 1102.5h187.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1115.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">77</text>
+<text x="20.0" y="1140.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M188 1127.5h187.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1140.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">77</text>
+<text x="20.0" y="1165.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<path d="M188 1152.5h180.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1165.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">74</text>
+<text x="20.0" y="1190.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M188 1177.5h167.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="1190.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">68</text>
+<text x="510.0" y="868.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Using a web browser</text>
+<text x="510.0" y="887.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">LiveBench 2.0, out of 100</text>
+<text x="510.0" y="915.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiniMax-M3.1 Flash</text>
+<path d="M678 902.5h197.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="915.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">81</text>
+<text x="510.0" y="940.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">MiMo-V2.6 Pro</text>
+<path d="M678 927.5h189.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="940.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">77</text>
+<text x="510.0" y="965.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M678 952.5h185.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="965.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">76</text>
+<text x="510.0" y="990.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">DeepSeek 1214</text>
+<path d="M678 977.5h173.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="990.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">71</text>
+<text x="510.0" y="1015.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M678 1002.5h170.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1015.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">70</text>
+<text x="510.0" y="1040.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M678 1027.5h164.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1040.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">67</text>
+<text x="510.0" y="1065.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M678 1052.5h157.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1065.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">65</text>
+<text x="510.0" y="1090.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<path d="M678 1077.5h145.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1090.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">60</text>
+<text x="510.0" y="1115.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M678 1102.5h141.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="1115.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">58</text>
+<text x="510.0" y="1140.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M678 1127.5h117.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="1140.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">48</text>
+<text x="510.0" y="1165.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Inkling 2 Small</text>
+<path d="M678 1152.5h88.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1165.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">37</text>
+<rect x="504" y="1173" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="510.0" y="1190.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<text x="976.0" y="1190.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">0</text>
+<text x="20.0" y="1238.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Very hard maths</text>
+<text x="20.0" y="1257.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">FrontierMath tiers 1-3, run by Epoch AI, % right</text>
+<text x="20.0" y="1285.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M188 1272.5h201.3a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1285.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">82</text>
+<text x="20.0" y="1310.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M188 1297.5h191.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1310.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">78</text>
+<text x="20.0" y="1335.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M188 1322.5h189.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="1335.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">78</text>
+<text x="20.0" y="1360.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M188 1347.5h182.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#6fbcc7"/>
+<text x="486.0" y="1360.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">75</text>
+<text x="20.0" y="1385.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M188 1372.5h174.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1385.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">71</text>
+<rect x="14" y="1393" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="20.0" y="1410.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<path d="M188 1397.5h170.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#00707f"/>
+<text x="486.0" y="1410.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">70</text>
+<text x="20.0" y="1435.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M188 1422.5h164.4a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1435.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">67</text>
+<text x="20.0" y="1460.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.3 Flash</text>
+<path d="M188 1447.5h135.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H188z" fill="#c9bdb7"/>
+<text x="486.0" y="1460.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">56</text>
+<text x="20.0" y="1484.0" font-size="12" fill="#5b524e" text-anchor="start" font-weight="400">Not scored: 4 of the 12 models</text>
+<text x="510.0" y="1238.0" font-size="17" fill="#1a1817" text-anchor="start" font-weight="700">Facts from memory</text>
+<text x="510.0" y="1257.0" font-size="13" fill="#5b524e" text-anchor="start" font-weight="400">SimpleQA Verified, run by Epoch AI, % right</text>
+<text x="510.0" y="1285.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Kimi K3.1 Pro</text>
+<path d="M678 1272.5h151.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1285.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">62</text>
+<text x="510.0" y="1310.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">DeepSeek 1017</text>
+<path d="M678 1297.5h102.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1310.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">43</text>
+<rect x="504" y="1318" width="476" height="25" rx="4" fill="#fbe3da"/>
+<text x="510.0" y="1335.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Ergo</text>
+<path d="M678 1322.5h94.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#00707f"/>
+<text x="976.0" y="1335.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="700">39</text>
+<text x="510.0" y="1360.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">GLM-5.4</text>
+<path d="M678 1347.5h88.5a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1360.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">37</text>
+<text x="510.0" y="1385.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="400">Mistral 5 Flash</text>
+<path d="M678 1372.5h70.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#c9bdb7"/>
+<text x="976.0" y="1385.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">30</text>
+<text x="510.0" y="1410.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Mistral 5 Nano</text>
+<path d="M678 1397.5h32.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="1410.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">15</text>
+<text x="510.0" y="1435.5" font-size="14" fill="#1a1817" text-anchor="start" font-weight="700">Muse Glimmer 1.5</text>
+<path d="M678 1422.5h27.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4H678z" fill="#6fbcc7"/>
+<text x="976.0" y="1435.5" font-size="14" fill="#1a1817" text-anchor="end" font-weight="400">13</text>
+<text x="510.0" y="1459.0" font-size="12" fill="#5b524e" text-anchor="start" font-weight="400">Not scored: 5 of the 12 models</text>
+<text x="20.0" y="1524.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">The thick line through a dot is the error range: where two overlap, treat the models as about level.</text>
+<text x="20.0" y="1542.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">By overall score, Ergo is 30th of all 37 models on LiveBench&#x27;s board.</text>
+<text x="20.0" y="1560.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">DeepSeek 1214 and 1017 are DeepSeek V4.1 Flash, by release date (December 14 and October 17).</text>
+<text x="20.0" y="1578.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">Shown: the twelve open models with the highest overall score on LiveBench 2.0.</text>
+<text x="20.0" y="1596.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">These are the original, full-size models&#x27; scores, not our file&#x27;s. Each benchmark maker picks the thinking setting, usually the highest.</text>
+<text x="20.0" y="1614.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">Epoch AI&#x27;s maths and facts scores are each model&#x27;s best setting.</text>
+<text x="20.0" y="1632.0" font-size="12.5" fill="#5b524e" text-anchor="start" font-weight="400">Sources, both CC BY 4.0: Epoch AI (downloaded Dec 26, 2026) and LiveBench 2.0 (Dec 16, 2026).</text></svg>
