@@ -42,7 +42,7 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
    up or down. Only parts for which another size nearly won are tested again. `in_place` puts the two rounds together.
 """
 
-import argparse, hashlib, json, math, os, re, subprocess, sys
+import argparse, glob, hashlib, json, math, os, re, shutil, subprocess, sys
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -835,7 +835,34 @@ def cmd_cover(a):
     cover(a)
 
 
+def build_windows(a):
+    exe, work = os.path.abspath(a.out if a.out.lower().endswith(".exe") else a.out + ".exe"), os.path.abspath(a.out) + "-build"
+    has = [x for x in glob.glob(os.path.join(a.bin, "*.dll")) if re.match(r"(ggml|libomp).*\.dll$", os.path.basename(x), re.I)]
+    if not any(os.path.basename(x).lower() == "ggml-base.dll" for x in has):
+        sys.exit(f"part_sweep: {a.bin} has no ggml-base.dll. --bin is the folder of a finished llama.cpp of the same version, with its .dll files")
+    for cmd in (["cmake", "-S", os.path.join(HERE, "windows"), "-B", work, "-DLLAMA=" + os.path.abspath(a.llama).replace(os.sep, "/"), f"-DPICTURES={'ON' if a.pictures else 'OFF'}"],
+                ["cmake", "--build", work, "--config", "Release", "--target", "part_sweep", "--parallel"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+        except FileNotFoundError:
+            sys.exit("part_sweep: building on Windows needs CMake and Microsoft's C++ tools (Visual Studio Build Tools, \"Desktop development with C++\")")
+        if r.returncode:
+            sys.exit("part_sweep: it did not build:\n" + (r.stdout + r.stderr)[-2500:])
+    made = [x for x in glob.glob(os.path.join(work, "**", "part_sweep.exe"), recursive=True)]
+    os.makedirs(os.path.dirname(exe), exist_ok=True)
+    shutil.copyfile(made[0], exe)
+    for x in has:  # Windows looks for these beside the program
+        to = os.path.join(os.path.dirname(exe), os.path.basename(x))
+        if not os.path.exists(to):
+            try:
+                os.link(x, to)
+            except OSError:
+                shutil.copyfile(x, to)
+
+
 def cmd_build(a):
+    if sys.platform == "win32":
+        return build_windows(a)
     inc = [f"-I{os.path.join(a.llama, d)}" for d in ("include", "ggml/include", "src", "common")]
     cmd = ["g++", "-O3", "-fno-trapping-math", "-std=c++17", *inc, os.path.join(HERE, "part_sweep.cpp"), "-o", a.out, "-L" + a.bin, "-lllama", "-lggml", "-lggml-base", "-lpthread", "-Wl,-rpath," + os.path.abspath(a.bin)]
     if a.pictures:

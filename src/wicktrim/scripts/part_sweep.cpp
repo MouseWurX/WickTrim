@@ -64,17 +64,57 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <filesystem>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOGDI
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <strings.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 #ifdef PICTURES   // part_sweep.py build --pictures: a model that can see
 #include "mtmd.h"
 #include "mtmd-helper.h"
 #endif
 
 [[noreturn]] static void die(const std::string & s) { fprintf(stderr, "part_sweep: %s\n", s.c_str()); exit(1); }
+
+// what Windows does in its own way
+#ifdef _WIN32
+static bool same_word(const char * a, const char * b) { return !_stricmp(a, b); }
+static bool go_to(FILE * f, int64_t at) { return !_fseeki64(f, at, SEEK_SET); }
+static void tell(const char * name, const char * value, bool over) { if (over || !getenv(name)) _putenv_s(name, value); }
+static void * map_file(const std::string & p, size_t & size) {   // a whole file to read from, in the system's hands: it brings in what is asked for
+    HANDLE f = CreateFileA(p.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr); if (f == INVALID_HANDLE_VALUE) return nullptr;
+    LARGE_INTEGER n; HANDLE m = GetFileSizeEx(f, &n) && n.QuadPart ? CreateFileMappingA(f, nullptr, PAGE_READONLY, 0, 0, nullptr) : nullptr; CloseHandle(f); if (!m) return nullptr;
+    void * at = MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0); CloseHandle(m); size = (size_t) n.QuadPart; return at;
+}
+static void unmap(void * at, size_t) { UnmapViewOfFile(at); }
+#else
+static bool same_word(const char * a, const char * b) { return !strcasecmp(a, b); }
+static bool go_to(FILE * f, int64_t at) { return !fseeko(f, (off_t) at, SEEK_SET); }
+static void tell(const char * name, const char * value, bool over) { setenv(name, value, over); }
+static void * map_file(const std::string & p, size_t & size) {
+    const int f = open(p.c_str(), O_RDONLY); if (f < 0) return nullptr;
+    struct stat st; void * at = !fstat(f, &st) && st.st_size ? mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, f, 0) : MAP_FAILED; close(f);
+    if (at == MAP_FAILED) return nullptr; size = st.st_size; return at;
+}
+static void unmap(void * at, size_t size) { munmap(at, size); }
+#endif
+static bool there(const std::string & p) { std::error_code e; return std::filesystem::exists(p, e); }
+static void swap_in(const std::string & made, const std::string & p) { std::error_code e; std::filesystem::rename(made, p, e); if (e) die("can't write " + p + ": " + e.message()); }
+// Windows doesn't delete a file that is still mapped, so those are tried again with the next one
+static void drop(const std::string & p) {
+    static std::vector<std::string> late; if (!p.empty()) late.push_back(p);
+    late.erase(std::remove_if(late.begin(), late.end(), [](const std::string & x) { return !remove(x.c_str()) || !there(x); }), late.end());
+}
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 template <class F> static void parallel(int64_t n, int threads, F f) {
@@ -106,10 +146,10 @@ struct file {
         if (!g || !f) die("can't read " + p);
     }
     const ggml_tensor * find(const std::string & n) const { return gguf_find_tensor(g, n.c_str()) < 0 ? nullptr : ggml_get_tensor(c, n.c_str()); }
-    off_t at(const std::string & n) const { return (off_t) (gguf_get_data_offset(g) + gguf_get_tensor_offset(g, gguf_find_tensor(g, n.c_str()))); }
-    static void rows_as_is(FILE * f, off_t at, size_t rs, int64_t rows, const bytes_fn & fn, const std::string & who) {
+    int64_t at(const std::string & n) const { return (int64_t) (gguf_get_data_offset(g) + gguf_get_tensor_offset(g, gguf_find_tensor(g, n.c_str()))); }
+    static void rows_as_is(FILE * f, int64_t at, size_t rs, int64_t rows, const bytes_fn & fn, const std::string & who) {
         static thread_local room<uint8_t> raw_; const int64_t slab = std::max<int64_t>(1, (64 << 20) / rs); uint8_t * raw = raw_.get(std::min(slab, rows) * rs);
-        if (fseeko(f, at, SEEK_SET)) die("seek in " + who);
+        if (!go_to(f, at)) die("seek in " + who);
         for (int64_t r = 0; r < rows; r += slab) { const int64_t k = std::min(slab, rows - r); if (fread(raw, 1, k * rs, f) != k * rs) die("short read in " + who); fn(r, k, raw); }
     }
     // the weight as numbers, some rows at a time
@@ -118,13 +158,13 @@ struct file {
         if (!t) die(n + " is not in " + path);
         rows_of(f, at(n), t->type, t->ne[0], ggml_nelements(t) / t->ne[0], threads, fn, path);
     }
-    static void rows_of(FILE * f, off_t at, ggml_type type, int64_t w, int64_t rows, int threads, const rows_fn & fn, const std::string & who) {
+    static void rows_of(FILE * f, int64_t at, ggml_type type, int64_t w, int64_t rows, int threads, const rows_fn & fn, const std::string & who) {
         const size_t rs = ggml_row_size(type, w);
         const auto to = ggml_get_type_traits(type)->to_float;
         if (type != GGML_TYPE_F32 && !to) die(std::string("no way back from ") + ggml_type_name(type));
         const int64_t slab = std::max<int64_t>(1, SLAB / w);
         static thread_local room<uint8_t> raw_; static thread_local room<float> x_;
-        if (fseeko(f, at, SEEK_SET)) die("seek in " + who);
+        if (!go_to(f, at)) die("seek in " + who);
         for (int64_t r0 = 0; r0 < rows; r0 += slab) {
             const int64_t k = std::min(slab, rows - r0);
             uint8_t * raw = raw_.get(k * rs); float * x = x_.get(k * w);
@@ -176,7 +216,7 @@ static void put(ggml_tensor * t, int64_t row, int64_t rows, const float * x, int
 }
 
 static ggml_type type_of(const std::string & s) {
-    for (int i = 0; i < GGML_TYPE_COUNT; i++) { const char * n = ggml_type_name((ggml_type) i); if (n && !strcasecmp(n, s.c_str())) return (ggml_type) i; }
+    for (int i = 0; i < GGML_TYPE_COUNT; i++) { const char * n = ggml_type_name((ggml_type) i); if (n && same_word(n, s.c_str())) return (ggml_type) i; }
     die("the engine has no type " + s);
 }
 
@@ -189,7 +229,7 @@ struct shop {  // where an arm's weights come from
         const ggml_tensor * r = from.empty() ? ref.find(n) : nullptr;
         if (r && std::all_of(to.begin(), to.end(), [&](const ggml_tensor * t) { return t->type == r->type; })) {   // the full weight, as it stands in the file
             const size_t all = ggml_nbytes(r), most = 64 << 20; static room<uint8_t> b_; uint8_t * b = b_.get(std::min(all, most));
-            if (fseeko(ref.f, ref.at(n), SEEK_SET)) die("seek in " + ref.path);
+            if (!go_to(ref.f, ref.at(n))) die("seek in " + ref.path);
             for (size_t at = 0; at < all; at += most) { const size_t k = std::min(most, all - at); if (fread(b, 1, k, ref.f) != k) die("short read in " + ref.path); for (auto * t : to) ggml_backend_tensor_set(t, b, at, k); }
             return;
         }
@@ -229,7 +269,7 @@ struct shop {  // where an arm's weights come from
             if (f && fwrite(q, 1, k * rs, f) != k * rs) die("writing " + kept);
             if (as_is) as_is(r0, k, q); else into(r0, k, y);
         });
-        if (f) { fclose(f); rename((kept + ".part").c_str(), kept.c_str()); }
+        if (f) { if (fclose(f)) die("writing " + kept); swap_in(kept + ".part", kept); }
     }
 };
 
@@ -260,11 +300,11 @@ struct places {
         const ggml_type ty = src.kind(n, from); const int64_t w = t->ne[0]; if (w % ggml_blck_size(ty)) die(n + ": rows of " + std::to_string(w) + " don't fit " + from);
         seat s; s.was = *t; s.name = n; ggml_backend_buffer_type_t bt = ggml_backend_buffer_get_type(t->buffer);
         ggml_tensor x = shaped(*t, ty); const bool able = can(x, bt), own = able && !(alone && ty == t->type); if (!own) x = shaped(*t, GGML_TYPE_BF16); as_numbers += !able;
-        const bool host = ggml_backend_buffer_is_host(t->buffer); const std::string kept = src.kept_as(n, from); int fd = -1;
-        if (host && own && !kept.empty()) { if (access(kept.c_str(), R_OK)) src.move([](int64_t, int64_t, const float *) {}, n, from, [](int64_t, int64_t, const uint8_t *) {}); fd = open(kept.c_str(), O_RDONLY); }
-        if (fd >= 0) {
-            s.size = ggml_nbytes(&x); struct stat st; if (fstat(fd, &st) || (size_t) st.st_size != s.size) die(kept + " has another size than it should");
-            s.map = mmap(nullptr, s.size, PROT_READ, MAP_PRIVATE, fd, 0); close(fd); if (s.map == MAP_FAILED) die("can't map " + kept);
+        const bool host = ggml_backend_buffer_is_host(t->buffer); const std::string kept = src.kept_as(n, from);
+        if (host && own && !kept.empty()) {
+            if (!there(kept)) src.move([](int64_t, int64_t, const float *) {}, n, from, [](int64_t, int64_t, const uint8_t *) {});
+            s.map = map_file(kept, s.size); if (!s.map) die("can't map " + kept);
+            if (s.size != ggml_nbytes(&x)) die(kept + " has another size than it should");
             s.own = ggml_backend_cpu_buffer_from_ptr(s.map, s.size); x.data = s.map; x.buffer = s.own;
         } else if (host || ggml_backend_buft_get_alloc_size(bt, &x) > ggml_backend_buft_get_alloc_size(bt, &s.was)) {
             s.own = ggml_backend_buft_alloc_buffer(bt, ggml_backend_buft_get_alloc_size(bt, &x));
@@ -281,7 +321,7 @@ struct places {
     void leave(ggml_tensor * t) {
         const auto i = taken.find(t); if (i == taken.end()) return;
         const seat s = i->second; *t = s.was; taken.erase(i);
-        if (s.own) { ggml_backend_buffer_free(s.own); if (s.map) munmap(s.map, s.size); return; }
+        if (s.own) { ggml_backend_buffer_free(s.own); if (s.map) unmap(s.map, s.size); return; }
         ggml_backend_buffer_init_tensor(t->buffer, t); src.move({ t }, s.name, "");
         if (src.ref.find(s.name)->type != t->type) die(s.name + " could not be put back");
     }
@@ -289,6 +329,9 @@ struct places {
 
 // how much memory is free for us, in bytes: a rented machine shows all of its memory, and what we may have stands elsewhere
 static size_t free_memory() {
+#ifdef _WIN32
+    MEMORYSTATUSEX m; m.dwLength = sizeof m; return GlobalMemoryStatusEx(&m) ? (size_t) m.ullAvailPhys : 0;
+#else
     double most = 0; std::ifstream f("/proc/meminfo"); std::string l;
     while (std::getline(f, l)) if (l.rfind("MemAvailable:", 0) == 0) most = atof(l.c_str() + 13) * 1024;
     // the newer way to limit a program (cgroup v2), and the older one, where no limit is a huge number
@@ -297,6 +340,7 @@ static size_t free_memory() {
         if (g >> cap && cap != "max") { while (s >> k >> v) if (k == held || k == shared) mine += v; most = std::min(most, std::max(0.0, atof(cap.c_str()) - mine)); }
     }
     return (size_t) most;
+#endif
 }
 
 // Squeezing is processor work and slow (41 s a billion weights at IQ3_XXS with 14 threads), reading is card work: so the next arms are
@@ -341,7 +385,7 @@ struct helper {
     std::unique_ptr<uint8_t[]> take(size_t k, const std::string & n) { std::lock_guard<std::mutex> l(mu); auto x = ready.find({ k, n }); if (x == ready.end()) return nullptr; auto y = std::move(x->second); ready.erase(x); return y; }
     void loaded(size_t k) { { std::lock_guard<std::mutex> l(mu); if (const size_t b = todo[k]->items.size() > 1 ? bytes(k) : 0) if (b <= room_for) { for (auto x = ready.begin(); x != ready.end();) x = x->first.first == k ? ready.erase(x) : std::next(x); held -= b; } } cv.notify_all(); }
     void finished(size_t k) {
-        for (auto & i : todo[k]->items) { const std::string f = own->kept_as(i.tensor, i.from); if (!f.empty() && --uses[f] == 0) remove(f.c_str()); }
+        for (auto & i : todo[k]->items) { const std::string f = own->kept_as(i.tensor, i.from); if (!f.empty() && --uses[f] == 0) drop(f); }
         { std::lock_guard<std::mutex> l(mu); at = k + 1; } cv.notify_all();
     }
     ~helper() { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); if (th.joinable()) th.join(); }
@@ -525,12 +569,12 @@ struct eye {
         const ggml_tensor * t = src.ref.find(n); const size_t rs = ggml_row_size(t->type, t->ne[0]); const int64_t w = t->ne[0];
         if (t->type != GGML_TYPE_F32 && t->type != GGML_TYPE_BF16 && t->type != GGML_TYPE_F16) die(n + " is not at full size in the picture reader's file");
         FILE * f = fopen(copy.c_str(), "r+b"); if (!f) die("can't write " + copy);
-        const off_t at = (off_t) (gguf_get_data_offset(src.ref.g) + gguf_get_tensor_offset(src.ref.g, gguf_find_tensor(src.ref.g, n.c_str())));
+        const int64_t at = (int64_t) (gguf_get_data_offset(src.ref.g) + gguf_get_tensor_offset(src.ref.g, gguf_find_tensor(src.ref.g, n.c_str())));
         std::vector<uint8_t> y;
         src.move([&](int64_t r, int64_t k, const float * x) {
             y.resize(k * rs);
             if (t->type == GGML_TYPE_F32) memcpy(y.data(), x, y.size()); else if (t->type == GGML_TYPE_BF16) ggml_fp32_to_bf16_row(x, (ggml_bf16_t *) y.data(), k * w); else ggml_fp32_to_fp16_row(x, (ggml_fp16_t *) y.data(), k * w);
-            if (fseeko(f, at + r * (off_t) rs, SEEK_SET) || fwrite(y.data(), 1, y.size(), f) != y.size()) die("writing " + copy);
+            if (!go_to(f, at + r * (int64_t) rs) || fwrite(y.data(), 1, y.size(), f) != y.size()) die("writing " + copy);
         }, n, from);
         if (fclose(f)) die("writing " + copy);
     }
@@ -675,7 +719,7 @@ static std::set<std::string> mend(const std::string & path) {
         std::string now; for (auto & r : rows[k]) if (both.count(r.first)) now += r.second + "\n";
         if (now == was[k]) continue;
         { std::ofstream f(p[k] + ".part", std::ios::binary); f << now; f.flush(); if (!f) die("can't write " + p[k]); }
-        if (rename((p[k] + ".part").c_str(), p[k].c_str())) die("can't write " + p[k]);
+        swap_in(p[k] + ".part", p[k]);
     }
     return both;
 }
@@ -742,6 +786,13 @@ static void save_base(llama_context * ctx, const text & t, int nv, int threads, 
 }
 
 int main(int argc, char ** argv) {
+#ifdef _WIN32
+    if (!IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)) die("this program needs a processor with AVX2");
+#endif
+#ifdef GGML_FROM   // windows/CMakeLists.txt: the engine's files stand beside the program and may be another version's
+    { const std::string a = GGML_FROM, b = ggml_commit(); const size_t k = std::min(a.find_first_of("- "), std::min(a.size(), b.find_first_of("- ") == std::string::npos ? b.size() : b.find_first_of("- ")));
+      if (a != "unknown" && b != "unknown" && a.compare(0, k, b, 0, k)) die("built for ggml " + a + ", but the files beside it are " + b + ". Take both from the same version"); }
+#endif
     std::string ref, arms_file, out, imatrix, cache, base, mmproj, eye_im, sums, odds, against, as, said; std::vector<std::pair<std::string, std::string>> tx, px; std::vector<llama_model_kv_override> kv; std::vector<std::string> cpu;
     int ngl = 99, n_ctx = 0, threads = 4, most = 128; bool noise = false, own_type = false; double hold = -1;
     for (int i = 1; i < argc; i++) {
@@ -787,10 +838,10 @@ int main(int argc, char ** argv) {
         std::ofstream(how) << TOGETHER << " " << mine << "\n";
     }
     // in a place of its own a weight changes type from test to test: llama.cpp must not take the last reading's graph again, nor Lamplight move experts by itself
-    if (own_type) { setenv("LLAMA_GRAPH_REUSE_DISABLE", "1", 1); setenv("LLAMA_GUPPI", "0", 1); }
+    if (own_type) { tell("LLAMA_GRAPH_REUSE_DISABLE", "1", true); tell("LLAMA_GUPPI", "0", true); }
     // engines round what they multiply a squeezed weight with to 8 bits, and any change makes that fall differently. Where a switch turns it off, it is off. A processor
     // has none, and CUDA only when it is built (GGML_CUDA_FORCE_CUBLAS): there part_sweep.py takes it off the scores
-    if (own_type) { setenv("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", "1", 0); setenv("GGML_CUDA_CUBLAS_COMPUTE_TYPE", "f32", 0); }
+    if (own_type) { tell("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", "1", false); tell("GGML_CUDA_CUBLAS_COMPUTE_TYPE", "f32", false); }
 
     llama_log_set([](ggml_log_level l, const char * s, void *) { if (l >= GGML_LOG_LEVEL_WARN && l != GGML_LOG_LEVEL_CONT) fputs(s, stderr); }, nullptr);
     ggml_backend_load_all(); llama_backend_init();
@@ -861,7 +912,7 @@ int main(int argc, char ** argv) {
         t.base.resize(n * nv); FILE * f = fopen(against.c_str(), "rb"); char more;
         if (!f || fread(t.base.data(), 4, t.base.size(), f) != t.base.size() || fread(&more, 1, 1, f)) die(against + " does not hold the odds of these answers in this vocabulary");
         fclose(f); const score r = read_text(ctx, t, n_ctx, nv, threads, false, pk); const double mean = r.sum / r.n;
-        FILE * o = fopen(out.c_str(), "a"); if (!o) die("can't write " + out);
+        FILE * o = fopen(out.c_str(), "ab"); if (!o) die("can't write " + out);
         fprintf(o, "%s\t%s\t%.8g\t%.3g\t%.2f\t%lld\n", as.c_str(), t.name.c_str(), mean, sqrt(std::max(0.0, r.sq / r.n - mean * mean) / std::max<int64_t>(r.n - 1, 1)), 100.0 * r.same / r.n, (long long) r.n);
         if (fclose(o)) die("writing " + out);
         printf("part_sweep: %s on %s: %.6f\n", as.c_str(), t.name.c_str(), mean); return 0;
@@ -880,7 +931,7 @@ int main(int argc, char ** argv) {
     printf("part_sweep: expert picks: %s\n", pk.mode == picks::HOLD ? "held as the full model made them" : experts ? "free" : "the model has no experts");
     printf("part_sweep: the full model read %zu texts in %.1f s\n", texts.size(), now() - t0); fflush(stdout);
 
-    FILE * o = fopen(out.c_str(), "a"), * op = fopen((out + ".pieces").c_str(), "a"); if (!o || !op) die("can't write " + out);
+    FILE * o = fopen(out.c_str(), "ab"), * op = fopen((out + ".pieces").c_str(), "ab"); if (!o || !op) die("can't write " + out);
     auto run = [&](llama_context * c, const std::string & name, int batch, int side) {
         std::string line; double worst = 0;
         for (auto & t : texts) {
@@ -945,7 +996,7 @@ int main(int argc, char ** argv) {
         printf("part_sweep: %zu/%zu %s:%s (%.1f s, %.1f of them reading text), about %.0f min left\n", k + 1, h.todo.size(), a.name.c_str(), l.c_str(), now() - s, s2 - s1, (now() - t0) / (k + 1) * (h.todo.size() - k - 1) / 60); fflush(stdout);
     }
     // and at the end the full weights must be back
-    put_back(nullptr);
+    put_back(nullptr); drop("");
     { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the full weights did not come back: throw this sweep away"); }
     fclose(o); fclose(op); printf("part_sweep: done, %zu arms in %.0f s, %.0f of them waiting for squeezed weights\n", h.todo.size(), now() - t0, idle);
         if (own.as_numbers) printf("part_sweep: %d times a weight was put there as 16-bit numbers, because this device can't multiply its type\n", own.as_numbers);

@@ -1,6 +1,8 @@
-"""part_sweep itself, in a real llama.cpp, on a tiny model of random numbers. Set WICKTRIM_LLAMA to a built llama.cpp to run this: our build machines have none"""
+"""part_sweep itself, in a real llama.cpp, on a tiny model of random numbers. Set WICKTRIM_LLAMA to a built llama.cpp to run this.
+WICKTRIM_ENGINE names another folder for the libraries (a finished download of the same version): that is how .github/workflows/engine.yml runs it on Windows"""
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -44,7 +46,7 @@ def d(tmp_path_factory):
     d = tmp_path_factory.mktemp("engine")
     parts, bins = model(str(d / "ref.gguf")), os.path.join(LLAMA, "build", "bin")
     words(d / "a.words", 48, 5), words(d / "b.words", 64, 2)
-    subprocess.run([sys.executable, os.path.join(SCRIPTS, "part_sweep.py"), "build", "--llama", LLAMA, "--bin", bins, "--out", str(d / "part_sweep")], check=True)
+    subprocess.run([sys.executable, os.path.join(SCRIPTS, "part_sweep.py"), "build", "--llama", LLAMA, "--bin", os.environ.get("WICKTRIM_ENGINE", bins), "--out", str(d / "part_sweep")], check=True)
     subprocess.run([os.path.join(bins, "llama-quantize"), str(d / "ref.gguf"), str(d / "done.gguf"), "Q4_0"], check=True, capture_output=True)
     T = ["Q8_0", "Q4_0", "Q5_0", "Q8_0", "Q4_1"]
     plans = {"p1": [(n, "@" + T[i % 5]) for i, n in enumerate(parts)], "file": [(n, str(d / "done.gguf")) for n in parts], "p2": [(n, "@" + T[i % 3]) for i, n in enumerate(parts[4:])],
@@ -59,6 +61,7 @@ def read(d, name, arms, *more, ref="ref.gguf"):
     r = subprocess.run([str(d / "part_sweep"), "--ref", str(d / ref), "--threads", "2", "--ngl", "0", "--cache", str(d / ("cache-" + name)), "--words", f"a={d / 'a.words'}", "--words", f"b={d / 'b.words'}",
                         "--arms", str(d / arms), "--out", str(d / (name + ".tsv")), *more], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-600:] + r.stderr[-600:]
+    assert not list((d / ("cache-" + name)).iterdir())   # squeezed weights are deleted as the sweep goes, or a long one would fill the drive
     got = {tuple(x[:2]): x[2:6] for x in (l.split("\t") for l in (d / (name + ".tsv")).read_text().splitlines())}
     return got, (d / (name + ".tsv.pieces")).read_text()
 
@@ -68,6 +71,15 @@ def test_plans_made_ahead_score_the_same(d):
     ahead, now = read(d, "ahead", "plans.tsv", "--hold", "1"), read(d, "now", "plans.tsv", "--hold", "0")
     assert ahead == now and len(ahead[0]) == 10
     assert ahead[0]["p1", "a"] == ahead[0]["p1-again", "a"] and ahead[0]["file", "a"] != ahead[0]["p1", "a"]
+
+
+def test_folder_names_with_accents_and_spaces(d):
+    there = d / "d\u00e9j\u00e0 vu"
+    there.mkdir()
+    for x in ("ref.gguf", "done.gguf", "a.words", "b.words", "ones.tsv"):
+        shutil.copy(d / x, there / x)
+    (there / "part_sweep").symlink_to(d / "part_sweep") if os.name != "nt" else [shutil.copy(x, there) for x in d.glob("part_sweep.exe")] + [os.link(x, there / x.name) for x in d.glob("*.dll")]
+    assert read(there, "one", "ones.tsv") == read(d, "plain", "ones.tsv")
 
 
 def test_pieces_side_by_side_score_the_same(d):
