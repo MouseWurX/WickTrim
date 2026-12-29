@@ -14,6 +14,9 @@ kept in 32 bits, and a test multiplies just what is different from it. The round
 A graphics card keeps the full model's reading of as many texts as fit. Each matrix is then squeezed once and read on all of them, and the next ones are
 squeezed while it reads.
 
+With --plan types.lines the tests are done inside a squeezed model: every matrix has its size in that plan, and an arm is the whole plan with at most one matrix
+moved to another size (part_sweep.py near). What is kept of every layer is then the squeezed model's, and the scores are still against the full one.
+
 It reads what it can prove it understands: every row of a GGUF matrix must be found, to the bit, as one row of one of the model's own weights. If some
 matrix isn't, or the model has experts (their picks must be held, which part_sweep.cpp does), it says so and ends with exit code 4: use part_sweep.cpp."""
 
@@ -30,6 +33,7 @@ from cores import cores, free  # noqa: E402
 
 CANT = 4
 ROWS = 256  # guesses in hand at once
+FULL = ("F32", "F16", "BF16")
 
 
 def say(*x):
@@ -159,12 +163,14 @@ def match(model, ref, names):
 
 class Matrix:
     """one matrix of the model. Full: W x. Squeezed: put() gives the difference E = W' - W, and the answer is W x + E x.
-    With `small` set, W x is put together from what the full model had: y + W (x - x0), the product in 16 bits"""
+    With `small` set, W x is put together from what the full model had: y + W (x - x0), the product in 16 bits.
+    Inside a plan, `rest` is the difference it has while another matrix is tested, and x0 and y are the squeezed model's"""
 
     def __init__(self, mod, small):
         import torch
 
         self.t, self.f, self.w, self.b, self.small, self.e, self.x, self.y = torch, torch.nn.functional.linear, mod.weight.data, mod.bias, small, None, None, None
+        self.rest = self.near = None
         if small:
             w = self.w.to(torch.bfloat16)
             if not torch.equal(w.float(), self.w):
@@ -172,17 +178,26 @@ class Matrix:
             self.w = w
             mod.weight = torch.nn.Parameter(w, requires_grad=False)
 
+    def inside(self, rest):
+        self.rest = rest
+        self.near = None if rest is None or not self.small else (self.w.float() + rest).to(self.t.bfloat16)
+
+    def now(self):
+        """what is added to the full weight: by the test, or else by the plan"""
+        return self.rest if self.e is None else self.e
+
     def full(self, x):
-        self.x, self.y = x, self.f(x, self.w.float(), self.b)
+        w = self.w.float()
+        self.x, self.y = x, self.f(x, w if self.rest is None else w + self.rest, self.b)
         return self.y
 
     def __call__(self, x):
         if not self.small:
-            w = self.w.float()   # in 16 bits where the processor reads another text by differences
-            return self.f(x, w if self.e is None else w + self.e, self.b)
+            w, e = self.w.float(), self.now()   # in 16 bits where the processor reads another text by differences
+            return self.f(x, w if e is None else w + e, self.b)
         half = self.t.bfloat16
-        y = self.y if x is self.x or self.t.equal(x, self.x) else self.y + self.f((x - self.x).to(half), self.w)
-        return y if self.e is None else y + self.f(x.to(half), self.e.to(half))
+        y = self.y if x is self.x or self.t.equal(x, self.x) else self.y + self.f((x - self.x).to(half), self.w if self.near is None else self.near)
+        return y if self.e is None else y + self.f(x.to(half), (self.e if self.rest is None else self.e - self.rest).to(half))
 
 
 class Reader:
@@ -199,6 +214,7 @@ class Reader:
             cant("its output layer is of another kind")
         self.first = {id(p): i for i, l in enumerate(self.layers) for p in l.parameters()}
         self.write, self.kept, self.start, self.users, self.e = True, {}, 0, {}, None
+        self.plan, self.rest = {}, None
         for i, l in enumerate(self.layers):
             l.forward = self.layer(i, l.forward)
         for m in model.modules():
@@ -209,12 +225,17 @@ class Reader:
                 if m is head:
                     self.head, m.forward = x, self.last
         self.tied, embed = id(self.words.weight), self.words.forward
-        self.words.forward = lambda ids: embed(ids) if self.e is None else embed(ids) + self.e[ids].to(embed(ids).dtype)
+
+        def look_up(ids):
+            e = self.rest if self.e is None else self.e
+            return embed(ids) if e is None else embed(ids) + e[ids].to(embed(ids).dtype)
+
+        self.words.forward = look_up
 
     def room(self, tokens, free):
         """reading by differences keeps what went in and out of every matrix. A text that this doesn't fit for is read in full, in 32 bits, which takes longer"""
         M = [x for x in self.users.values() if x is not self.head]
-        need = 4 * tokens * sum(sum(x.w.shape) for x in M)
+        need = 4 * tokens * sum(sum(x.w.shape) for x in M) + (2 * sum(x.w.numel() for x in M) if self.plan else 0)   # and the planned weights
         for x in M:
             x.small = need < 0.6 * free
         return M[0].small, need
@@ -224,6 +245,12 @@ class Reader:
         self.kept, self.out, self.logits = {}, None, None
         for x in self.users.values():
             x.x = x.y = None
+
+    def inside(self, on):
+        """every matrix as planned, or full again"""
+        for p, x in self.users.items():
+            x.inside(self.plan.get(p) if on else None)
+        self.rest = self.plan.get(self.tied) if on else None
 
     def matrix(self, x):
         return lambda h: x.full(h) if self.write and x.small else x(h)
@@ -247,7 +274,7 @@ class Reader:
         return self.t.nn.functional.linear(h[:, -1:], self.head.w.float(), self.head.b)
 
     def put(self, p, e):
-        """the matrix whose full weight had the id p is squeezed: e is what that adds to it. None puts the full one back"""
+        """the matrix whose full weight had the id p is squeezed: e is what that adds to it. None puts back what was there"""
         if p in self.users:
             self.users[p].e = e
         if p == self.tied:
@@ -270,9 +297,11 @@ class Text:
         self.next, self.piece = torch.roll(self.ids, -1, 1)[self.count], torch.nonzero(self.count)[:, 0]
 
     def full(self, R):
-        """the full model's odds of every word that counts"""
+        """the full model's odds of every word that counts. Inside a plan, the squeezed model then reads the same words, and what it made of them is kept"""
         import torch
 
+        if R.plan:
+            R.inside(False)
         R.write, R.start, R.kept = True, 0, {}
         self.h, self.p, self.top, loss = R.read(self), [], [], 0.0
         if not torch.allclose(torch.log_softmax(torch.nn.functional.linear(R.out[-1:, -1], R.head.w.float(), R.head.b), -1), torch.log_softmax(R.logits[-1:, -1].float(), -1), atol=1e-3):
@@ -282,6 +311,10 @@ class Text:
             l = torch.softmax(torch.nn.functional.linear(self.h[i : i + ROWS], W, R.head.b), -1)
             loss -= float(l.gather(1, self.next[i : i + ROWS, None]).double().log().sum())
             self.p.append(l), self.top.append(l.argmax(-1))
+        if R.plan:
+            R.kept = {}
+            R.inside(True)
+            R.read(self)
         R.write, self.kept = False, R.kept
         say(f"the full model's own perplexity on {self.name}: {np.exp(loss / len(self.h)):.1f}")
 
@@ -299,8 +332,8 @@ class Text:
         for k, p in enumerate(self.p):
             j = slice(k * ROWS, (k + 1) * ROWS)
             change = torch.nn.functional.linear((h[j] - self.h[j]).to(half), R.head.w)
-            if R.head.e is not None:
-                change = change.float() + torch.nn.functional.linear(h[j].to(half), R.head.e.to(half)).float()
+            if (e := R.head.now()) is not None:
+                change = change.float() + torch.nn.functional.linear(h[j].to(half), e.to(half)).float()
             for r in range(0, len(p), few):
                 q, d = p[r : r + few], change[r : r + few].float()
                 d -= (q * d).sum(-1, keepdim=True)
@@ -360,6 +393,28 @@ def ahead(names, make, room, weigh):
             one.shutdown(wait=False, cancel_futures=True)
 
 
+def give_back():
+    """Linux keeps what a program let go of for that same program, and free() then finds too little room to read the next text by differences"""
+    try:
+        ctypes.CDLL(None).malloc_trim(0)
+    except (AttributeError, OSError, TypeError):   # not Linux
+        pass
+
+
+def moves(arms, plan):
+    """whole plans with at most one matrix moved -> [(arm, matrix, @TYPE)] of just the move, and None for the plan itself"""
+    by, many = {}, {n for n, t in plan.items() if t not in FULL}
+    for y in arms:
+        by.setdefault(y[0], []).append(y)
+    out = []
+    for name, L in by.items():
+        moved = [y for y in L if y[2].lstrip("@") != plan.get(y[1])]
+        if len(moved) > 1 or not many <= {n for _, n, _ in L}:
+            sys.exit(f"part_read: {name} is not the plan with one matrix moved")
+        out.append(moved[0] if moved else (name, None, None))
+    return out
+
+
 def amx():
     try:
         with open("/proc/cpuinfo") as f:
@@ -375,6 +430,7 @@ def main():
     ap.add_argument("--words", action="append", required=True, metavar="NAME=FILE")
     ap.add_argument("--threads", type=int, default=cores())
     ap.add_argument("--device", default=None)
+    ap.add_argument("--plan", metavar="LINES", help="test inside this plan: every arm is the whole of it, with at most one matrix moved")
     a = ap.parse_args()
     import torch
     from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
@@ -386,8 +442,11 @@ def main():
         arms = [l.rstrip("\n").split("\t") for l in f if l.strip()]
     if any("_exps." in n for _, n, _ in arms):
         cant("it has experts, and their picks must be held")
-    from part_sweep import mend
+    from part_sweep import mend, read_lines
 
+    plan = {n: t for n, t in read_lines(a.plan).items() if t not in FULL} if a.plan else {}
+    if plan:
+        arms = moves(arms, plan)
     done = mend(a.out)
     t0 = time.time()
     try:
@@ -397,7 +456,7 @@ def main():
             model = AutoModelForImageTextToText.from_pretrained(a.model, dtype=torch.float32).eval()
     except (ValueError, KeyError, ImportError) as e:
         cant(f"PyTorch doesn't load it ({str(e).splitlines()[0][:200]})")
-    W = match(model, a.ref, sorted({n for _, n, _ in arms}))
+    W = match(model, a.ref, sorted({n for _, n, _ in arms if n} | set(plan)))
     model.to(dev)
     names = {n: id(p) for n, (_, p, _) in W.items()}
     small = dev == "cpu" and amx()
@@ -424,8 +483,11 @@ def main():
     whole = len(arms) * len(T) - todo
     room = min(0.25 * (free() or 0), 6e9) if dev.startswith("cuda") else 0
 
-    def ends(x):
-        if (d := abs(float(x.score(R)[0].mean()))) > 1e-6:
+    def ends(x, first=False):
+        now = float(x.score(R)[0].mean())
+        if first:
+            x.at = now if plan else 0.0
+        if (d := abs(now - x.at)) > 1e-6 + 1e-5 * x.at:
             sys.exit(f"part_read: the unchanged model is {d} away from itself: throw this sweep away")
 
     def load(x):
@@ -434,32 +496,37 @@ def main():
             if not fits:
                 say(f"{x.name} would need {need / 1e9:.1f} GB to be read by differences: read in full instead")
         x.full(R)
-        ends(x)
+        ends(x, first=True)
 
     def change(arm):
         """what squeezing adds to the model's own weight"""
         _, n, kind = arm
+        if n is None:
+            return None
         values, _, rows = W[n]
         w = values()
         e = torch.from_numpy(G.squeezed(w, kind.lstrip("@"), im.get(n)) - w)
         return e if rows is None else torch.empty_like(e).index_copy_(0, rows, e)
 
+    R.plan = {names[n]: change((None, n, t)).to(torch.bfloat16).to(dev) for n, t in plan.items()}
+    if plan:
+        say(f"{len(plan)} matrices squeezed as planned")
     for now in groups(T, load, dev, 3 * max(4 * p.numel() for _, p, _ in W.values())):   # a text with nothing left to test is read all the same: its own perplexity belongs in this log
         mine = [y for y in arms if any((y[0], x.name) not in done for x in now)]
         if len(T) > 1 and dev != "cpu":
             say(f"on the card together: {', '.join(x.name for x in now)}")
         t0 = t0 or time.time()
         s = time.time()
-        for arm, e in ahead(mine, change, room, lambda y: 4 * W[y[1]][1].numel()):
+        for arm, e in ahead(mine, change, room, lambda y: 4 * W[y[1]][1].numel() if y[1] else 0):
             name, n, _ = arm
-            R.put(names[n], e.to(dev))
+            R.put(names.get(n), None if e is None else e.to(dev))
             r, line = time.time(), ""
             for x in now:
                 if (name, x.name) not in done:
                     line += write(name, x)
                     read += 1
             u = time.time()
-            R.put(names[n], None)
+            R.put(names.get(n), None)
             say(f"{(whole + read) // len(T)}/{len(arms)} {name}:{line} ({u - s:.1f} s, {u - r:.1f} of them reading text), about {(u - t0) / read * (todo - read) / 60:.0f} min left")
             spent, s = spent + u - r, time.time()
         for x in now:
@@ -467,6 +534,7 @@ def main():
                 ends(x)
             x.forget()
         R.forget()
+        give_back()
     say(f"done, {todo} readings in {time.time() - (t0 or time.time()):.0f} s, {spent:.0f} of them reading text")
 
 

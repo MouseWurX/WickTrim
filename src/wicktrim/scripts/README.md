@@ -9,7 +9,7 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Read | `hess_hf.py` | the Hugging Face model, a text, optional weights for each stretch of it | one file of statistics for each weight |
 | Read | `imatrix_gaps.py` | the full GGUF and its importance matrix | the weights it does not cover |
 | Words | `words.py` | the model's tokenizer, the texts | the texts cut in pieces, inside the model's own chat turn |
-| Sweep | `part_sweep.py`, `part_read.py`, `part_sweep.cpp` | the full GGUF, its importance matrix, the cut texts | the measured cost of every part alone at every size, a count of what is tested, and prices; or a stop |
+| Sweep | `part_sweep.py`, `part_read.py`, `part_sweep.cpp` | the full GGUF (or, with `--squeezed-start`, a finished Q5, Q6 or Q8 one), its importance matrix, the cut texts | the measured cost of every part alone at every size, a count of what is tested, and prices; or a stop |
 | All | `cores.py` | nothing | how many cores and how much memory are ours, on a machine that is rented in part |
 | Several cards | `side_by_side.py` | the list of tests, or the rounding, and the command for one card | the same scores and the same file, from all cards at once. Also over several computers, and a table of time and cost beforehand |
 | Plan | `plain_plan.py` | the complete sweep and a number of bytes | a type list for `llama-quantize --tensor-type-file` |
@@ -18,6 +18,8 @@ options, and the note at its top says what it reads and writes. They need llama.
 | Round | `iq_round.py` | the gate's folder, the full GGUF, the planned GGUF, the statistics | the same file with better codes |
 
 `bits_pick.py` (spending the bytes) and `wick_mask.py` (which words count) are used by these.
+
+`part_sweep.py build` makes the test program, on Linux with `g++`. On Windows it takes CMake and Visual Studio's build tools, and `--bin` is the folder of a finished llama.cpp of the same version, with its `.dll` files. Every change to it is built and tried on tiny models on a Windows machine at GitHub.
 
 No script here plans from prices that were not measured part by part, and none rounds a plan that has not beaten the rivals' finished files. There is no option for it.
 

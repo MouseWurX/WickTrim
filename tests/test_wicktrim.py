@@ -671,6 +671,11 @@ def test_the_planning_studies_come_out_of_their_scores():
     assert [f"{100 * c.against(q, p, every, sizes)[0]:.1f}" for p in ("one test a part", "calculated, no tests", "four layers tested, the rest assumed")] == ["1.9", "28.9", "7.4"]
     assert f"{100 * c.against(q, 'one test a part', 'calculated, no tests', sizes)[0]:.0f}" == "-21"
     assert [f"{100 * c.against(g, every, 'plain file, one type', s)[0]:.1f}" for s in (["2.0625"], ["3.0625"], ["2.0625", "3.0625"])] == ["3.6", "2.0", "2.8"]
+    second = "second round, from inside our own plan"
+    assert [f"{100 * c.against(f'second-round-{m}.tsv', second, 'every part tested alone', [s])[0]:.1f}" for m, s in (("qwen3-0.6b", "2.80 bits"), ("granite-1b", "2.06 bits"), ("granite-1b", "2.50 bits"))] == ["-9.6", "-7.7", "-0.8"]
+    small, ours = "small-files-qwen3-0.6b.tsv", "the program's plan"
+    assert [f"{100 * c.against(small, ours, 'llama.cpp\'s own planner', [s])[0]:.1f}" for s in ("2.82 bits", "2.31 bits")] == ["-41.6", "-49.8"]
+    assert [f"{100 * c.against(small, ours, 'every part at about the same size', [s])[0]:.1f}" for s in ("2.82 bits", "2.31 bits")] == ["-18.6", "-32.8"]
 
 
 def test_no_test_of_a_part_is_missing_in_study_49():

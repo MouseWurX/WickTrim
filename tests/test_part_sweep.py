@@ -39,7 +39,7 @@ def sweep(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "tensors", lambda p: T)
     monkeypatch.setattr(ps, "important", lambda p: {n for n in T if n != "token_embd.weight"} if p else set())
     (tmp_path / "config.json").write_text("{}")
-    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
+    a = type("a", (), {"config": str(tmp_path / "config.json"), "eye": None, "eye_imatrix": None, "ref": "ref", "imatrix": "im", "dir": str(tmp_path), "also": "", "texts": [], "small": False, "squeezed_start": False, "prices": str(tmp_path / "prices.tsv"), "out": str(tmp_path / "prices.tsv"),
                        "lines": str(tmp_path / "plan.lines"), "mix": []})
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in (tmp_path / "arms.tsv").read_text().splitlines()]
@@ -376,3 +376,150 @@ def test_the_bar_is_the_closest_rival_on_each_text(tmp_path):
     assert plain_plan.closest(str(p), ["wiki", "code"]) == {"wiki": pytest.approx(0.4), "code": pytest.approx(0.3)}
     with pytest.raises(SystemExit, match="no score for a on math"):
         plain_plan.closest(str(p), ["math"])
+
+
+def pieces(v, by=(0.2, 0.3, 0.5)):
+    return {x: [v * p for p in by] for x in ps.TEXTS}
+
+
+def test_the_second_round_tries_only_close_calls():
+    size = {(n, t): b for n in "ab" for t, b in (("Q2_K", 2), ("IQ3_S", 3), ("Q4_K", 4), ("Q5_K", 5), ("Q6_K", 6), ("Q8_0", 8))}
+    close = {"Q2_K": 4.0, "IQ3_S": 3.0, "Q4_K": 2.0, "Q5_K": 1.0, "Q6_K": 0.5, "Q8_0": 0.4}   # each size is about worth its bytes
+    P = {"a": close, "b": {"Q2_K": 900.0, "IQ3_S": 800.0, "Q4_K": 0.02, "Q5_K": 0.019, "Q6_K": 0.018, "Q8_0": 0.017}}
+    got = ps.in_doubt(P, {"a": "Q4_K", "b": "Q4_K"}, size)
+    assert got == {"a": ["Q2_K", "IQ3_S", "Q5_K", "Q6_K"]}
+
+
+def test_how_much_dearer_a_change_is_inside_the_plan():
+    alone = {(n, "Q4_K"): pieces(v) for n, v in (("a", -3.0), ("b", -1.0), ("c", 0.4))}
+    inside = lambda f: {k: {x: [f * p for p in v] for x, v in d.items()} for k, d in alone.items()}
+    price = dict.fromkeys(alone, 5.0)
+    assert ps.in_place(price, alone, inside(1.7)) == pytest.approx(1.7)
+    assert ps.in_place(price, alone, inside(-1.0)) is None and ps.in_place(price, inside(0.0), alone) is None   # nothing to go by
+
+
+def test_the_second_round_changes_the_plan_only_where_it_disagrees(sweep, capsys):
+    T, a, tests, _ = sweep
+    ps.cmd_prices(a); real(a); ps.cmd_check(a)
+    put = lambda f, rows: open(os.path.join(a.dir, f), "w").writelines(f"{k}\t{x}\t" + " ".join(map(repr, v[x])) + "\t0.1\n" for k, v in rows.items() for x in ps.TEXTS)
+    put("sweep.tsv.pieces", {k: pieces(true_cost(n, t[1:])) for k, n, t in tests if not n.startswith("mtp")})
+    size = sum(ps.nbytes(w, r, "IQ3_S") for w, r, d, _ in T.values() if d > 1 and w % 256 == 0)
+    run = lambda *more: plain_plan.main(["--ref", "ref", "--imatrix", "im", "--sweep", a.dir, "--prices", a.prices, "--budget-bytes", str(size), "--out", out, *more])
+    first = out = os.path.join(a.dir, "types-1.txt")
+    run(); L = ps.read_lines(out)
+    a.lines = out
+    ps.cmd_near(a)
+    arms = {}
+    for l in open(os.path.join(a.dir, "near.tsv")):
+        k, n, t = l.rstrip("\n").split("\t"); arms.setdefault(k, {})[n] = t[1:]
+    assert arms.pop(ps.ASIS) == {n: t for n, t in L.items() if t not in ("F32", "BF16")}
+    assert arms and all(sum(L[n] != t for n, t in x.items()) == 1 and "mtp.head.weight" not in x for x in arms.values())   # whole plans, one part moved
+    put("plans-scores.tsv.pieces", {"plan-1": pieces(5.0)})
+    kept = os.path.join(a.dir, "near-scores.tsv"); open(kept, "w").close()
+    ps.cmd_near(a); assert os.path.exists(kept)   # the same plan: what is read already counts
+    other = "".join(f"^{n}$={'Q8_0' if n == 'output.weight' else t}\n" for n, t in L.items())
+    a.lines = os.path.join(a.dir, "other.txt"); open(a.lines, "w").write(other)
+    ps.cmd_near(a); assert not os.path.exists(kept)   # another plan: it does not
+    a.lines = first; ps.cmd_near(a)
+    # the same story inside the plan, 0.6 times as dear: the same plan again
+    asis = {ps.ASIS: pieces(5.0)}
+    worth = lambda x, more=lambda n: 1: pieces(5.0 + 0.6 * sum((true_cost(n, t) - true_cost(n, L[n])) * more(n) for n, t in x.items() if L[n] != t))
+    put("near-scores.tsv.pieces", asis | {k: worth(x) for k, x in arms.items()})
+    out = os.path.join(a.dir, "types-second.txt")
+    run("--from", first)
+    assert ps.read_lines(out) == L and "0.60 times as much inside the plan" in capsys.readouterr().out
+    # one part turns out far dearer inside the plan: it gets more bits
+    dear = next(k for k, x in arms.items() if ps.bits(next(t for n, t in x.items() if t != L[n])) > ps.bits(L[k.split("|")[1]])).split("|")[1]
+    put("near-scores.tsv.pieces", asis | {k: worth(x, lambda n: 12 if n == dear else 1) for k, x in arms.items()})
+    run("--from", first)
+    assert ps.bits(ps.read_lines(out)[dear]) > ps.bits(L[dear])
+    put("near-scores.tsv.pieces", asis | {k: {x: v for x, v in worth(x_).items()} for k, x_ in arms.items()})
+    s = open(os.path.join(a.dir, "near-scores.tsv.pieces")).readlines()
+    open(os.path.join(a.dir, "near-scores.tsv.pieces"), "w").writelines(l for l in s if "\tcode\t" not in l)
+    with pytest.raises(SystemExit) as e:
+        run("--from", first)
+    assert e.value.code == ps.STOP and "not complete" in capsys.readouterr().out
+    put("near-scores.tsv.pieces", {ps.ASIS: pieces(5.7)} | {k: worth(x) for k, x in arms.items()})   # its reader doesn't read the plan as llama.cpp does
+    with pytest.raises(SystemExit) as e:
+        run("--from", first)
+    assert e.value.code == ps.STOP and "second round's reader" in capsys.readouterr().out
+
+
+def test_under_three_bits_a_plan_must_beat_the_files_of_its_size_where_the_parts_do_not_add_up(sweep, capsys):
+    _, a, *_ = sweep
+    ps.cmd_prices(a); tilted(a, 1.0, code=2.3)
+    a.small = False
+    assert "2.30 times apart" in stops(ps.cmd_check, a, capsys)
+    a.small = True
+    ps.cmd_check(a)
+    d = json.load(open(os.path.join(a.dir, "check.json")))
+    assert not d["why"] and "2.30 times apart" in d["doubts"][0] and "the parts add up" not in capsys.readouterr().out
+    P, p = ps.checked(a)[1], os.path.join(a.dir, "plan-1.lines")
+    open(p, "w").write("".join(f"^{n}$=IQ3_XXS\n" for n in P))
+    a.mix, one, cost = [f"plan-1={p}"], a.prices, sum(true_cost(n, "IQ3_XXS") for n in P)
+
+    def measured(plan, *rivals):
+        a.prices = [one]
+        for f, rows in (("plans-scores.tsv", [("plan-1", plan)]), ("rivals-scores.tsv", [(f"file {i}", v) for i, v in enumerate(rivals)])):
+            with open(os.path.join(a.dir, f), "w") as o:
+                o.writelines(f"{n}\t{x}\t{v * cost}\t0\n" for n, v in rows for x in ps.TEXTS)
+    chosen = lambda: json.load(open(os.path.join(a.dir, "chosen.json")))["plan"]
+    measured(5, 6, 7); ps.cmd_choose(a)   # far over its forecast, and still the closest file there is
+    assert chosen() == "plan-1"
+    measured(5, 6, 4)
+    assert "file 1 only" in stops(ps.cmd_choose, a, capsys) and chosen() is None
+    measured(1)
+    assert "no file of its size" in stops(ps.cmd_choose, a, capsys)
+
+
+def test_a_small_file_whose_parts_add_up_is_judged_like_any_other(sweep, capsys):
+    _, a, *_ = sweep
+    a.small = True
+    ps.cmd_prices(a); real(a); ps.cmd_check(a)
+    assert not json.load(open(os.path.join(a.dir, "check.json")))["doubts"] and "the parts add up" in capsys.readouterr().out
+
+
+def test_a_squeezed_start(sweep, capsys):
+    """--ref is a finished file: nothing is planned from it unless that was asked for, and it can't say what a size as fine as its own costs"""
+    T, a, tests, write = sweep
+    for n, (w, r, d, ty) in list(T.items()):
+        if ty == "BF16" and w % 256 == 0:
+            T[n] = (w, r, d, "Q6_K" if n.endswith("ffn_down.weight") else "Q5_K")
+    assert "say --squeezed-start" in stops(ps.cmd_arms, a, capsys)
+    a.squeezed_start = True
+    ps.cmd_arms(a)
+    assert sorted(l.split("\t") for l in open(os.path.join(a.dir, "arms.tsv")).read().splitlines()) == sorted(tests)   # the same tests as from full weights
+    # what the reader finds: as fine as the start or finer, a size looks free. And the engine's own rounding is in every test, by part
+    rough = {n: ps.ROUGH[T[n][3]] if T[n][3] in ps.ROUGH else 0 for n in T}
+    floor = {n: 0.001 * i for i, n in enumerate(T)}
+    with open(os.path.join(a.dir, "sweep.tsv"), "w") as f:
+        for k, n, t in tests:
+            t = t.strip()[1:]
+            if not n.startswith("mtp"):
+                f.writelines(f"{k}\t{x}\t{floor[n] + (0 if ps.ROUGH[t] <= 1.02 * rough[n] else 5 * ps.ROUGH[t])!r}\t0\n" for x in ps.TEXTS)
+    capsys.readouterr()
+    T2, _, full, _ = ps.complete(a)
+    assert "It can't show what those cost" in capsys.readouterr().out
+    ps.cmd_prices(a)
+    P = ps.own_prices(a)[1]
+    for n, o in P.items():
+        assert all(abs(v / o["Q4_K"] * ps.ROUGH["Q4_K"] / ps.ROUGH[t] - 1) < 1e-6 for t, v in o.items() if "Q4_K" in o), n
+    assert T2["mtp.head.weight"][3] == "BF16" and "mtp.head.weight" in full   # not tested, so it stays full in the finished file, and its bytes count as that
+    B = ps.by_text(a, P)
+    assert all(abs(B["wiki"]["blk.0.attn_q.weight"][t] / P["blk.0.attn_q.weight"][t] - 1) < 1e-6 for t in P["blk.0.attn_q.weight"])
+    T["output.weight"] = (*T["output.weight"][:3], "MYSTERY")
+    ps.BLOCK["MYSTERY"] = (32, 20)
+    try:
+        assert "nothing is known about how finely MYSTERY rounds" in stops(ps.complete, a, capsys)
+    finally:
+        del ps.BLOCK["MYSTERY"]
+
+
+def test_a_full_start_that_was_called_squeezed(sweep, capsys):
+    T, a, _, _ = sweep
+    a.squeezed_start = True
+    assert "holds full numbers" in stops(ps.cmd_arms, a, capsys)
+
+
+def test_every_size_has_its_rounding_error():
+    assert set(ps.TYPES.split()) <= set(ps.ROUGH) and set(ps.ROUGH) <= set(ps.BLOCK)

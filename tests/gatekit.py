@@ -25,7 +25,7 @@ def passed(folder, ref, kind, trial=True):
     w.write_header_to_file(); w.write_kv_data_to_file(); w.write_tensors_to_file(); w.close()
     with open(P("config.json"), "w") as f:
         f.write("{}")
-    a = argparse.Namespace(config=P("config.json"), eye=None, eye_imatrix=None, ref=os.path.abspath(ref), imatrix=P("im.gguf"), dir=P("sweep"), also="", texts=[], prices=P("prices.tsv"), out=P("prices.tsv"), lines=P("plan.lines"), mix=[])
+    a = argparse.Namespace(config=P("config.json"), eye=None, eye_imatrix=None, ref=os.path.abspath(ref), imatrix=P("im.gguf"), dir=P("sweep"), also="", squeezed_start=False, texts=[], small=False, prices=P("prices.tsv"), out=P("prices.tsv"), lines=P("plan.lines"), mix=[])
     ps.cmd_arms(a)
     tests = [l.split("\t") for l in open(P("sweep", "arms.tsv")).read().splitlines()]
     v = {(n, t[1:]): 0.01 * 2 ** (8 - ps.bits(t[1:])) for _, n, t in tests}

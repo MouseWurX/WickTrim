@@ -28,6 +28,8 @@ STEPS = ("get the model", "convert to GGUF", "8-bit copy", "text to read", "meas
 
 
 FOREIGN = 25   # perplexity. Hy4.1 flash reads raw Wikipedia at 32, and 6 inside a chat turn: every small change moved its odds there, and the parts didn't add up
+SECOND = 3.0   # bits a weight. Under it parts are tested a second time, from inside the plan (at 3.1 bits and up that gained nothing), and where the parts
+#                don't add up, the plan has to beat every file of its size as a whole model instead (docs/studies.md, 56)
 APART = 0.25   # how much worse a plan from half of the test text may be on the other half before the report warns
 # (words a piece, pieces) of the texts every part is tested on: many short pieces, because one odd passage can hold most of a text's error. Answers to
 # prompts need room for the prompt, and chats with tool calls for the list of functions, which doesn't count. Then what plans and finished files are scored on
@@ -419,7 +421,7 @@ def make(a, say=print, tell=None):
     from .scripts import words   # needs numpy
     odds = {n: 4 * vocab * int(words.load(f)[1].sum()) for n, f in parted.items()}   # bytes of the full model's odds, a number a word of its vocabulary
 
-    def read_arms(arms, to, log, step_name, fast=False, on_pictures=False):
+    def read_arms(arms, to, log, step_name, fast=False, on_pictures=False, inside=None):
         told, rounds_left = [0], [0]
         eyes = ["--mmproj", exact_eye, "--eye-imatrix", eye_im, "--pictures", f"{EYE}={looks('parts')}"]
 
@@ -441,7 +443,7 @@ def make(a, say=print, tell=None):
                 os.remove(to + ".made.json")
             return [sys.executable, core.script("side_by_side.py"), "run", "--cards", ";".join(at_once), *own, "--", *cmd]
         if fast:
-            return core.run(spread([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), *texts_in]),
+            return core.run(spread([sys.executable, core.script("part_read.py"), "--model", hf, "--ref", ref, "--imatrix", im, "--ggml", os.path.dirname(ll["llama-perplexity"]), *texts_in, *(["--plan", inside] if inside else [])]),
                             W("logs", log), ll.env(), ok=(0, 4), look=look) == 0
         # the reader also needs the odds of a whole piece, twice, and, without a card, the model. A third stays free for the rest
         spare, longest = free_memory(), max(words.load(f)[0].shape[1] for f in parted.values())
@@ -472,12 +474,15 @@ def make(a, say=print, tell=None):
         if sees:
             read_arms(arms, to, "pictures-" + log, step_name, on_pictures=True)
 
-    def quickly(arms, scores, name):
-        """the fast reader, once its first tests came out the same in llama.cpp itself. False: this model needs the other reader for all of them"""
-        few, again, same_as = (os.path.join(sweep, x) for x in ("agree-arms.tsv", "agree.tsv", "agree.txt"))
-        now = " ".join([*made_by, *(sha256(f) for f in parted.values())])
+    few, again, same_as = (os.path.join(sweep, x) for x in ("agree-arms.tsv", "agree.tsv", "agree.txt"))
+    now = " ".join([*made_by, *(sha256(f) for f in parted.values())])
 
-        checked = lambda: os.path.isfile(same_as) and open(same_as).read() == now
+    def checked():
+        """the fast reader's first tests came out the same in llama.cpp itself"""
+        return os.path.isfile(same_as) and open(same_as).read() == now
+
+    def quickly(arms, scores, name):
+        """the fast reader, once it is checked. False: this model needs the other reader for all of the tests"""
 
         def fast(which):
             if keep_going(lambda: read_arms(which, scores, "sweep.log", name, fast=True), scores, say):
@@ -510,6 +515,19 @@ def make(a, say=print, tell=None):
         for f in glob.glob(glob.escape(scores) + "*"):
             os.replace(f, f.replace("sweep.tsv", "sweep-fast.tsv"))
         return False
+
+    def again_from(arms, scores, plan):
+        """the second round: tests inside this plan, by the reader that did the first"""
+        log = "sweep-near-tests.log"
+        try:
+            fast = checked() and keep_going(lambda: read_arms(arms, scores, log, "plan and write", fast=True, inside=plan), scores, say)
+        except core.StepFailed as e:
+            fast = False
+            warn(f"the fast reader stopped in the second round ({e}). llama.cpp's own reads the tests that are left, which takes longer")
+        if not fast:
+            read_arms(arms, scores, log, "plan and write")
+        if sees:
+            read_arms(arms, scores, "pictures-" + log, "plan and write", on_pictures=True)
 
     def test_parts():
         part("arms", *given, "--config", os.path.join(hf, "config.json"), *(["--eye", eye, "--eye-imatrix", eye_im] if sees else []), "--texts", *parted)
@@ -548,6 +566,11 @@ def make(a, say=print, tell=None):
     budget = weights if not a.beat else limit - (pair(stock, stock_eye) - weights)
 
     # do the parts add up? Whole mixed layouts, squeezed as hard as this size and harder, against the sum of their parts
+    def small():
+        """under 3 bits a weight, where errors work on each other"""
+        T = part_sweep.all_tensors(ref, sweep)
+        return 8 * budget < SECOND * sum(T[n][0] * T[n][1] for n in price_table(prices))
+
     def add_up():
         mixes = []
         for name, types in mixed(price_table(prices), budget).items():
@@ -560,9 +583,12 @@ def make(a, say=print, tell=None):
         if os.path.isfile(scores):   # another size's mixes have the same names
             os.remove(scores)
         read_plans(os.path.join(sweep, "mixes.tsv"), scores, "sweep-mixes.log", "check that the tests add up")
-        if part("check", *given, "--prices", prices, *mixes, ok=(0, 3)):
+        if part("check", *given, "--prices", prices, *mixes, *["--small"] * small(), ok=(0, 3)):
             with open(W("logs", "sweep-check.log"), encoding="utf-8") as f:
                 raise Stopped("Stopped before planning: the tests of single parts don't add up to what whole files score, so no plan can be trusted.\n" + f.read()[-1500:])
+        with open(os.path.join(sweep, "check.json"), encoding="utf-8") as f:
+            if json.load(f)["doubts"]:
+                warn("the tests of single parts don't add up to what whole files score, as happens under 3 bits a weight. So a plan is only taken if its whole model is closer than every file it has to beat")
         return True
     step("check that the tests add up", goal, [], add_up)
 
@@ -593,20 +619,46 @@ def make(a, say=print, tell=None):
             os.remove(bars)
         if os.path.getsize(theirs):
             read_plans(theirs, bars, "sweep-rivals.log", "plan and write")
-        for i, (t, l) in enumerate(zip(tables, lines), 1):
-            core.python("plain_plan.py", ["--ref", ref, "--imatrix", im, "--sweep", sweep, "--prices", t, "--budget-bytes", budget, "--out", l, "--report", W(f"plan-{i}.json"),
-                                             *(["--rivals", bars] if os.path.isfile(bars) else [])], W("logs", f"plan-{i}.log"), ll.env())
-        named = [x for i, l in enumerate(lines, 1) for x in ("--mix", f"plan-{i}={l}")]
-        part("mixes", "--ref", ref, "--dir", sweep, "--arms", "plans.tsv", *named)
+        plan_of = lambda types: os.path.basename(types)[:-4].replace("types", "plan")   # types-1.txt holds plan-1
+
+        def write_plan(table, to, *more):
+            core.python("plain_plan.py", ["--ref", ref, "--imatrix", im, "--sweep", sweep, "--prices", table, "--budget-bytes", budget, "--out", to, "--report", W(plan_of(to) + ".json"),
+                                          *(["--rivals", bars] if os.path.isfile(bars) else []), *more], W("logs", plan_of(to) + ".log"), ll.env())
+
+        def choose():
+            """every plan there is as a whole model"""
+            named = [x for l in lines for x in ("--mix", f"{plan_of(l)}={l}")]
+            part("mixes", "--ref", ref, "--dir", sweep, "--arms", "plans.tsv", *named)
+            read_plans(os.path.join(sweep, "plans.tsv"), scores, "sweep-plans.log", "plan and write")
+            if part("choose", *given, "--prices", *tables, *named, ok=(0, 3)):
+                with open(W("logs", "sweep-choose.log"), encoding="utf-8") as f:
+                    raise Stopped("Stopped before the slow part: the whole model, squeezed as planned, does not bear the plan out.\n" + f.read()[-1500:])
+            with open(os.path.join(sweep, "chosen.json"), encoding="utf-8") as f:
+                return json.load(f)
+        for t, l in zip(tables, lines):
+            write_plan(t, l)
         scores = os.path.join(sweep, "plans-scores.tsv")
-        if os.path.isfile(scores):
-            os.remove(scores)
-        read_plans(os.path.join(sweep, "plans.tsv"), scores, "sweep-plans.log", "plan and write")
-        if part("choose", *given, "--prices", *tables, *named, ok=(0, 3)):
-            with open(W("logs", "sweep-choose.log"), encoding="utf-8") as f:
-                raise Stopped("Stopped before the slow part: the whole model, squeezed as planned, costs more than its parts foretold, so the plan can't be trusted.\n" + f.read()[-1500:])
-        with open(os.path.join(sweep, "chosen.json"), encoding="utf-8") as f:
-            got = json.load(f)
+        for f in (scores, scores + ".pieces"):
+            if os.path.isfile(f):
+                os.remove(f)
+        got = choose()
+        # errors work on each other in a hard-squeezed model, and no part tested alone shows it. So parts whose size was a close call are tested again from
+        # inside the plan. That gives one more plan, and again the whole model decides
+        if small():
+            near, before = os.path.join(sweep, "near.tsv"), W(got["plan"].replace("plan", "types") + ".txt")
+            part("near", *given, "--prices", got["prices"], "--lines", before)
+            with open(W("logs", "sweep-near.log"), encoding="utf-8") as f:
+                say("  " + f.read().strip().split("\n")[-1].removeprefix("part sweep: "))
+            if os.path.getsize(near):
+                again_from(near, os.path.join(sweep, "near-scores.tsv"), before)
+                try:
+                    write_plan(got["prices"], W("types-second.txt"), "--from", before, "--named", got["plan"])
+                except core.StepFailed as e:   # the first plan is as good as it was
+                    warn(f"the second round of tests gave no plan, so the first one stands ({e})")
+                else:
+                    lines.append(W("types-second.txt"))
+                    tables.append(got["prices"])
+                    got = choose()
         shutil.copyfile(W(got["plan"].replace("plan", "types") + ".txt"), tf)
         shutil.copyfile(W(got["plan"] + ".json"), W("plan.json"))
         own, seen = part_sweep.apart(part_sweep.read_lines(tf), part_sweep.eye_of(sweep))

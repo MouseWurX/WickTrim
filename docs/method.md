@@ -58,7 +58,12 @@ start. A graphics card keeps the full model's reading of as many texts as fit, s
 ([`part_sweep.cpp`](../src/wicktrim/scripts/part_sweep.cpp)), which takes longer. llama.cpp reads the full model from a 32-bit copy, because it multiplies a 16-bit file in 16 bits, on a processor
 and on a graphics card. On an RTX 4090 that alone added 0.00005 to 0.00008 to every score of Qwen3 0.6B, as much as some whole parts cost at 4 bits. A card too small for the 32-bit copy is told to multiply the 16-bit file in 32 bits (`GGML_CUDA_CUBLAS_COMPUTE_TYPE`).
 On Qwen3 0.6B and 1.7B that came within 0.000003 of the 32-bit file's scores on an RTX 5070 Ti, where the 16-bit file without it was 0.00005 off. **It does not cover experts:** by the code of the llama.cpp we build on, what goes into a 16-bit expert is still
-rounded to 16 bits. How much that adds to an expert's test is unproven in our lab, as we have yet to test.
+rounded to 16 bits. On Granite 1B that added about 0.0004 to a score.
+
+**A start that is squeezed already.** If the full weights don't fit in your computer, the tests can start from a finished file, best a Q5_K_M, Q6_K or Q8_0 (`part_sweep.py arms --squeezed-start`). It stays on the drive, and memory and card hold what fits. Each part is squeezed further from what that file holds, at every size as always, and scored against that file. Sizes
+as fine as the file's own can't be told from it, so their prices are the last coarser size's, times how much finer they round. On two small models such plans came out level with plans from the full weights ([study 57](studies.md#57-planning-from-a-squeezed-start)). On Dory2.0 4B the Q5 start cost 4 to 6% ([study 58](studies.md#58-dory20-planned-at-home)). The finished file is still made from the full weights, which don't have to fit for that. Engines round what they multiply a squeezed weight with
+to 8 bits, which adds the same small error to every test of a part. Its test at the finest size shows that error alone, so it comes off the others. A graphics card used through Vulkan doesn't need that: there the program has the engine multiply in 32 bits, and
+the error is gone (one card tried, an RTX 3060). `make` doesn't offer this yet.
 
 A price is the mean over the seven texts, and all count the same. They are asked for by name: a test that is missing on any one counts as not done, and nothing is planned. If you give your own prompts, the model's answers to them are an eighth text that counts as much as each of the others. On some models one text's errors are ten times the other's, and a plain mean would let it
 decide alone.
@@ -67,6 +72,10 @@ decide alone.
 drift at least 10% less than the closest rival on every text, the texts where it leads least get more weight and it plans again, up to 40 times, and the plan with the best worst text is kept. This only steers the plan. Whether it wins is still
 measured afterwards, on other text, against the rivals' finished files. A rival with a type we don't test can't be read this way; the program says so and
 goes by the others.
+
+**A second round of tests, for small files.** In a model squeezed hard, errors work on each other, and a part tested alone can't show that. So under 3 bits a weight, parts are tested once more from inside the chosen plan: the whole model squeezed as planned, and one part moved up to two sizes
+up or down. This is only done where another size nearly won, and it comes on top of the first round, never instead of it. What the second round says differently goes into the prices by half. That gives one more plan, and all plans are then read as whole models as before. On Qwen3 0.6B it took off 4.4% of the drift at 2.8 bits and 13.1% at 2.3, and above 3 bits nothing, so it isn't done there
+([study 56](studies.md#56-a-second-round-of-tests-from-inside-the-plan)).
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,
 though a finished file has it once. We compared both ways on Granite 3.1 1B (32 experts, 42 matrices of six layers at Q4_K, on a processor, 600 words of each text). With the picks held, the single tests
@@ -82,8 +91,11 @@ times after one common factor, or come to more than twice what the layouts measu
 The front and back layouts also show whether one half of the layers is priced too low against the other, on each text by itself. Up to 1.5 times is let through. Up to 2 times, there is a second price table with that put right, and both
 tables get a plan. Past 2 times the run stops.
 
+**Under 3 bits a weight the check can't stop the run, and the plan has to win instead.** There errors work on each other, and two of those layouts are close to broken files. On Qwen3 0.6B at 2.8 bits this check said no to a plan that drifts 42% less than llama.cpp's own planner's file on unseen text
+([study 56](studies.md#the-check-that-stopped-small-files)). So where the parts don't add up at such a size, a plan is only taken if its whole model drifts less than every file of the same size that it has to beat, on the words the parts were tested on. The check on new text, before the rounding, stays as it is.
+
 **The plan as a whole model.** Before a file is written, each plan is read as a whole: every matrix squeezed at once, on the words the parts were tested on. The plan that costs least is taken. If it costs more than 1.5 times what
-its parts foretold, on any text, the run stops.
+its parts foretold, on any text, the run stops. Under 3 bits, where the parts didn't add up, that forecast is worth little, and the files to beat are the measure, as above.
 
 > **Why so strict.** Until 24 December 2026 we calculated the prices, from $`H_{in}`$ and $`H_{out}`$, and checked them on a few layers:
 >

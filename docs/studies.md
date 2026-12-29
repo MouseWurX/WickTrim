@@ -3,7 +3,7 @@
 All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
 names the result file behind it. Studies 14, 25 and 36 were made with the program in this repository, study 49 with its next version ([a draft](https://github.com/MouseWurX/WickTrim/pull/24)), and
-studies 50 to 52 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
+studies 50 to 52, 56 and 57 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
 
 KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
 Compare numbers only inside one table: the texts and lengths differ between studies.
@@ -62,7 +62,11 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 50 | [Prices from real tests or from a calculation](#50-prices-from-real-tests-or-from-a-calculation) | Qwen3 0.6B | 25 Dec | **better**: with one test a part, 21% less drift than from a simple calculation, and 74% less than Unsloth's files |
 | 51 | [Planned expert types against one type for all](#51-planned-expert-types-against-one-type-for-all) | Granite 1B | 25 Dec | **worse**: 2.8% more drift than the plain file, at the two sizes where there is one |
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
+| 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
 | 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
+| 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 to 29 Dec | **better** under 3 bits: in the program itself 4.4% less drift on Qwen3 at 2.8 bits and 13.1% less at 2.3; 7.7% less on Granite at 2.1, level at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
+| 57 | [Planning from a squeezed start](#57-planning-from-a-squeezed-start) | Qwen3 0.6B, Granite 1B | 28 Dec | **level** with plans from the full weights: from Q8, Q6 and Q5 files within 0.3% on average, from MXFP4 about 1% worse |
+| 58 | [Dory2.0 planned at home](#58-dory20-planned-at-home) | NVIDIA Nemotron-Labs Dory2.0 4B | 28 to 29 Dec | **worse** than the plans from the paid test by +16% to +24% at 1.65 to 2.4 GB and +39% at 1.53; without tests it is +195% to +801% |
 
 ## 1. Better rounding on trellis codes
 
@@ -1238,6 +1242,58 @@ Three ideas for better prices, on the models and texts of studies 50 and 51.
 
 One dense model and one model with experts, both small. Whether any of this carries over to a large model is unproven in our lab, as we have yet to test. Scores and plans: [`runs/plan-method`](../runs/plan-method).
 
+## 53. Dory2.0, every part tested at every size
+
+The first full use of the method on a model we published: a looped 4B model by NVIDIA. Each of its 468 parts was squeezed alone to every type it can take, 12,632 tests, on six kinds of text at two loops. Three plans came from those tests, each no bigger than Xylolabs' file of the same type name. Then we searched for a better rounding and scored everything on new text: 24 pieces each of five kinds and 60 of tool calls, 134,876 scored words that no plan and no rounding had read.
+
+| file | average KLD | Wikipedia | code | medicine | science | math | tool calls |
+|---|---|---|---|---|---|---|---|
+| **ours, 2.4 GB** | **0.0094** | **0.0134** | **0.0104** | **0.0091** | **0.0099** | **0.0078** | **0.0057** |
+| Xylolabs IQ4_XS, 2.4 GB | 0.0119 | 0.0146 | 0.0141 | 0.0123 | 0.0123 | 0.0114 | 0.0068 |
+| our 2.4 GB plan, ordinary rounding | 0.0124 | 0.0168 | 0.0134 | 0.0126 | 0.0130 | 0.0109 | 0.0081 |
+| ours, 2.7 GB | **0.0047** | 0.0068 | **0.0052** | **0.0046** | **0.0052** | **0.0040** | **0.0025** |
+| Xylolabs Q4_K_M, 2.7 GB | 0.0051 | **0.0058** | 0.0060 | 0.0054 | 0.0057 | 0.0047 | 0.0028 |
+| our 2.7 GB plan, ordinary rounding | 0.0062 | 0.0084 | 0.0067 | 0.0062 | 0.0066 | 0.0057 | 0.0037 |
+| ours, 3.0 GB | **0.00216** | 0.0031 | **0.0024** | **0.0021** | **0.0023** | **0.0019** | **0.0012** |
+| Xylolabs Q5_K_M, 3.0 GB | 0.00221 | **0.0025** | 0.0026 | 0.0024 | 0.0024 | 0.0020 | 0.0013 |
+| our 3.0 GB plan, ordinary rounding | 0.0029 | 0.0040 | 0.0031 | 0.0029 | 0.0029 | 0.0026 | 0.0019 |
+
+- **Rounding did the work.** It took 24 to 25% off each plan's error. With ordinary rounding, all three plans were behind Xylolabs' finished files.
+- **Wikipedia text is a loss at 2.7 and 3.0 GB**, by 17 and 26%. The page says so.
+- **Seven other makers:** none of their 14 files near these sizes was closer than ours on any of the six texts. The closest had 16% more error on average.
+- **Speed** on one A40: 105, 99 and 100% of Xylolabs' files.
+- We have not tested real tasks, long chats, home cards or other loop counts.
+
+### Smaller, from the same tests
+
+The same 12,632 tests also made plans for five smaller sizes that day. Two things changed. Types our rounding can't improve cost a third more, and at each size we also tried a plan where Wikipedia counts twice. The candidates were read whole on the picking text, and the best one at each size was kept: Wikipedia twice at 1.5, 1.8 and 2.1 GB, every text once at 1.3 and 1.6 GB. We wrote a limit down before that reading. With ordinary rounding, a plan may have at most 1.25 times the error of Xylolabs' finished file, or must beat llama.cpp's own mix where Xylolabs have no file.
+
+| file | average KLD | Wikipedia | code | medicine | science | math | tool calls |
+|---|---|---|---|---|---|---|---|
+| ours, 2.1 GB | **0.0223** | 0.0328 | **0.0248** | **0.0224** | **0.0234** | **0.0184** | **0.0122** |
+| Xylolabs IQ3_M, 2.1 GB | 0.0263 | **0.0312** | 0.0305 | 0.0277 | 0.0288 | 0.0240 | 0.0157 |
+| our 2.1 GB plan, ordinary rounding | 0.0317 | 0.0438 | 0.0337 | 0.0332 | 0.0329 | 0.0281 | 0.0184 |
+| ours, 1.8 GB | **0.0420** | 0.0622 | **0.0456** | **0.0413** | **0.0437** | **0.0355** | **0.0237** |
+| Xylolabs IQ3_XXS, 1.8 GB | 0.0493 | **0.0577** | 0.0564 | 0.0540 | 0.0556 | 0.0449 | 0.0274 |
+| our 1.8 GB plan, ordinary rounding | 0.0582 | 0.0819 | 0.0616 | 0.0613 | 0.0595 | 0.0502 | 0.0349 |
+| ours, 1.6 GB | **0.0724** | **0.1065** | **0.0777** | **0.0718** | **0.0797** | **0.0584** | **0.0401** |
+| llama.cpp's own IQ3_XXS mix, 1.7 GB | 0.1127 | 0.1550 | 0.1215 | 0.1159 | 0.1196 | 0.0948 | 0.0695 |
+| our 1.6 GB plan, ordinary rounding | 0.0884 | 0.1260 | 0.0903 | 0.0913 | 0.0960 | 0.0734 | 0.0535 |
+| ours, 1.5 GB | **0.1035** | **0.1522** | **0.1089** | **0.1057** | **0.1134** | **0.0839** | **0.0568** |
+| llama.cpp's own IQ2_S mix, 1.5 GB | 0.3270 | 0.4439 | 0.3319 | 0.3618 | 0.3521 | 0.2810 | 0.1910 |
+| our 1.5 GB plan, ordinary rounding | 0.1267 | 0.1759 | 0.1316 | 0.1336 | 0.1369 | 0.1041 | 0.0779 |
+| ours, 1.3 GB, not published | **0.2572** | **0.3913** | **0.2679** | **0.2634** | **0.2740** | **0.2036** | **0.1429** |
+| llama.cpp's own IQ2_XXS mix, 1.3 GB | 0.5515 | 0.7373 | 0.5864 | 0.5880 | 0.5976 | 0.4808 | 0.3189 |
+| our 1.3 GB plan, ordinary rounding | 0.2830 | 0.3967 | 0.2883 | 0.3011 | 0.3027 | 0.2392 | 0.1698 |
+
+- **Xylolabs' files of the same size:** ours has 15% less error at 2.1 and at 1.8 GB, and 5% and 8% more on Wikipedia. The page says so.
+- **The plan and the rounding do different work.** With ordinary rounding on both sides, our plans had 4% (2.1 GB) and 9% (1.8 GB) less error than Xylolabs' types. Their finished files were still ahead of our plans until ours were rounded too. Their rounding takes 31 to 34% off on Wikipedia, ours took 24 to 25% there and 26 to 35% on the other texts.
+- **Our rounding gives less at the smallest sizes:** 28 to 30% off at 1.8 and 2.1 GB, 19% at 1.5 and 1.6 GB, 10% at 1.3 GB.
+- **1.3 GB broke down.** It has less than half the error of llama.cpp's own mix of that size, and still repeated itself in 5 of 40 long answers and got 2 of 12 short questions wrong. The other four never got stuck, had all 12 right, and lost at most one of 48 tool calls against the full model. So it isn't published, and a low error next to a rival doesn't show that a file works.
+- **Five other makers:** none of their 11 files between 1.7 and 2.2 GB was closer than ours of about the same size on any text. They had 1.9 to 5.5 times the error on average. A twelfth file, alder-ai's PV2, uses a type our engine can't read.
+
+The tests, plans and scores, and a script that makes the seven published plans again: [`runs/dory2`](../runs/dory2).
+
 ## 55. From one pasted line, on a rented card
 
 *26 December 2026.* Can somebody without our tools or our computers run the whole method? We rented one RTX 4090 on RunPod, pasted the line from the [README](../README.md#can-i-make-my-own) and named nothing but the model, Qwen3 0.6B, and a time limit.
@@ -1263,6 +1319,159 @@ No price, plan or rounding was made on these pieces, but the check before the ro
 - **The pod switched itself off** at the end.
 - **What it doesn't show.** One small model at one size, on one kind of card. This is closeness, not jobs.
 - Tests, prices, plan and report: [`runs/qwen06-one-line`](../runs/qwen06-one-line).
+
+## 56. A second round of tests, from inside the plan
+
+*27 December 2026.* Four new papers had ideas that might make plans better. We tried each for free, on scores we already had or on our own processor, and judged every plan on text that it had never seen. One idea is now in the program.
+
+**What won.** Benazir and others ([MoE-XBench](https://arxiv.org/abs/2608.21693)) report that compression steps which look fine alone can do harm together. Our prices come from parts tested alone. So we took a finished plan, squeezed the whole model by it, and tested parts again from there, one moved up to two sizes up or down, wherever another size had nearly won.
+What the second round says differently goes into the price by half. Then the plan is made again. In the table below it went in only as far as the pieces of text agreed on it; since 29 December that rule is gone ([why](#the-programs-own-second-round)).
+
+| Model | Bits a weight | Drift with the second round, against without | Range |
+|---|---|---|---|
+| Qwen3 0.6B | 2.80, from inside our own plan | **9.6% less** | 8.2 to 11.0% less |
+| Qwen3 0.6B | 2.80, from inside RCO's plan | **7.0% less** | 5.7 to 8.2% less |
+| Qwen3 0.6B | 3.70, from inside RCO's plan | level | 1.3% less to 1.4% more |
+| Qwen3 0.6B | 5.36, from inside RCO's plan | 0.2% less | 0.7% less to 0.3% more |
+| Granite 1B, experts only | 2.06, from inside our own plan | **7.7% less** | 6.1 to 9.2% less |
+| Granite 1B, experts only | 2.50, from inside our own plan | level | 1.7% less to 0.1% more |
+| Granite 1B, experts only | 2.06, from inside a plain file | **4.2% less** | 2.6 to 5.9% less |
+| Granite 1B, experts only | 2.50, from inside a plain file | 2.0% more | 0.5 to 3.7% more |
+| Granite 1B, experts only | 3.06 and 3.60, from inside a plain file | the same plan | |
+
+Qwen3 was scored on 72 pieces of six kinds of text, Granite on 32. The range is the middle 95% of 1,000 redraws of the pieces: it covers the luck of the text, not that of having tried two small models. [RCO](https://github.com/IST-DASLab/RCO) (Helcig and Alistarh) is another planner; its plans of these sizes were at hand, with such tests made around them.
+
+- **It pays under 3 bits only.** Above that, the two rounds say nearly the same, and going by all of the difference made plans up to 4.2% worse. So the program does it only for plans under 3 bits a weight.
+- **The whole model has the last word.** As before, every plan is read as a whole model and the best is taken. On Granite, with the tests from inside plain files, that turns the second plan down at 2.50 bits (it came out 4.7% worse there too) and takes it at 2.06 (8.4% better there).
+- **On text no version of the rule had been scored on**, 42 of the 72 pieces, the gain on Qwen3 at 2.80 bits was 10.9% (9.4 to 12.4), and all six kinds of text gained. On the other 30 it was 8.0%, with math level.
+- **It has to be our own plan.** The first Granite tests were those of [study 52](#52-prices-from-a-squeezed-model-and-from-whole-files), made inside plain files with every expert at one type. Made inside our own plan, as the program does it, 305 tests gave more at 2.06 bits, and the harm at 2.50 was gone. Read as whole models on the pricing text, the second plan is 8.8% better at 2.06 bits, so it is taken, and 0.4% worse at 2.50, so the first plan stays.
+- **The noise rule looked too careful.** On Granite, half of the difference whatever the noise did better still from inside our own plan: 10.4% less at 2.06 bits and 2.6% less at 2.50. From inside plain files it did worse. We saw that afterwards, on one model with eight pieces of text to go by, so the rule stayed until a test we wrote down first said otherwise.
+- **These plans come from test scripts** with the same rule, 13 types and six kinds of text. The program tests 24 types on seven.
+
+#### The program's own second round
+
+*29 December 2026.* Then the program did it by itself on Qwen3 0.6B, with all its types and texts. It picked 720 and 729 tests, close calls inside its own plans at 2.82 and 2.31 bits, and a home graphics card (RTX 5070 Ti) read them in 39 minutes. The rule for the noise was written down before anyone saw a score: it goes if plans without it drift less at both sizes, clearly so at one.
+
+| Bits a weight | Plan after the second round, against | Change | Range |
+|---|---|---|---|
+| 2.82 | the plan before it | **4.4% less** | 3.0 to 5.8% less |
+| 2.31 | the plan before it | **13.1% less** | 11.9 to 14.4% less |
+| 2.82 | the second plan with the noise rule | 0.6% less | 1.5% less to 0.2% more |
+| 2.31 | the second plan with the noise rule | 1.1% less | 0.2 to 2.0% less |
+| 2.82 | llama.cpp's own planner | **44.1% less** | 43.1 to 45.1% less |
+| 2.31 | llama.cpp's own planner | **56.4% less** | 55.6 to 57.3% less |
+
+- **It gains more the harder the squeeze.** Inside the plan a change costs 1.45 times as much as in the full model at 2.82 bits, and 2.44 times at 2.31.
+- **The noise rule is gone.** That is worth about 1%, and one thing less to go wrong. Above 3 bits it did help (4.2% on Granite at 3.06 bits), but there is no second round there.
+- **At 2.82 bits it gained less than our test script did at 2.80**, 4.4% against 9.6%. The program's first plan already drifted less, so there was less to win.
+- **Every kind of text gained** at both sizes, but for math at 2.82 bits, which stayed level.
+- **The program took both.** Read as whole models on the pricing text, the second plans were ahead on all seven texts, 7% less drift at 2.82 bits and 13% at 2.31, so it picked them over its first ones. (That run still had the noise rule at 2.82 bits. For this test it was also told to go on where its first check would have stopped it, see below.)
+[Scored on 72 pieces of six kinds of text no price had seen; not rounded yet. One small model, two sizes.]
+
+#### The check that stopped small files
+
+When we ran the program itself on Qwen3 0.6B, it never got to the second round. Its check on whole layouts stopped it at 2.31 and at 2.82 bits, before any plan. That check asks if the parts add up on four layouts, and one of them is 30% smaller than the wanted file. At 2.82 bits the layouts came out 0.68 to 1.41 times their forecast, two of them in the wrong order. At 2.31 bits the first half of the layers cost up to 2.43 times
+more than priced, and the four files drifted 2.5 to 11.
+
+So we wrote down first what would show that the stop is wrong: a plan that beats llama.cpp's own planner and the file to beat, on text no price had seen. Then we lifted it for this test and let the program make its plan. The table shows the plan before the second round.
+
+| Bits a weight | Our plan's drift against | Change | Range |
+|---|---|---|---|
+| 2.82 | llama.cpp's own planner | **41.6% less** | 40.3 to 42.7% less |
+| 2.82 | every part at about the same size (a 1% larger file) | **18.6% less** | 17.0 to 20.4% less |
+| 2.82 | llama.cpp's stock IQ1_M | **87.9% less** | 87.4 to 88.4% less |
+| 2.31 | llama.cpp's own planner | **49.8% less** | 48.7 to 50.8% less |
+| 2.31 | every part at about the same size | **32.8% less** | 31.6 to 34.0% less |
+
+Our plan drifted less on all six kinds of text at both sizes. The sums were wrong about how much whole files drift, and right about which file is better: at 2.82 bits they put the four files above in the order in which they came out. All of these files are badly worn (ours at 2.31 bits still drifts 1.65 on average): the
+plan wins, which doesn't make the file a good one. So under 3 bits the program now goes on where the parts don't add up, and takes a plan only if its whole model beats every file of its size. Above 3 bits nothing changed.
+[Scored on 72 pieces of six kinds of text; these files are not rounded yet.]
+
+**What lost, and is not in the program.**
+
+- **The worst-hurt text first** ([MESA](https://arxiv.org/abs/2609.04453)). The text that loses most gets more weight, again and again. On Dory2 4B, with plans made from half of the pieces and judged on the other half, that gave 2 to 5% more drift on average at all six sizes, and mostly made the worst text worse too. What the planner already did, more weight for a text where it leads its closest
+  rival least, held up on the unseen half: 0.5 to 1.3% less drift at three sizes and no change at two.
+- **Steadier prices.** Weighing texts by how steady their scores are, or pulling the texts' prices together (an idea near [PARSER](https://arxiv.org/abs/2609.00575), which scores experts by what they do to the layer's output), gave about 1% on Dory2 with half of the text, and 0 to 0.3% with all of it.
+- **Training after the squeeze** ([2609.06076](https://arxiv.org/abs/2609.06076)) is not a planner's step. We have not tried it.
+
+**What leaving out a kind of text costs.** On Qwen3 0.6B a plan whose prices never saw a kind of text is foretold to drift 1 to 3% more on it, and one priced on Wikipedia and code alone 2 to 4% more on tool calls and long chats. So all seven stay.
+
+Two small models. On a large one this is unproven in our lab, as we have yet to test. The scores and plans: [`runs/plan-method`](../runs/plan-method).
+
+## 57. Planning from a squeezed start
+
+*28 December 2026.* Every test so far squeezed one part of the full model, so the full model had to fit in the computer. A 35B model doesn't fit in ours. Can the tests start from a file that is squeezed already, say to 5 bits? One part is squeezed further, the rest of the model stays as it is in that file, and the score is against that file, not against
+the full model. We wrote down what would count as good enough before any score.
+
+Change in drift of the finished file, against the plan made from the full weights at the same bits a weight. Lower is better. All files here were made from the full weights, with llama.cpp's ordinary rounding.
+
+| Start for the tests | Qwen3 0.6B, 2.5 bits | 3.06 bits | 3.7 bits | Granite 1B, 2.5 bits | 3.06 bits | 3.7 bits | Average |
+|---|---|---|---|---|---|---|---|
+| Full weights: the drift itself | 1.263 | 0.561 | 0.217 | 0.453 | 0.209 | 0.075 | |
+| Q8_0 | +0.3% | -0.1% | -0.7% | -0.5% | +1.7% | -0.3% | +0.1% |
+| Q6_K | +2.7% | -1.8% | +0.1% | -0.4% | -0.6% | -1.1% | -0.2% |
+| Q5_K_M | -2.2% | +0.3% | +1.0% | -0.2% | +1.0% | -1.3% | -0.2% |
+| MXFP4, small parts at Q8_0 | +1.9% | +3.0% | -1.4% | +0.9% | -0.4% | +1.9% | +1.0% |
+| MXFP4, every matrix | +1.5% | -2.4% | +0.1% | | | | |
+| *Full weights, priced on other pages* | +2.5% | -0.8% | -1.0% | +0.9% | -2.2% | -0.8% | -0.2% |
+| *No tests* | +38% | +1.5% | +17% | +18% | +9% | +14% | |
+
+Each file was read on 72 pieces of six kinds of text that no price had seen. The middle 95% of 4,000 redraws of the pieces is 1 to 2 points either side of most numbers. The second row from the bottom shows what the luck of the pages does to a plan from the full weights: as much as most squeezed starts do. "No tests" gives
+the matrices one size that fits, on Granite with the small parts at Q5_K.
+
+- **Plan from Q5 or better.** The three K and Q8 starts can't be told apart, or from the full weights, so the smallest will do. MXFP4 works too, less steadily: one of its plans was clearly worse, Qwen3 at 3.06 bits.
+- **Make the file from the full weights all the same.** The 3.06-bit plans, made from the start file itself, drift 1 to 5% more from Q6 and Q5 and 32 to 51% more from MXFP4. Making a file reads the full weights a piece at a time, so they don't have to fit.
+- **A start can't say what a size as fine as its own costs.** Moving a Q5 part to Q8 changes next to nothing, though Q5 isn't free. So the scores of such sizes are not used: they are the last coarser size's score, times how much finer the size rounds random numbers. All numbers above are made that way. Taking the scores as measured came
+  out up to 3 points worse and up to 1 better, inside the noise.
+
+**In the program** since then: `part_sweep.py arms --squeezed-start`, with the squeezed file as `--ref`. Every part is still tested at every size. The start stays in its file on the drive, and the system keeps in memory what fits. A tested part gets a place of its own in the tested type itself, so the engine multiplies it as it would in a finished file. On a
+tiny model with experts, all parts put in place that way score exactly what the finished file of the same types scores in the same reader, and within 1% of what `llama-perplexity` finds for it. On a software graphics card (llvmpipe, through Vulkan) the two match each other as well, also when the whole model stays in main memory and only the multiplying is done on the card.
+
+The two readers against each other, on 54 tests of Granite from its Q5_K_M file with the experts' picks held: the program's scores and those of the script behind the table are within 7% of each other on 52, most within 3%, and in the same order. On the other two, moves to Q5_K and Q8_0, both say next to nothing (0.000002).
+
+**The engine's own rounding gets in the way.** Those 54 were read in 32-bit arithmetic. From the real Q5 file on a processor, every test came out about 0.006 higher, because the engine rounds what it multiplies a squeezed weight with to 8 bits, and any change at all makes that fall differently in every layer behind it. That is more than most of the parts we tested cost at 4 bits. NVIDIA
+cards do the same through CUDA, going by llama.cpp's source, but round smaller groups. A part's own test at its finest size shows this error and nothing else, so the program now takes it off that part's other scores:
+
+| 13 tests of layer 7 and the word embeddings | Score against exact arithmetic, middle | Middle 80% |
+|---|---|---|
+| From the Q5 file, on a processor | 5.0 times | 2.0 to 24 times |
+| The same, less the part's score at its finest size | 1.3 times | 1.2 to 2.1 times |
+| Every other part in 32 bits, only the tested one in its own type | 1.01 times | 1.00 to 1.09 times |
+
+The smallest scores stay the least sure. Through Vulkan the engine can multiply without that rounding, and the program switches it off there. What stayed was rounding to 16 bits: on a tiny copy of Dory2 on a software card it left about 0.0007 under every score. The program has Vulkan use 32 bits now, and there the error is 0.00002 or less. A real card, an RTX 3060, still added about 0.0004: its cooperative matrices add up in 16 bits whatever that switch says. The program switches those off as well now. On that card, one matrix of Dory2 moved from Q5_K to Q8_0 then scored 0.000002, as much as its rounding error says, and four other tests came out within 10% of the same tests on a processor.
+
+**With the experts' picks held.** The tests behind the first table let the model pick its experts afresh, and the program holds the start's picks. So Granite from Q5_K_M was priced and planned once more that way, all 274 tests. Against the same plans from the full weights its files drift 0.6% less at 2.5 bits (3.0% less to 1.8% more), 5.0% less at 3.06 (7.0 to 2.9% less) and 1.7% less at 3.7 (4.0% less to 0.7% more). So this is level too, or a little better. We haven't priced the full weights with held picks on these pages, so we can't say yet if the holding is what helped.
+
+**What this doesn't show.** Two small models, and a shorter recipe than the program's: two layers tested at 8 sizes, the others at one. Our own rounding was left out, and this is drift, not jobs. Nothing above 3.7 bits was tried. A large model, and a real graphics card, are unproven in our lab, as we have yet to test. `make` doesn't offer the squeezed start yet; the
+script does. Scores and plans: [`runs/plan-method`](../runs/plan-method), the `squeezed-start-` files.
+
+## 58. Dory2.0 planned at home
+
+*28 to 29 December 2026.* [Study 53](#53-dory20-every-part-tested-at-every-size) planned Dory2.0 4B from 12,632 tests on a rented card, for about $24. How close does an evening on a laptop come? The laptop's card has 6 GB and can't hold the full weights, so the tests started from another maker's Q5_K_M file
+([study 57](#57-planning-from-a-squeezed-start)). Not from ours, whose layout came out of the paid tests. How the plans would be made and judged was written down before any score.
+
+- **The tests:** 1,032 on an RTX 3060 under Windows, through Vulkan, in 3.2 hours. 240 matrices alone, and the 228 small ones around the loop in 18 groups, each at IQ3_XXS, Q2_K, Q4_K and Q8_0. Six pieces of 384 words, one a kind of text. The paid test had up to 27 types a matrix and six pieces a kind.
+- **The other types** lie on a line between the tested ones, by how much each rounds the matrix. Types as fine as Q5 follow the rule of study 57. The same picker then spent the same bytes.
+- **The judging:** every plan made from the full weights with llama.cpp's ordinary rounding, on 24 fresh pieces of 1,024 words, four a kind.
+
+Drift against the plan from the paid test, at the same bytes. Lower is better. The range is the middle 95% of 4,000 redraws of the pieces.
+
+| Size | Paid test: the drift itself | At home, from the Q5 file | The same 1,032 tests from the full weights | No tests: rounding error times size |
+|---|---|---|---|---|
+| 1.53 GB | 0.132 | +39% (34 to 45) | | +195% |
+| 1.65 GB | 0.094 | +24% (21 to 27) | | +231% |
+| 1.83 GB | 0.061 | +16% (10 to 24) | +11% (6 to 16) | +289% |
+| 2.05 GB | 0.033 | +21% (17 to 25) | +14% (10 to 18) | +395% |
+| 2.40 GB | 0.013 | +20% (16 to 24) | +16% (12 to 21) | +801% |
+| 2.69 GB | 0.007 | +8% (4 to 11) | | +1,358% |
+
+- **Not as good as the paid plans.** We had set 3% as the limit for that, and no size reaches it. Going by rounding error alone is far worse, so the evening of tests does most of the work.
+- **Most of the gap is the short recipe,** two thirds to four fifths of it. The fourth column is the paid test's own scores, cut down to the same matrices, types and pieces of text (its tool-call piece was twice as long). The Q5 start costs the rest. On the two small models of study 57 it cost nothing.
+- **Against other makers' files,** by way of study 53's scores on other pages: at 1.8, 2.05 and 2.4 GB the home plans would drift less than every file of that size we scored there but Xylolabs' and our own. That is a calculation, not a reading.
+- **16-bit arithmetic spoils such tests.** On the first try the card added up in 16 bits, which put 0.0003 to 0.0007 under every score. Half of the tests at IQ3_XXS cost less than that. In 32 bits, a matrix moved from Q5_K to Q8_0 scores 0.000002, as its rounding error says it should. The paid test ran in 16 bits too. Going by its
+  Q8_0 tests that put about 0.00005 under its scores, and its plans take that off.
+
+**What this doesn't show.** One model without experts, one card, ordinary rounding, drift and not jobs. The tests ran on a laptop with other programs open. A second round of tests from inside the plan ([study 56](#56-a-second-round-of-tests-from-inside-the-plan)) might close part of the gap: unproven in our lab, as we have yet to test. Tests, plans and scores: [`runs/plan-method`](../runs/plan-method), the `squeezed-start-dory2` files.
 
 ## Tried, with no result
 

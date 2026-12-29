@@ -224,7 +224,7 @@ Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-
 | Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience. The tests keep over 1 GB of odds a text in main memory; when there is no room for all seven, they are read in rounds. Scoring a finished file on long chats takes up to about 5 GB more |
 | Disk | about 9 times the model's size, and 30 GB for the programs and the tests |
 | Model | the original weights, not a GGUF. Both llama.cpp and `transformers` have to support the model |
-| System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: testing the parts needs g++ |
+| System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: the part tests run on Windows by themselves now, the whole program hasn't been tried there |
 
 </details>
 
@@ -268,7 +268,7 @@ Yes. Everything our published files were made with is here:
 - **[Repeat it](docs/reproduce.md)**: run the method on a small model, look up the types in every published file, and see what we got when we made one of them twice (65 minutes on one 80 GB card, $2.27, the same scores).
 - **[Read it](docs/method-to-code.md)**: each step of the method, and the function that does it.
 - **[See the runs](runs/README.md)**: the script, versions and raw scores behind each published file.
-- **[See all 52 studies](docs/studies.md)**: what worked, what tied and what failed.
+- **[See all 53 studies](docs/studies.md)**: what worked, what tied and what failed.
 
 One part can't be repeated. Some of the text behind our estimate of which parts matter is private, so you can use those numbers but not calculate them again.
 [Here is what that means](docs/reproduce.md#what-you-cant-repeat-and-why).

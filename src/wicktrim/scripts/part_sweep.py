@@ -2,13 +2,14 @@
 """Squeeze every part of the model alone, at every size it can be written in, and measure what that does to its answers.
 
     part_sweep.py build  --llama LLAMA_CPP_SOURCE --bin BUILD/bin --out part_sweep
-    part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --config HF_DIR/config.json [--eye EYE.gguf --eye-imatrix EYE-IM.gguf] [--also IQ1_M]
+    part_sweep.py arms   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --config HF_DIR/config.json [--eye EYE.gguf --eye-imatrix EYE-IM.gguf] [--also IQ1_M] [--squeezed-start]
     part_read.py or part_sweep --ref REF.gguf --arms SWEEP/arms.tsv --out SWEEP/sweep.tsv --imatrix IM.gguf --words wiki=.. --words code=.. ...
     part_sweep.py count  --ref REF.gguf --imatrix IM.gguf --dir SWEEP           what is tested and what is missing, from the files
     part_sweep.py prices --ref REF.gguf --imatrix IM.gguf --dir SWEEP --out prices.tsv
     part_sweep.py mixes  --dir SWEEP --ref REF.gguf --mix NAME=types.lines ...      then part_sweep again with SWEEP/mixes.tsv and mixes-scores.tsv
     part_sweep.py check  --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --mix NAME=types.lines ...
     part_sweep.py choose --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv [...] --mix PLAN=types.lines [...]     which plan's whole model bears out what it was foretold
+    part_sweep.py near   --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --lines plan.lines        a second round of tests, from inside that plan
     part_sweep.py agree  --dir SWEEP                                            the two readers on the same tests
     part_sweep.py require --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv        right before a plan is made
     part_sweep.py cover  --ref REF.gguf --imatrix IM.gguf --dir SWEEP --prices prices.tsv --lines types.lines
@@ -31,9 +32,17 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
    times too high or too low against the last, there is a second table with that put right, and both get a plan. Past 2 times it stops.
  - `choose` reads the whole model as each plan would make it, all matrices squeezed at once, and keeps the plan that costs least there. If that is more
    than 1.5 times what was foretold, on any text, there is no plan.
+ - --squeezed-start: --ref is a finished file (Q8_0, Q6_K, Q5_K_M ...) because the full weights don't fit in this computer. The parts are squeezed from it and
+   scored against it, and the plan is then used to make the file from the full weights, somewhere else or a piece at a time: a file made from the start itself
+   came out 1 to 5% worse from Q6_K or Q5_K_M and 32 to 55% worse from MXFP4. Such a start can't show what a size as fine as its own costs, it looks free. So
+   those tests are read like the others, but not believed: the price is that of the last coarser size, times how much smaller plain rounding makes the error
+   (ROUGH). They do show what the engine's own rounding adds to every test of that part, and that comes off. On Qwen3 0.6B and Granite 3.1 1B, at 2.5 to 3.7 bits, plans made this way were level with those from the full weights (docs/studies.md).
+ - `near` is a second round of tests, on top of the first and never instead of it. In a hard-squeezed model errors work on each other, and a part tested
+   alone can't show that. So parts are tested again from inside the chosen plan: everything squeezed as planned, and one part moved up to two sizes
+   up or down. Only parts for which another size nearly won are tested again. `in_place` puts the two rounds together.
 """
 
-import argparse, hashlib, json, math, os, re, subprocess, sys
+import argparse, glob, hashlib, json, math, os, re, shutil, subprocess, sys
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,6 +53,11 @@ TYPES = "Q1_0 IQ1_S TQ1_0 IQ1_M IQ2_XXS TQ2_0 Q2_0 IQ2_XS IQ2_S Q2_K IQ3_XXS IQ3
 BLOCK = {
     "F32": (1, 4), "F16": (1, 2), "BF16": (1, 2), "Q8_0": (32, 34), "Q5_0": (32, 22), "Q5_1": (32, 24), "Q4_0": (32, 18), "Q4_1": (32, 20), "IQ4_NL": (32, 18), "MXFP4": (32, 17), "Q2_0": (64, 18), "Q6_K": (256, 210), "Q5_K": (256, 176), "Q4_K": (256, 144), "Q3_K": (256, 110), "Q2_K": (256, 84), "IQ4_XS": (256, 136), "IQ3_S": (256, 110), "IQ3_XXS": (256, 98), "IQ2_S": (256, 82), "IQ2_XS": (256, 74), "IQ2_XXS": (256, 66), "IQ1_M": (256, 56), "IQ1_S": (256, 50), "TQ1_0": (256, 54), "TQ2_0": (256, 66), "Q1_0": (128, 18), "NVFP4": (64, 36), "F8_E4M3": (1, 1), "PTQ1_0": (128, 28),
 }  # fmt: skip
+# plain rounding error, as a share of what is there: random numbers, squeezed once with uneven importance. Only used for a squeezed start (finer)
+ROUGH = {
+    "TQ1_0": 0.652, "TQ2_0": 0.652, "PTQ1_0": 0.589, "Q2_0": 0.515, "Q1_0": 0.36, "IQ1_S": 0.214, "IQ1_M": 0.176, "IQ2_XXS": 0.102, "IQ2_XS": 0.0772, "Q2_K": 0.0642, "IQ2_S": 0.056, "IQ3_XXS": 0.0278, "Q3_K": 0.0195, "IQ3_S": 0.0164, "MXFP4": 0.0132, "NVFP4": 0.00907, "Q4_0": 0.00635, "IQ4_XS": 0.00543, "IQ4_NL": 0.00533, "Q4_K": 0.00464, "Q4_1": 0.00452, "Q5_0": 0.00156, "Q5_K": 0.00118, "Q5_1": 0.00106, "F8_E4M3": 0.000702, "Q6_K": 0.000282, "Q8_0": 2.86e-05,
+}  # fmt: skip
+FULL = ("F32", "F16", "BF16")
 NEEDS_IM = ("IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS")  # llama-quantize refuses these without importance data
 START = "start"  # the mix with every part at its biggest size. A model with experts needs it
 TWICE = 0.5  # whole plans at under this share of the sum of their parts: something that is there once was counted in every part. Not a setting
@@ -51,6 +65,10 @@ TILT = 2.0  # how far the two halves of the layers may be priced apart and still
 TEXTS = ("wiki", "code", "medicine", "science", "math", "tools", "long")  # every test is read on all of them, or it does not count. More can be asked for, never fewer
 PICTURES = "pictures"  # and on this one, if the model can see
 OFF = 1.5  # how far the summed prices may be from real plans. Not a setting
+STEPS = 2  # the second round: how many sizes up and down a part is moved
+HALF = 0.5  # how much of what the second round says differently goes into a price
+ASIS = "as planned"  # the plan itself, read by the same reader as its moves
+NEARLY = 0.2  # and only if one of those costs under this share of its price more than the size in the plan
 # what llama-quantize leaves at full size whatever it is asked (src/llama-quant.cpp, tensor_allows_quantization)
 KEPT = re.compile(r"_norm\.weight$|ffn_gate_inp\.weight$|ffn_gate_tid2eid|engram_gate\.weight$|altup|laurel|per_layer_model_proj|ssm_conv1d|shortconv\.conv|position_embd|token_types|conv2d_spatial|conv_dw|indexer\.k_proj")
 SIGHT = ("vision_config", "vision_tower", "visual", "vision_model", "mm_vision_tower", "img_processor")  # a config with one of these is of a model that can see
@@ -125,14 +143,14 @@ def read_lines(path):
 # --- what to measure ----------------------------------------------------------------------------------------------------
 
 
-def lay_out(T, types, have):
+def lay_out(T, types, have, squeezed=False):
     """T: tensors(). have: tensors with importance data. -> ({test: (tensor, TYPE)}, {tensor that is never squeezed: reason}, {tensor: why some sizes can't be written})"""
     tests, full, less = {}, {}, {}
     for n, (w, r, d, ty) in T.items():
         if ty.startswith("I") and ty[1:].isdigit():
             full[n] = "whole numbers, not weights"
-        elif ty not in ("F32", "F16", "BF16"):
-            stop(f"{n} holds {ty}. The sweep wants the model in full numbers")
+        elif ty not in FULL and not squeezed:
+            stop(f"{n} holds {ty}. The sweep wants the model in full numbers (or --squeezed-start, if those don't fit in this computer)")
         elif d < 2:
             full[n] = "one row of numbers"
         elif KEPT.search(n):
@@ -191,7 +209,7 @@ def layout_of(a):
         if not (seen := important(told.get("eye_imatrix"))):
             stop("there is no importance data for the picture reader (part_sweep --eye-sums makes it)")
         have |= seen
-    return (T := all_tensors(a.ref, a.dir)), *lay_out(T, list(dict.fromkeys(TYPES.split() + told.get("also", []))), have)
+    return (T := all_tensors(a.ref, a.dir)), *lay_out(T, list(dict.fromkeys(TYPES.split() + told.get("also", []))), have, told.get("squeezed", False))
 
 
 def cmd_arms(a):
@@ -200,8 +218,13 @@ def cmd_arms(a):
         stop(f"--also: {odd[0]} is no size to squeeze to")
     if sees(a.config) != bool(a.eye):
         stop("this model can see: its picture reader has to be tested too (--eye, from convert_hf_to_gguf.py --mmproj)" if not a.eye else "--eye: this model's config names no part that looks at pictures")
+    held = {n: t for n, (_, _, _, t) in tensors(a.ref).items() if t in BLOCK and t not in FULL}
+    if bool(held) != a.squeezed_start:
+        stop(f"{a.ref} is a squeezed file ({next(iter(held))} holds {next(iter(held.values()))}). If the full weights don't fit in this computer, say --squeezed-start" if held else f"--squeezed-start: {a.ref} holds full numbers")
+    if held and a.eye:
+        stop("a model that can see is tested from its full weights only")
     os.makedirs(os.path.join(a.dir, "cache"), exist_ok=True)
-    told = {"also": also, "texts": sorted({*TEXTS, *a.texts, *([PICTURES] if a.eye else [])}), **({"eye": os.path.abspath(a.eye), "eye_imatrix": a.eye_imatrix and os.path.abspath(a.eye_imatrix)} if a.eye else {})}
+    told = {"also": also, **({"squeezed": True} if held else {}), "texts": sorted({*TEXTS, *a.texts, *([PICTURES] if a.eye else [])}), **({"eye": os.path.abspath(a.eye), "eye_imatrix": a.eye_imatrix and os.path.abspath(a.eye_imatrix)} if a.eye else {})}
     json.dump(told, open(os.path.join(a.dir, "sweep.json"), "w"))
     T, tests, full, _ = layout_of(a)
     # in a mixed order, always the same: the first tests then stand for all of them, and the "min left" can be believed early
@@ -316,6 +339,37 @@ def counted(T, tests, full, less, S, texts, unread=()):
     return out, gone, full
 
 
+def finer(T, tests, S):
+    """the scores of a sweep from a squeezed start, put right in two ways. -> (scores, how many tests of sizes that it can't show)
+
+    Where a size rounds as finely as the start's own or finer, next to nothing changes, and that is not what the size costs from full weights. And engines round
+    what they multiply a squeezed weight with to 8 bits: any change at all makes that fall differently in every layer behind it, on Granite 1B 0.006 a test, more
+    than most parts cost at 4 bits. The part's own score at its finest size is that and nothing else, so it comes off the others."""
+    out, noise, many, by = defaultdict(dict, S), S.get("(again)", {}), 0, defaultdict(dict)
+    for k, (n, t) in tests.items():
+        by[n][t] = k
+    for n, L in by.items():
+        if (own := T[n][3]) in FULL:
+            continue
+        if lost := [t for t in (own, *L) if t not in ROUGH]:
+            stop(f"{n}: nothing is known about how finely {lost[0]} rounds, which a squeezed start needs")
+        seen = [t for t in L if ROUGH[t] > 1.02 * ROUGH[own]]
+        if not seen:
+            stop(f"{n} holds {own} in the start, and no size is coarser: start from a finer file")
+        last, best = min(seen, key=ROUGH.get), min(L, key=ROUGH.get)
+        floor = S[L[best]] if best not in seen else noise
+        for t in L:
+            of = t if t in seen else last
+            out[L[t]] = {x: (noise.get(x, (0, 0))[0] + v * ROUGH[t] / ROUGH[of], S[L[t]][x][1]) for x, v in above(S[L[of]], floor).items()}
+            many += t not in seen
+    return out, many
+
+
+def believed(a, tests, S):
+    """the scores, put right if the sweep's start was squeezed. -> (scores, how many)"""
+    return finer(tensors(a.ref), tests, S) if asked(a.dir).get("squeezed") else (S, 0)
+
+
 def complete(a):
     """count, or stop -> (T, {test: (tensor, TYPE)}, {tensor kept: reason}, scores)"""
     T, tests, full, less = layout_of(a)
@@ -327,7 +381,12 @@ def complete(a):
     if gone or not tests:
         stop("Nothing may be planned or rounded until every part was tested at every size")
     say("RESULT: every part was tested alone at every size")
-    return T, {k: v for k, v in tests.items() if v[0] not in full}, full, S
+    tests = {k: v for k, v in tests.items() if v[0] not in full}
+    S, many = believed(a, tests, S)
+    if asked(a.dir).get("squeezed"):
+        say(f"The start is squeezed: {many:,} of these tests are of sizes as fine as its own or finer. It can't show what those cost, so their prices are worked out from the last coarser size")
+        T = {n: (w, r, d, "BF16" if n in full and ty not in FULL and ty in BLOCK else ty) for n, (w, r, d, ty) in T.items()}   # what isn't planned stays full in the finished file
+    return T, tests, full, S
 
 
 def cmd_count(a):
@@ -397,7 +456,7 @@ def halved(a, tests):
         for i in (0, 1):
             out[i][f[0]][f[1]] = (sum(v[i::2]) * len(v) / len(v[i::2]), 0.0)
     out = tuple(sighted(a, tests, x) for x in out)
-    return out if all(set(x.get(k, ())) >= wanted(a) for k in tests for x in out) else None
+    return tuple(believed(a, tests, x)[0] for x in out) if all(set(x.get(k, ())) >= wanted(a) for k in tests for x in out) else None
 
 
 # --- do they add up? ----------------------------------------------------------------------------------------------------
@@ -489,7 +548,7 @@ def cmd_check(a):
     say(f"part sweep: summed prices against real mixed plans (common factor {f:.2f})")
     for n, p, r, x in rows:
         say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
-    tables, factors, halves, second = [sha(a.prices)], [f], None, a.prices + ".righted"
+    tables, factors, halves, second, doubts = [sha(a.prices)], [f], None, a.prices + ".righted", []
     if os.path.exists(second):
         os.remove(second)
     why += why0
@@ -505,22 +564,28 @@ def cmd_check(a):
         for n, p, r, x in rows:
             say(f"  {n}: foretold {p:.5f}, measured {r:.5f}, {x:.2f} times")
         why = why2
-        if not why:
+        if not why or a.small and halves:
             T, tests, full, S1 = complete(a)
             with open(second, "w", encoding="utf-8") as o:
                 o.writelines(table_of(T, tests, full, S1, halves))
             tables.append(sha(second)), factors.append(f2)
             say(f"part sweep: two plans will be made, from both tables, and the whole model decides ({os.path.basename(second)})")
-    json.dump({"factors": factors, "rows": rows, "why": why, "once": once, "prices": tables, "halves": halves, "tilt": tilt, "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
+    if a.small and why:
+        # the mixes are up to 30% smaller than the file that is wanted, and under 3 bits those are close to broken. What counts there is the plan's own whole model
+        why, doubts = [], why
+        say("part sweep: at this size errors work on each other, and the parts don't add up:", *["\n  " + w for w in doubts], "\nSo a plan is only taken if its whole model is closer than every file that it has to beat")
+    json.dump({"factors": factors, "rows": rows, "why": why, "doubts": doubts, "once": once, "prices": tables, "halves": halves, "tilt": tilt, "far": max(foretold(P, x) for x in L.values())}, open(os.path.join(a.dir, "check.json"), "w"), indent=1)
     if why:
         stop("The parts don't add up to what real plans score, so no plan from these prices:", *["\n  " + w for w in why])
-    say("part sweep: the parts add up")
+    if not doubts:
+        say("part sweep: the parts add up")
 
 
 def by_text(a, P):
     """{text: {tensor: {TYPE: price}}}: what each text says by itself"""
     S = read_scores(os.path.join(a.dir, "sweep.tsv"))
-    S = sighted(a, {f"one|{n}|{k}": (n, k) for n, o in P.items() for k in o}, S)
+    S = sighted(a, tests := {f"one|{n}|{k}": (n, k) for n, o in P.items() for k in o}, S)
+    S, _ = believed(a, tests, S)
     noise = S.get("(again)", {})
     out = {t: {n: {k: above(S[f"one|{n}|{k}"], noise)[t] for k in o} for n, o in P.items()} for t in a.weights}
     return {t: righted(x, a.halves) for t, x in out.items()} if a.halves else out
@@ -536,6 +601,14 @@ def level(P, L, real):
         return None
     x, y = (real["front"] * d - b * real["back"]) / det, (a * real["back"] - c * real["front"]) / det
     return (x, y) if x > 0 and y > 0 else None
+
+
+def rivals_cost(a):
+    """{name: what the layout of each file to beat costs as a whole model, on the words the parts were tested on}"""
+    p = os.path.join(a.dir, "rivals-scores.tsv")
+    S = read_scores(p) if os.path.exists(p) else {}
+    noise = S.pop("(again)", {})
+    return {n: cost(s, noise, a.weights) for n, s in S.items() if set(s) == set(a.weights)}
 
 
 def cmd_choose(a):
@@ -554,16 +627,137 @@ def cmd_choose(a):
             p = foretold(P if one is None else one, x) * d["factors"][d["prices"].index(sha(a.prices))] + (d["once"] if one is None else 0)
             if one is None or not d["once"]:
                 say(f"part sweep: {n}, {t}: foretold {p:.5f}, the whole model measures {m:.5f}, {m / p:.2f} times")
-                if m > OFF * p:
+                if m > OFF * p and not d.get("doubts"):
                     why.append(f"{n} was foretold {p:.4f} on {t}, and its whole model measures {m:.4f}")
+        if d.get("doubts"):   # its forecast is worth little, so the files it has to beat are the measure
+            their = rivals_cost(a)
+            why += [f"{n} measures {real:.4f} as a whole model, and {r} only {v:.4f}" for r, v in their.items() if v <= real]
+            if not their:
+                why.append(f"{n} can't be trusted by its forecast, and there is no file of its size to hold it against")
         said += why
         if not why and (best is None or real < best[1]):
             best = (n, real, a.prices)
     with open(os.path.join(a.dir, "chosen.json"), "w", encoding="utf-8") as f:
         json.dump({"plan": best and best[0], "prices": best and best[2], "why": said}, f)
     if not best:
-        stop("The plan's whole model does not bear out what its parts foretold:", *["\n  " + w for w in said])
+        stop("The plan's whole model does not beat the files of its size:" if d.get("doubts") else "The plan's whole model does not bear out what its parts foretold:", *["\n  " + w for w in said])
     say(f"part sweep: {best[0]} is taken")
+
+
+# --- a second round of tests, from inside the plan -------------------------------------------------------------------------
+
+
+def read_pieces(path):
+    """{arm: {text: [what each piece adds to the mean]}}"""
+    out = defaultdict(dict)
+    if os.path.exists(path):
+        for l in open(path, encoding="utf-8"):
+            f = l.rstrip("\n").split("\t")
+            out[f[0]][f[1]] = [float(x) for x in f[2].split()]
+    return out
+
+
+def byte_price(P, L, size):
+    """what a byte is worth in this plan: the price at which its choices come closest to being each part's best"""
+    seen = []
+    for n, o in P.items():
+        for t, v in o.items():
+            more = size[n, t] - size[n, L[n]]
+            if more and (o[L[n]] - v) / more > 0:
+                seen.append((o[L[n]] - v) / more)
+    if not seen:
+        return 0.0
+    regret = lambda c: sum(o[L[n]] + c * size[n, L[n]] - min(v + c * size[n, t] for t, v in o.items()) for n, o in P.items())
+    lo, hi = math.log(min(seen)), math.log(max(seen))
+    grid = [math.exp(lo + (hi - lo) * i / 400) for i in range(401)]
+    return min(grid, key=regret)
+
+
+def in_doubt(P, L, size):
+    """{tensor: [TYPE]}: the sizes to try again, up to STEPS up and down, for every part where one of them nearly won"""
+    c, out = byte_price(P, L, size), {}
+    for n, o in P.items():
+        ladder = []   # by size, without those that a smaller one beats
+        for t in sorted(o, key=lambda t: (size[n, t], o[t])):
+            if t == L[n] or not ladder or o[t] < o[ladder[-1]]:
+                ladder.append(t)
+        k = ladder.index(L[n])
+        steps = ladder[max(0, k - STEPS) : k] + ladder[k + 1 : k + 1 + STEPS]
+        if any(o[t] + c * size[n, t] - o[L[n]] - c * size[n, L[n]] < NEARLY * max(o[t], o[L[n]]) for t in steps):
+            out[n] = steps
+    return out
+
+
+def cmd_near(a):
+    T, P, full, _ = checked(a)
+    L = read_lines(a.lines)
+    size = {(n, t): nbytes(T[n][0], T[n][1], t) for n, o in P.items() for t in o}
+    again, whole = in_doubt(P, L, size), {n: t for n, t in L.items() if t not in ("F32", "BF16", "F16")}
+    arms = [(ASIS, whole)][: len(again)] + [(f"near|{n}|{t}", {**whole, n: t}) for n, types in again.items() for t in types]
+    arms = "".join(f"{k}\t{m}\t@{u}\n" for k, x in arms for m, u in x.items())
+    to = os.path.join(a.dir, "near.tsv")
+    if not os.path.exists(to) or open(to, encoding="utf-8").read() != arms:
+        for f in ("near-scores.tsv", "near-scores.tsv.pieces"):   # those belong to another plan
+            if os.path.exists(p := os.path.join(a.dir, f)):
+                os.remove(p)
+    with open(to, "w", encoding="utf-8") as f:
+        f.write(arms)
+    say(f"part sweep: a second round from inside {os.path.basename(a.lines)}: {len(again)} of {len(P)} parts, {sum(map(len, again.values()))} tests")
+
+
+def spread(v):
+    """the noise, squared, of a sum of pieces. v: {text: [what each piece adds]}"""
+    s = 0.0
+    for x in v.values():
+        if (m := len(x)) > 1:
+            mean = sum(x) / m
+            s += m / (m - 1) * sum((y - mean) ** 2 for y in x)
+    return s
+
+
+def in_place(price, alone, inside):
+    """how much more or less any change costs inside the plan. alone, inside: {(tensor, TYPE): {text: [pieces]}}, what moving a part there from its size in the plan
+    adds, in the full model and inside the plan. price: {(tensor, TYPE): the larger of the prices of the two sizes}
+
+    It is the same for all parts, so it moves no choice. Where the two rounds still differ, half of the difference goes into the price: each part was moved while all
+    others stood still, and in the new plan many move at once. Until 29 December 2026 only what the pieces of text agreed on was believed. A test written down first
+    ended that: without it plans under 3 bits drifted 0.5 and 1.1% less (docs/studies.md, 56). Above 3 bits it did help, but there is no second round there."""
+    x, y = ({k: sum(map(sum, v.values())) for k, v in d.items()} for d in (alone, inside))
+    w = {k: 1 / (spread(v) + (0.3 * price[k]) ** 2) for k, v in inside.items()}
+    den = sum(w[k] * x[k] ** 2 for k in w)
+    scale = sum(w[k] * x[k] * y[k] for k in w) / den if den > 0 else 0.0
+    return scale if scale > 0 else None
+
+
+def second_round(a, P, B, lines, name):
+    """P: {tensor: {TYPE: price}}, B: by_text(). -> both, with what the second round (near-scores.tsv) says about the plan `name` (lines) worked in"""
+    one, two, plans = (read_pieces(os.path.join(a.dir, f + ".pieces")) for f in ("sweep.tsv", "near-scores.tsv", "plans-scores.tsv"))
+    L, W, first = read_lines(lines), {t: w / len(a.weights) for t, w in a.weights.items()}, front(P)
+    half = lambda n: a.halves[n not in first] if a.halves else 1.0
+    tests = [tuple(k.split("|")[1:]) for k in two if k.startswith("near|")]
+    if lost := [f"{n} at {t}" for n, t in tests if set(two[f"near|{n}|{t}"]) != set(W) or not {f"one|{n}|{t}", f"one|{n}|{L[n]}"} <= set(one)] or [ASIS] * (set(two[ASIS]) != set(W)):
+        stop(f"the second round is not complete, or the first has no scores by piece: {lost[0]}")
+    for t in W:   # the whole plan was read before, by llama.cpp. The second round may have had the other reader
+        if abs((x := sum(two[ASIS][t])) - (y := sum(plans[name][t]))) > 0.1 * max(x, y):
+            stop(f"the second round's reader makes {x:.6f} of the plan on {t}, and llama.cpp {y:.6f}")
+    less = lambda u, v, f=1.0: {t: [f * W[t] * (p - q) for p, q in zip(u.get(t, ()), v.get(t, ()))] for t in W}   # a picture reader's part has no score where there is no picture
+    alone = {(n, t): less(one[f"one|{n}|{t}"], one[f"one|{n}|{L[n]}"], half(n)) for n, t in tests}
+    inside = {(n, t): less(two[f"near|{n}|{t}"], two[ASIS]) for n, t in tests}
+    for k in tests:
+        alone[k] = {t: v or [0.0] * len(inside[k][t]) for t, v in alone[k].items()}
+    scale = in_place({(n, t): max(P[n][t], P[n][L[n]]) for n, t in tests}, alone, inside)
+    if scale is None:
+        say("part sweep: second round: its tests say the opposite of the first round's, so they change nothing")
+        return P, B
+    P, B = {n: dict(o) for n, o in P.items()}, {x: {n: dict(o) for n, o in p.items()} for x, p in B.items()}
+    for k in tests:
+        n, t = k
+        for x in W:
+            add = HALF * (sum(inside[k][x]) / scale - sum(alone[k][x]))
+            P[n][t] += add
+            B[x][n][t] += add / W[x]
+    say(f"part sweep: second round: {len(tests)} tests, a change costs {scale:.2f} times as much inside the plan")
+    return P, B
 
 
 def cmd_agree(a):
@@ -638,7 +832,34 @@ def cmd_cover(a):
     cover(a)
 
 
+def build_windows(a):
+    exe, work = os.path.abspath(a.out if a.out.lower().endswith(".exe") else a.out + ".exe"), os.path.abspath(a.out) + "-build"
+    has = [x for x in glob.glob(os.path.join(a.bin, "*.dll")) if re.match(r"(ggml|libomp).*\.dll$", os.path.basename(x), re.I)]
+    if not any(os.path.basename(x).lower() == "ggml-base.dll" for x in has):
+        sys.exit(f"part_sweep: {a.bin} has no ggml-base.dll. --bin is the folder of a finished llama.cpp of the same version, with its .dll files")
+    for cmd in (["cmake", "-S", os.path.join(HERE, "windows"), "-B", work, "-DLLAMA=" + os.path.abspath(a.llama).replace(os.sep, "/"), f"-DPICTURES={'ON' if a.pictures else 'OFF'}"],
+                ["cmake", "--build", work, "--config", "Release", "--target", "part_sweep", "--parallel"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+        except FileNotFoundError:
+            sys.exit("part_sweep: building on Windows needs CMake and Microsoft's C++ tools (Visual Studio Build Tools, \"Desktop development with C++\")")
+        if r.returncode:
+            sys.exit("part_sweep: it did not build:\n" + (r.stdout + r.stderr)[-2500:])
+    made = [x for x in glob.glob(os.path.join(work, "**", "part_sweep.exe"), recursive=True)]
+    os.makedirs(os.path.dirname(exe), exist_ok=True)
+    shutil.copyfile(made[0], exe)
+    for x in has:  # Windows looks for these beside the program
+        to = os.path.join(os.path.dirname(exe), os.path.basename(x))
+        if not os.path.exists(to):
+            try:
+                os.link(x, to)
+            except OSError:
+                shutil.copyfile(x, to)
+
+
 def cmd_build(a):
+    if sys.platform == "win32":
+        return build_windows(a)
     inc = [f"-I{os.path.join(a.llama, d)}" for d in ("include", "ggml/include", "src", "common")]
     cmd = ["g++", "-O3", "-fno-trapping-math", "-std=c++17", *inc, os.path.join(HERE, "part_sweep.cpp"), "-o", a.out, "-L" + a.bin, "-lllama", "-lggml", "-lggml-base", "-lpthread", "-Wl,-rpath," + os.path.abspath(a.bin)]
     if a.pictures:
@@ -651,14 +872,14 @@ def cmd_build(a):
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "rivals", "check", "choose", "agree", "require", "cover")}
+    P = {n: sub.add_parser(n) for n in ("build", "arms", "count", "prices", "mixes", "rivals", "check", "choose", "near", "agree", "require", "cover")}
     for n in P:
         if n != "build":
             P[n].add_argument("--ref", required=n != "agree")
             P[n].add_argument("--dir", required=True)
         if n not in ("build", "mixes", "agree"):
             P[n].add_argument("--imatrix", required=True)
-        if n in ("check", "choose", "require", "cover"):
+        if n in ("check", "choose", "near", "require", "cover"):
             P[n].add_argument("--prices", required=True, nargs="+" if n == "choose" else None)
         if n in ("mixes", "check", "choose"):
             P[n].add_argument("--mix", action="append", required=True)
@@ -668,12 +889,15 @@ def main():
     P["arms"].add_argument("--config", required=True, help="the model's own config.json: it says whether the model can see")
     P["arms"].add_argument("--eye", help="its picture reader in 16 bits (convert_hf_to_gguf.py --mmproj)")
     P["arms"].add_argument("--eye-imatrix", help="importance data for it (part_sweep --eye-sums)")
+    P["arms"].add_argument("--squeezed-start", action="store_true", help="--ref is a finished file, for a computer that the full weights don't fit in")
     P["arms"].add_argument("--also", default="", help="types to test besides the usual ones, e.g. NVFP4. None can be left out")
     P["arms"].add_argument("--texts", nargs="*", default=[], help="texts every test must be read on, besides wiki and code")
     P["prices"].add_argument("--out", required=True)
+    P["check"].add_argument("--small", action="store_true", help="a file under 3 bits a weight: where the parts don't add up, a plan has to beat every file of its size as a whole model instead")
     P["mixes"].add_argument("--arms", default="mixes.tsv", help="the list to write, in SWEEP")
     P["rivals"].add_argument("--rival", action="append", nargs="+", required=True, metavar="X", help="a name, the finished file, and its picture reader")
-    P["cover"].add_argument("--lines", required=True)
+    for n in ("near", "cover"):
+        P[n].add_argument("--lines", required=True)
     a = ap.parse_args()
     globals()["cmd_" + a.cmd](a)
 

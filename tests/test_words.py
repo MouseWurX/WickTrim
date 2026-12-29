@@ -104,6 +104,62 @@ def test_differences_in_16_bits_give_the_32_bit_answer():
     assert (whole - want).abs().max() > (m(x) - want).abs().max() * 5   # which 16 bits all the way would not
 
 
+def test_a_whole_plan_comes_down_to_what_was_moved():
+    import part_read as pr
+    plan = {"a": "Q4_K", "b": "Q2_K", "c": "BF16"}
+    whole = {n: t for n, t in plan.items() if t != "BF16"}
+    arm = lambda name, x: [[name, n, "@" + t] for n, t in x.items()]
+    arms = arm("as planned", whole) + arm("near|a|Q8_0", {**whole, "a": "Q8_0"}) + arm("near|c|Q6_K", {**whole, "c": "Q6_K"})
+    assert pr.moves(arms, plan) == [("as planned", None, None), ["near|a|Q8_0", "a", "@Q8_0"], ["near|c|Q6_K", "c", "@Q6_K"]]
+    for wrong in (arm("two moved", {"a": "Q8_0", "b": "Q8_0"}), arm("one missing", {"a": "Q4_K"})):
+        with pytest.raises(SystemExit, match="one matrix moved"):
+            pr.moves(wrong, plan)
+
+
+@pytest.mark.parametrize("small", [True, False])
+@pytest.mark.parametrize("tied", [True, False])
+def test_a_test_inside_a_plan_is_a_reading_of_that_whole_model(tmp_path, small, tied):
+    torch, tf = pytest.importorskip("torch"), pytest.importorskip("transformers")
+    import part_read as pr
+    torch.manual_seed(0)
+    torch.set_num_threads(1)   # tiny matrices: more threads only wait for each other
+    with torch.no_grad():
+        c = tf.LlamaConfig(vocab_size=60, hidden_size=32, intermediate_size=48, num_hidden_layers=3, num_attention_heads=2, num_key_value_heads=1, tie_word_embeddings=tied, attn_implementation="eager")
+        full = tf.LlamaForCausalLM(c).float().eval()
+        for p in full.parameters():
+            p.data = (6 * p.data if p.dim() > 1 else p.data).to(torch.bfloat16).float()
+        names = [n for n, p in full.named_parameters() if p.dim() > 1]
+        off = {n: p.data * 0.2 * torch.randn_like(p) for n, p in full.named_parameters() if n in names}
+        plan = {n: e.to(torch.bfloat16) for n, e in off.items() if n not in (names[1], names[5])}   # two matrices are at full size in this plan
+        words.save(str(tmp_path / "x.words"), torch.randint(0, 60, (3, 20)).numpy(), np.arange(60).reshape(3, 20) % 20 % 19 > 4)
+
+        def by_hand(put):
+            m = tf.LlamaForCausalLM(c).float().eval()
+            m.load_state_dict(full.state_dict())
+            for n, p in m.named_parameters():
+                if n in put:
+                    p.data = p.data + put[n].float()
+            x = pr.Text("x", str(tmp_path / "x.words"), "cpu")
+            p, q = (torch.log_softmax(y(input_ids=x.ids, use_cache=False).logits[x.count].double(), -1) for y in (full, m))
+            return float((p.exp() * (p - q)).sum(-1).mean())
+        want = {n: by_hand({**plan, n: 1.5 * off[n]}) for n in names}
+        asis = by_hand(plan)
+
+        m = tf.LlamaForCausalLM(c).float().eval()
+        m.load_state_dict(full.state_dict())
+        ids = {n: id(p) for n, p in m.named_parameters()}
+        R, x = pr.Reader(m, small, {ids[n] for n in names}), pr.Text("x", str(tmp_path / "x.words"), "cpu")
+        R.plan = {ids[n]: e for n, e in plan.items()}
+        x.full(R)
+        score = lambda: float(x.score(R)[0].mean())
+        assert score() == pytest.approx(asis, rel=1e-3) and asis > 0.01
+        for n in names[::-1]:
+            R.put(ids[n], 1.5 * off[n])
+            assert score() == pytest.approx(want[n], rel=2e-3)
+            R.put(ids[n], None)
+            assert score() == pytest.approx(asis, rel=1e-3)
+
+
 def test_a_long_text_is_read_in_full_where_differences_would_not_fit():
     torch = pytest.importorskip("torch")
     import part_read as pr
@@ -112,13 +168,15 @@ def test_a_long_text_is_read_in_full_where_differences_would_not_fit():
     lin.weight = torch.nn.Parameter(lin.weight.data.to(torch.bfloat16).float())
     w, e, x = lin.weight.data.clone(), 1e-3 * torch.randn(48, 64), torch.randn(4, 9, 64)
     m = pr.Matrix(lin, True)
-    R = type("R", (), {"users": {1: m}, "head": None})()
+    R = type("R", (), {"users": {1: m}, "head": None, "plan": {}})()
     need = 4 * 36 * (48 + 64)
     assert pr.Reader.room(R, 36, 2 * need) == (True, need) and m.small
     assert pr.Reader.room(R, 36, need) == (False, need) and not m.small
     assert torch.equal(m(x), torch.nn.functional.linear(x, w))      # in 32 bits, though the weight is kept in 16
     m.e = e
     assert torch.equal(m(x), torch.nn.functional.linear(x, w + e))
+    R.plan = {1: e}   # inside a plan its weights are kept too
+    assert pr.Reader.room(R, 36, 2 * need) == (False, need + 2 * 48 * 64)
 
 
 def test_texts_share_a_card_as_far_as_they_fit(monkeypatch):
@@ -197,7 +255,7 @@ def test_the_divergence_from_changes_alone_is_the_divergence():
     q = torch.log_softmax((h + d) @ W.T, -1)
     t = pr.Text.__new__(pr.Text)
     t.h, t.p, t.top, t.kept = h, [p.exp()], [p.argmax(-1)], {}
-    head = type("H", (), {"w": W, "e": None})
+    head = type("H", (), {"w": W, "now": lambda self: None})()
     kl, same = t.score(type("R", (), {"head": head, "read": lambda self, x: h + d})())
     assert torch.allclose(kl.float(), (p.exp() * (p - q)).sum(-1), rtol=1e-3) and same == int((p.argmax(-1) == q.argmax(-1)).sum())
 

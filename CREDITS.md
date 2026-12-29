@@ -59,6 +59,8 @@ Compression. Where our work overlaps with theirs, they published first. If we ha
 - **RCO** (Helcig and Alistarh, ISTA-DASLab; [arXiv 2605.00649](https://arxiv.org/abs/2605.00649),
   [IST-DASLab/RCO](https://github.com/IST-DASLab/RCO), Apache-2.0): picking a type for each weight under an exact size. Our
   picker is our own code and spends the bytes by drift.
+- **MoE-XBench** (Benazir et al.; [arXiv 2608.21693](https://arxiv.org/abs/2608.21693)): compression steps that look fine alone can do harm together. That is why
+  parts of a hard-squeezed plan are now tested again from inside it. The tests and the way they go into the prices are our own.
 - **NariQ** (Nari Labs; [arXiv 2611.26157](https://arxiv.org/abs/2611.26157)): types chosen per part on a model's own
   agent work, the idea our planner grew from.
 - **One budget for cuts and types**, where removing an expert is the 0-bit choice of the same plan. The ideas behind this were already out there. The budget
