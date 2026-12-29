@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 389" width="820" height="389" role="img" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<title>Meaning beat words, and the usual blend often lost ground. SciFact: Words 0.657, Meaning 0.863, Blend by rank 0.763; NFCorpus: Words 0.307, Meaning 0.354, Blend by rank 0.366; Reworded: Words 0.014, Meaning 0.967, Blend by rank 0.327</title>
+<rect width="820" height="389" rx="10" fill="#fff"/>
+<text x="22" y="32" font-size="17" text-anchor="start" fill="#16202e" font-weight="700">Meaning beat words, and the usual blend often lost ground</text>
+<text x="22" y="53" font-size="13" text-anchor="start" fill="#54606f" font-weight="400">nDCG@10, where 1 is perfect. Meaning is EmbeddingGemma 2.</text>
+<rect x="22" y="70" width="11" height="11" rx="2" fill="#7a3fd0"/>
+<text x="39" y="80" font-size="13" text-anchor="start" fill="#16202e" font-weight="400">Words</text>
+<rect x="97" y="70" width="11" height="11" rx="2" fill="#f47230"/>
+<text x="114" y="80" font-size="13" text-anchor="start" fill="#16202e" font-weight="400">Meaning</text>
+<rect x="186.4" y="70" width="11" height="11" rx="2" fill="#00b894"/>
+<text x="203.4" y="80" font-size="13" text-anchor="start" fill="#16202e" font-weight="400">Blend by rank</text>
+<line x1="190" y1="98" x2="190" y2="333" stroke="#d9e0ea" stroke-width="1" />
+<text x="190" y="350" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">0</text>
+<line x1="304" y1="98" x2="304" y2="333" stroke="#d9e0ea" stroke-width="1" />
+<text x="304" y="350" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">0.2</text>
+<line x1="418" y1="98" x2="418" y2="333" stroke="#d9e0ea" stroke-width="1" />
+<text x="418" y="350" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">0.4</text>
+<line x1="532" y1="98" x2="532" y2="333" stroke="#d9e0ea" stroke-width="1" />
+<text x="532" y="350" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">0.6</text>
+<line x1="646" y1="98" x2="646" y2="333" stroke="#d9e0ea" stroke-width="1" />
+<text x="646" y="350" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">0.8</text>
+<line x1="760" y1="98" x2="760" y2="333" stroke="#d9e0ea" stroke-width="1" />
+<text x="760" y="350" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">1</text>
+<text x="176" y="131.5" font-size="14" text-anchor="end" fill="#16202e" font-weight="600">SciFact</text>
+<text x="176" y="147.5" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">science claims</text>
+<path d="M190 104h370.5q4 0 4 4v9q0 4 -4 4h-370.5z" fill="#7a3fd0"/>
+<text x="571.5" y="117" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.657</text>
+<path d="M190 123h487.9q4 0 4 4v9q0 4 -4 4h-487.9z" fill="#f47230"/>
+<text x="688.9" y="136" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.863</text>
+<path d="M190 142h430.9q4 0 4 4v9q0 4 -4 4h-430.9z" fill="#00b894"/>
+<text x="631.9" y="155" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.763</text>
+<text x="176" y="210.5" font-size="14" text-anchor="end" fill="#16202e" font-weight="600">NFCorpus</text>
+<text x="176" y="226.5" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">health questions</text>
+<path d="M190 183h171q4 0 4 4v9q0 4 -4 4h-171z" fill="#7a3fd0"/>
+<text x="372" y="196" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.307</text>
+<path d="M190 202h197.8q4 0 4 4v9q0 4 -4 4h-197.8z" fill="#f47230"/>
+<text x="398.8" y="215" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.354</text>
+<path d="M190 221h204.6q4 0 4 4v9q0 4 -4 4h-204.6z" fill="#00b894"/>
+<text x="405.6" y="234" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.366</text>
+<text x="176" y="289.5" font-size="14" text-anchor="end" fill="#16202e" font-weight="600">Reworded</text>
+<text x="176" y="305.5" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">30 of our questions</text>
+<path d="M190 262h4q3.989999999999995 0 3.989999999999995 3.989999999999995v9.02000000000001q0 3.989999999999995 -3.989999999999995 3.989999999999995h-4z" fill="#7a3fd0"/>
+<text x="205" y="275" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.014</text>
+<path d="M190 281h547.2q4 0 4 4v9q0 4 -4 4h-547.2z" fill="#f47230"/>
+<text x="748.2" y="294" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.967</text>
+<path d="M190 300h182.4q4 0 4 4v9q0 4 -4 4h-182.4z" fill="#00b894"/>
+<text x="383.4" y="313" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">0.327</text>
+<line x1="190" y1="98" x2="190" y2="333" stroke="#54606f" stroke-width="1" />
+<text x="760" y="379" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">nDCG@10</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 332" width="820" height="332" role="img" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<title>Once the app looked by itself, the facts arrived. Version 1: The fact reached the model 55, The answer was right 50; Version 2: The fact reached the model 101, The answer was right 97; Version 3: The fact reached the model 113, The answer was right 109</title>
+<rect width="820" height="332" rx="10" fill="#fff"/>
+<text x="22" y="32" font-size="17" text-anchor="start" fill="#16202e" font-weight="700">Once the app looked by itself, the facts arrived</text>
+<text x="22" y="53" font-size="13" text-anchor="start" fill="#54606f" font-weight="400">126 runs that each need one fact. Qwen 4 35B at about 3 bits.</text>
+<rect x="22" y="70" width="11" height="11" rx="2" fill="#7a3fd0"/>
+<text x="39" y="80" font-size="13" text-anchor="start" fill="#16202e" font-weight="400">The fact reached the model</text>
+<rect x="248.2" y="70" width="11" height="11" rx="2" fill="#f47230"/>
+<text x="265.2" y="80" font-size="13" text-anchor="start" fill="#16202e" font-weight="400">The answer was right</text>
+<line x1="190" y1="98" x2="190" y2="276" stroke="#d9e0ea" stroke-width="1" />
+<text x="190" y="293" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">0</text>
+<line x1="303.1" y1="98" x2="303.1" y2="276" stroke="#d9e0ea" stroke-width="1" />
+<text x="303.1" y="293" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">25</text>
+<line x1="416.2" y1="98" x2="416.2" y2="276" stroke="#d9e0ea" stroke-width="1" />
+<text x="416.2" y="293" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">50</text>
+<line x1="529.3" y1="98" x2="529.3" y2="276" stroke="#d9e0ea" stroke-width="1" />
+<text x="529.3" y="293" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">75</text>
+<line x1="642.4" y1="98" x2="642.4" y2="276" stroke="#d9e0ea" stroke-width="1" />
+<text x="642.4" y="293" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">100</text>
+<line x1="760" y1="98" x2="760" y2="276" stroke="#d9e0ea" stroke-width="1" />
+<text x="760" y="293" font-size="12" text-anchor="middle" fill="#54606f" font-weight="400">126</text>
+<text x="176" y="122" font-size="14" text-anchor="end" fill="#16202e" font-weight="600">Version 1</text>
+<text x="176" y="138" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">model looks if it likes</text>
+<path d="M190 104h244.8q4 0 4 4v9q0 4 -4 4h-244.8z" fill="#7a3fd0"/>
+<text x="445.8" y="117" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">55</text>
+<path d="M190 123h222.2q4 0 4 4v9q0 4 -4 4h-222.2z" fill="#f47230"/>
+<text x="423.2" y="136" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">50</text>
+<text x="176" y="182" font-size="14" text-anchor="end" fill="#16202e" font-weight="600">Version 2</text>
+<text x="176" y="198" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">app looks every time</text>
+<path d="M190 164h452.9q4 0 4 4v9q0 4 -4 4h-452.9z" fill="#7a3fd0"/>
+<text x="653.9" y="177" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">101</text>
+<path d="M190 183h434.8q4 0 4 4v9q0 4 -4 4h-434.8z" fill="#f47230"/>
+<text x="635.8" y="196" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">97</text>
+<text x="176" y="242" font-size="14" text-anchor="end" fill="#16202e" font-weight="600">Version 3</text>
+<text x="176" y="258" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">clearer wording</text>
+<path d="M190 224h507.2q4 0 4 4v9q0 4 -4 4h-507.2z" fill="#7a3fd0"/>
+<text x="708.2" y="237" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">113</text>
+<path d="M190 243h489.1q4 0 4 4v9q0 4 -4 4h-489.1z" fill="#f47230"/>
+<text x="690.1" y="256" font-size="13" text-anchor="start" fill="#16202e" font-weight="600">109</text>
+<line x1="190" y1="98" x2="190" y2="276" stroke="#54606f" stroke-width="1" />
+<text x="760" y="322" font-size="12" text-anchor="end" fill="#54606f" font-weight="400">runs, of 126</text>
+</svg>

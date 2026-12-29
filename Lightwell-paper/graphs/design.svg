@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" width="820" height="470" role="img" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<title>How a question meets the library</title>
+<rect width="820" height="470" rx="10" fill="#fff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#54606f"/></marker></defs>
+<text x="22" y="32" font-size="17" text-anchor="start" fill="#16202e" font-weight="700">How a question meets the library</text>
+<rect x="22" y="60" width="170" height="80" rx="8" fill="#f8f5fd" stroke="#54606f" stroke-width="1.6"/>
+<text x="107" y="85" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">Your message</text>
+<text x="107" y="105" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">up to three questions</text>
+<text x="107" y="122" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">are picked out</text>
+<rect x="260" y="60" width="250" height="80" rx="8" fill="#f8f5fd" stroke="#7a3fd0" stroke-width="1.6"/>
+<text x="385" y="85" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">The app looks it up</text>
+<text x="385" y="105" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">every message, by words</text>
+<text x="385" y="122" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">nothing fits: nothing shown</text>
+<rect x="578" y="60" width="220" height="80" rx="8" fill="#f8f5fd" stroke="#7a3fd0" stroke-width="1.6"/>
+<text x="688" y="85" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">The note</text>
+<text x="688" y="105" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">up to 8 facts, 4 passages</text>
+<text x="688" y="122" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">beside your message</text>
+<rect x="578" y="210" width="220" height="80" rx="8" fill="#f8f5fd" stroke="#f47230" stroke-width="1.6"/>
+<text x="688" y="235" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">The model</text>
+<text x="688" y="255" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">answers, or asks for more</text>
+<rect x="260" y="210" width="250" height="80" rx="8" fill="#f8f5fd" stroke="#f47230" stroke-width="1.6"/>
+<text x="385" y="235" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">The lookup tool</text>
+<text x="385" y="255" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">map, browse, search, open, related</text>
+<text x="385" y="272" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">no limit on steps</text>
+<rect x="22" y="350" width="488" height="98" rx="8" fill="#f8f5fd" stroke="#00b894" stroke-width="1.6"/>
+<text x="266" y="375" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">Lightwell, on your own disk</text>
+<text x="266" y="395" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">Facts (SQLite)  |  Passages (word index, meaning index)</text>
+<text x="266" y="412" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">Links between facts  |  Tree of subjects</text>
+<text x="266" y="429" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">Looked-up pages, kept apart, dated and marked</text>
+<rect x="578" y="350" width="220" height="98" rx="8" fill="#f8f5fd" stroke="#54606f" stroke-width="1.6"/>
+<text x="688" y="375" font-size="15" text-anchor="middle" fill="#16202e" font-weight="700">The web</text>
+<text x="688" y="395" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">used when the library has no</text>
+<text x="688" y="412" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">answer or it is out of date</text>
+<line x1="192" y1="100" x2="258" y2="100" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="510" y1="100" x2="576" y2="100" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="688" y1="140" x2="688" y2="208" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)"/>
+<line x1="576" y1="250" x2="512" y2="250" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="385" y1="290" x2="385" y2="348" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="688" y1="290" x2="688" y2="348" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="576" y1="399" x2="512" y2="399" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M260 122H226V346" fill="none" stroke="#54606f" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="217" y="250" font-size="12.5" text-anchor="end" fill="#54606f" font-weight="400">searches</text>
+<text x="544" y="392" font-size="12.5" text-anchor="middle" fill="#54606f" font-weight="400">saves</text>
+</svg>
