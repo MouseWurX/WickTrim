@@ -43,4 +43,4 @@ jobs:
           name: part_sweep-windows
           path: made/part_sweep.exe
       - name: Tiny models, with and without experts
-        run: WICKTRIM_LLAMA="$(cd ../lamplight/llama.cpp && pwd -W)" WICKTRIM_ENGINE="$(cd ../engine && pwd -W)" python -m pytest -q tests/test_part_sweep_engine.py
+        run: WICKTRIM_LLAMA="$(cd ../lamplight/llama.cpp && pwd -W)" WICKTRIM_MADE="$(cd made && pwd -W)" python -m pytest -q tests/test_part_sweep_engine.py

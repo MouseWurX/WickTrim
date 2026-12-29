@@ -1,5 +1,5 @@
 """part_sweep itself, in a real llama.cpp, on a tiny model of random numbers. Set WICKTRIM_LLAMA to a built llama.cpp to run this.
-WICKTRIM_ENGINE names another folder for the libraries (a finished download of the same version): that is how .github/workflows/engine.yml runs it on Windows"""
+WICKTRIM_MADE names a folder with the program built already, and the engine's files beside it: that is how .github/workflows/engine.yml runs it on Windows"""
 import os
 import re
 import shutil
@@ -46,7 +46,10 @@ def d(tmp_path_factory):
     d = tmp_path_factory.mktemp("engine")
     parts, bins = model(str(d / "ref.gguf")), os.path.join(LLAMA, "build", "bin")
     words(d / "a.words", 48, 5), words(d / "b.words", 64, 2)
-    subprocess.run([sys.executable, os.path.join(SCRIPTS, "part_sweep.py"), "build", "--llama", LLAMA, "--bin", os.environ.get("WICKTRIM_ENGINE", bins), "--out", str(d / "part_sweep")], check=True)
+    if made := os.environ.get("WICKTRIM_MADE"):
+        [shutil.copy(os.path.join(made, x), d) for x in os.listdir(made) if x.endswith((".exe", ".dll"))]
+    else:
+        subprocess.run([sys.executable, os.path.join(SCRIPTS, "part_sweep.py"), "build", "--llama", LLAMA, "--bin", bins, "--out", str(d / "part_sweep")], check=True)
     subprocess.run([os.path.join(bins, "llama-quantize"), str(d / "ref.gguf"), str(d / "done.gguf"), "Q4_0"], check=True, capture_output=True)
     T = ["Q8_0", "Q4_0", "Q5_0", "Q8_0", "Q4_1"]
     plans = {"p1": [(n, "@" + T[i % 5]) for i, n in enumerate(parts)], "file": [(n, str(d / "done.gguf")) for n in parts], "p2": [(n, "@" + T[i % 3]) for i, n in enumerate(parts[4:])],
