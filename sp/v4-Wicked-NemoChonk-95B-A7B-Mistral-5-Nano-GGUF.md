@@ -243,12 +243,12 @@ Mistral's own full-size model gets stuck sometimes too: in 16 of 255 long replie
 
 **The 27.3 GB file, with no guessing ahead:** on the same card, with Lamplight 58 on CUDA:
 
-| setting | chat length | writing | reading | graphics memory filled |
+| setting | chat length | writing, tokens a second | reading, tokens a second | graphics memory filled |
 |---|---|---|---|---|
 | as it comes | 66K | 84 | 1,260 | 15.0 GB |
 | chat set by hand, Lamplight's own fitting off | 32K | 59 | 745 | 14.9 GB |
 
-Each row is the middle of six runs on December 29, with a prompt of about 2,080 tokens and answers of 512. As it comes, writing ranged from 82 to 85. The file is bigger than the card, so most experts sit in ordinary memory. In the second row only about 0.3 GB of that was free at the lowest point, so it also shows a nearly full computer, and its writing ranged from 49 to 61. Don't set this table beside the one above: the tests and Lamplight versions differ.
+Each row is the middle of six runs on December 29, with a prompt of about 2,080 tokens and answers of 512. As it comes, writing ranged from 82 to 85. The file is bigger than the card, so most experts sit in ordinary memory. In the second row only about 0.3 GB of that was free at the lowest point, so it also shows a nearly full computer, and its writing ranged from 49 to 61. Don't set this table beside the one above: the two tests were not the same.
 
 All our speeds are on [Lamplight](https://github.com/MouseWurX/lamplight), our build of llama.cpp. Other engines will differ. Test the files on yours if you like, and [share your numbers](#can-you-tell-us-how-it-went).
 
