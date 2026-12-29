@@ -41,7 +41,7 @@ model is clearly better at it. Each part is tested on six pieces of 384 words of
 project, article, book or function: one for the importance matrix and the rounding, one for the prices, one for the check against the rivals and the last test. In a chat with functions, the model's own template writes the list of functions, the calls and the answers, and only what the
 assistant says or calls is scored. Those pieces are 768 words long, because much of them is the list.
 
-All seven must also be in the text that the importance matrix and the rounding learn from. It is counted on the finished text, by name, and `make` stops if any kind has under 2% of the words that count. With our own text the two kinds of chats have about 5% each and the
+All seven must also be in the text that the importance matrix and the rounding learn from. They are counted by name, and `make` stops if any kind has under 2% of the words that count: once before the model is fetched, and again on the finished text. With our own text the two kinds of chats have about 5% each and the
 other five 16% to 19%. Why: on LFM2 8B at 1.8 bits, choosing without tool calls and math in the text cost 21 to 28 of 164 right answers for squeezing alone (102, against 123 and 130), though how chats were scored changed at the same time. A kind of job that is not among the seven,
 such as everyday chat, is only covered if you give your own prompts.
 

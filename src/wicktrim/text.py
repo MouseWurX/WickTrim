@@ -75,6 +75,7 @@ LONG = ("https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectori
 LEAST = 0.02   # the smallest share of the text that the rounding learns from that each kind may have. In the text we picked the chats have about 5% each, the rest 16% to 19%
 # what a run reads, in this order, as reports call it
 KINDS = dict(zip(TEXTS, ("Wikipedia", "code", "medicine", "science and engineering", "math", "tool calls", "long chats"), strict=True))
+CHATS = ("tools", "long")   # these are chats, the others plain text
 
 
 def wikitext(folder):
@@ -273,22 +274,24 @@ def in_turn(*lists):
 
 def shares(text, spans, sources, step=1000, look=80):
     """{kind: its share of the words that count}. sources: {kind: what it could have come from}. Read off the finished text, a look every `step` letters, so
-    that a kind that got lost anywhere on the way there shows. Your own prompts' answers are in no source and don't count here"""
-    had = dict.fromkeys(sources, 0)
+    that a kind that got lost anywhere on the way there shows. Words that two kinds share count for both. Your own prompts' answers are in no source and don't count here"""
+    had, known = dict.fromkeys(sources, 0), 0
     for a, b, w in spans:
         for i in range(a, b, step) if w else ():
             n = min(step, b - i)
             x = text[i:i + min(look, n)]
-            if x.strip() and (k := next((k for k, s in sources.items() if x in s), None)):
+            of = [k for k, s in sources.items() if x in s] if x.strip() else []
+            for k in of:
                 had[k] += n
-    return {k: n / (sum(had.values()) or 1) for k, n in had.items()}
+            known += n * bool(of)
+    return {k: n / (known or 1) for k, n in had.items()}
 
 
 def covered(had):
     """stops a run whose text lacks one of the kinds in KINDS. They are asked for by name: what is missing can't be seen in the text itself"""
     if gone := [k for k in KINDS if had.get(k, 0) < LEAST]:
         raise SystemExit(f"wicktrim: the text that the rounding learns from has too little of these kinds: {', '.join(f'{KINDS[k]} ({had.get(k, 0):.1%})' for k in gone)}. "
-                         f"Each needs {LEAST:.0%} or more, because a squeezed model can lose the jobs it wasn't shown. Look at {', '.join(k + '-train' for k in gone)} in the text folder")
+                         f"Each needs {LEAST:.0%} or more, because a squeezed model can lose the jobs it wasn't shown. Look at {', '.join(k + '-train.' + ('json' if k in CHATS else 'txt') for k in gone)} in the text folder")
 
 
 def every(folder):
@@ -405,3 +408,14 @@ def blend(pairs, plain, chars, piece=4000, turn=None, chats=(), share=7, chatty=
             add("" if turn else "\n\n", 0.0)
             c += 1
     return "".join(text), spans
+
+
+def learned(kinds, chats, chars, pairs=(), turn=None):
+    """the text that the importance matrix and the rounding learn from -> (text, spans, each kind's share). kinds: every()'s files. chats: {kind: its chats, written}"""
+    plain = {}
+    for n in kinds:
+        if n not in CHATS:
+            with open(kinds[n]["train"], encoding="utf-8") as f:
+                plain[n] = f.read()
+    t, spans = blend(list(pairs), turns(list(plain.values()), 4000, chars), chars, turn=turn, chats=in_turn(*(chats[n] for n in CHATS)), share=len(kinds), chatty=2)
+    return t, spans, shares(t, spans, {**plain, **{n: "\n".join(x for c in chats[n] for _, x in c) for n in CHATS}})
