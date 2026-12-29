@@ -1,14 +1,14 @@
 ---
-title: Franken quants paper
+title: Franken-Quanta
 emoji: 🧩
 colorFrom: green
 colorTo: gray
 sdk: static
 pinned: false
-short_description: One model file built from other makers' parts
+short_description: Functioning Models from pieces of different donors
 ---
 
-# Franken quants: one model file built from parts other people already squeezed
+# Franken-Quanta: Functioning Models from pieces of different donors
 
 MouseWurX · December 29, 2026 · First draft
 

@@ -1,10 +1,10 @@
 {
  "page": "https://huggingface.co/spaces/MouseWurX/Franken-paper",
- "pdf": "Franken-quants-paper.pdf",
- "version": "1.3",
+ "pdf": "Franken-Quanta-paper.pdf",
+ "version": "1.4",
  "date": "29 December 2026",
  "pages": 9,
- "size": "256 KB",
+ "size": "257 KB",
  "source": "README.md",
- "sha256": "9c2f553acf6c6713ac7ad5df33f5dce6dc30930fa89aedc8ce8b10b4afbe81bb"
+ "sha256": "00f3ce3e40ee0e6ef21c6cf57622de537a5489b8dd64cda5245b723ce99f3de7"
 }
