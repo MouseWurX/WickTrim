@@ -134,3 +134,10 @@ def test_cards_in_lots_that_hold_the_model():
     assert lots(8 * G, [48 * G] * 4) == ["0", "1", "2", "3"]
     assert lots(60 * G, [48 * G] * 5) == ["0,1", "2,3"]   # the fifth has no partner
     assert lots(200 * G, [48 * G] * 2) == [] and lots(8 * G, []) == []
+
+
+def test_rounders_share_the_processor(monkeypatch):
+    """two of them on two cards each started a thread for every core, and a matrix of 4 seconds took 133"""
+    monkeypatch.setattr(sbs, "cores", lambda: 8)
+    assert sbs.rounder("1", 2)["OMP_NUM_THREADS"] == "4" and sbs.rounder("1", 2)["CUDA_VISIBLE_DEVICES"] == "1"
+    assert sbs.rounder(None, 3)["OMP_NUM_THREADS"] == "2" and sbs.rounder("0", 16)["OMP_NUM_THREADS"] == "1"

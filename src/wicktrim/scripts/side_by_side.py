@@ -356,6 +356,12 @@ def cmd_run(a, cmd):
     whole(a.out, have, names, texts)
 
 
+def rounder(card, n):
+    """the settings of one of n rounders. They share the processor's cores, also when each has its own card: with a thread for every core in each of them they mostly wait for each other"""
+    env = {**os.environ, "OMP_NUM_THREADS": str(max(1, cores() // n))}
+    return env if card is None else {**env, "CUDA_VISIBLE_DEVICES": card}
+
+
 def cmd_round(a, cmd):
     if not cmd or "--share" in cmd:
         stop("iq_round.py's own command goes behind --, without --share")
@@ -367,8 +373,7 @@ def cmd_round(a, cmd):
     if len(cards) > 1 or n > 1:
         todo = []
         for i, c in enumerate(cards, 1):
-            env = {**os.environ, **({"CUDA_VISIBLE_DEVICES": c} if c is not None else {"OMP_NUM_THREADS": str(max(1, cores() // len(cards)))})}
-            todo.append(subprocess.Popen([*cmd, "--share", f"{(k - 1) * len(cards) + i}/{n * len(cards)}"], stdin=subprocess.DEVNULL, env=env, preexec_fn=die_with_me if os.name == "posix" else None))
+            todo.append(subprocess.Popen([*cmd, "--share", f"{(k - 1) * len(cards) + i}/{n * len(cards)}"], stdin=subprocess.DEVNULL, env=rounder(c, len(cards)), preexec_fn=die_with_me if os.name == "posix" else None))
         rc = [p.wait() for p in todo]
         if any(rc):
             say(f"side_by_side: {sum(map(bool, rc))} of {len(rc)} stopped before the end" + (". What they left is rounded now" if n == 1 else ". The same command goes on from here"))

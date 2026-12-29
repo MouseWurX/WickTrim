@@ -52,7 +52,8 @@ PAPERS = {
                  ("PMC11947594.1", "2dfe8fb37c33c627f76aaed691413427"), ("PMC11401681.1", "29b9a0dffc553001cbc5e7d88e6573e5"), ("PMC12295310.1", "0d8f888e0457047332305f6140ad9c1d"),
                  ("PMC11122771.1", "72766e93e8766b4e625ba82bd9e7a7aa"), ("PMC12640134.1", "adcea9058186af0c93ea20250b561782"), ("PMC10055383.1", "f3301dca64ab183917f13dd11ab8469d"),
                  ("PMC11365001.1", "87eb4319fee72bbdcff8d5caef3a8c6f"), ("PMC11032169.1", "bd5731fe875a7410df655854802fa742"), ("PMC11515517.1", "24c3d059d82061e057bff905701824c0"),
-                 ("PMC10137250.1", "eab01ff2129fc10d956bb9af2d71e51c"), ("PMC10997606.1", "0e32aa44475aeff726c2ece7d3d60938")),
+                 ("PMC10137250.1", "eab01ff2129fc10d956bb9af2d71e51c"), ("PMC10997606.1", "0e32aa44475aeff726c2ece7d3d60938"), ("PMC11110906.1", "50fe9f42ab94b8e135c019be9fa0589f"),
+                 ("PMC11989273.1", "57b6a2b55c4a6eaca8cec393c1ada2d5")),
     },
     "science": {
         "train": (("PMC11211428.1", "1334508fcf54586762deea51dbd71195"), ("PMC11474802.1", "fba610a01d23bd18560d95345b4948f6"), ("PMC10858911.1", "757eebcec70602cdf69750f7cabb9aed"),
@@ -65,7 +66,8 @@ PAPERS = {
         "test": (("PMC10427714.1", "b6fcbebc7d24f5563eaaf3971be87a0a"), ("PMC11514314.1", "da742dbb9aca75a03c000deb66e16fc0"), ("PMC12064707.1", "46fda5ebbf0aafa595be3c263b4706c2"),
                  ("PMC10758834.1", "b411a3ac87b186076d347ab89ded508b"), ("PMC10820406.1", "a287b31b373a8c6510accdd851f9429b"), ("PMC10167675.1", "1b6888aac070a99674db6202f427d9ee"),
                  ("PMC10067837.1", "20233327a3d46478bcfeb4edce79388c"), ("PMC11503811.1", "d536165e94d3683adcf895c315cf71bc"), ("PMC11977973.1", "ec260653c49799d1e4dbca69dd3188e2"),
-                 ("PMC11053059.1", "88d87c40e5a274bab05f80baacea7603")),
+                 ("PMC11053059.1", "88d87c40e5a274bab05f80baacea7603"), ("PMC10625985.1", "a4b786c6f8086734cc6df5d5920f4b7e"), ("PMC10095905.1", "f7e71c2f2764dbb69a4e331166030f7f"),
+                 ("PMC11643608.1", "232ed4defc7806234fae05d7d534c6f6")),
     },
 }
 # chats in which an assistant calls functions and mostly gets their answers back, on many kinds of work: Nous Research's own (Apache-2.0)

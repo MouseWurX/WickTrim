@@ -288,7 +288,8 @@ flowchart LR
 ```
 
 That is how the program works since 24 December 2026. Our published files were made before that: most of their prices were calculated and corrected on a few measured layers ([what was done for them](docs/reproduce.md)). The first whole model made the new way is Qwen3 0.6B
-([study 49](docs/studies.md#49-the-program-start-to-finish-on-a-whole-small-model)).
+([study 49](docs/studies.md#49-the-program-start-to-finish-on-a-whole-small-model),
+and on seven kinds of text in [study 54](docs/studies.md#54-the-program-on-all-seven-kinds-of-text)).
 
 For those files WickTrim estimates which parts matter: a calculation. Really squeezing a part and scoring the model is the way to check it, and how much of that we did differs by model:
 

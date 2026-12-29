@@ -93,6 +93,9 @@ The scripts of `glimmer-new-plans` and `glimmer-two` are not kept here, only in 
 
 [`qwen06-program`](qwen06-program) is the program's next version on the whole of Qwen3 0.6B ([study 49](../docs/studies.md#49-the-program-start-to-finish-on-a-whole-small-model)). `tests.tsv` has every part squeezed alone to each of 24 types, with the KL divergence on both texts, `prices.tsv` the prices from that, `types.txt` the plan and `report.md` the scores.
 
+[`qwen06-seven`](qwen06-seven) is the same model at the same size with all seven kinds of text ([study 54](../docs/studies.md#54-the-program-on-all-seven-kinds-of-text)). The files are as above, and `unrounded.tsv` has our plan and every rival on the seven texts before the
+rounding: text, file, KL divergence, its noise and how often the next word is the same (%).
+
 [`qwen06-one-line`](qwen06-one-line) is the same model from one pasted line on a rented card, on seven texts ([study 55](../docs/studies.md#55-from-one-pasted-line-on-a-rented-card)), with the same files. Its report names three makers' files that are one and the same.
 
 [`plan-method`](plan-method) compares ways of planning ([studies 50](../docs/studies.md#50-prices-from-real-tests-or-from-a-calculation), [51](../docs/studies.md#51-planned-expert-types-against-one-type-for-all) and [52](../docs/studies.md#52-prices-from-a-squeezed-model-and-from-whole-files)). Each row of

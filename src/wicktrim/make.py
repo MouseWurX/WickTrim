@@ -111,6 +111,13 @@ def reach(size, most):
     return n, k
 
 
+def short(got, want):
+    """why a text can't judge, or None. got, want: (pieces, words a piece). The check before the rounding asks for as many words, and it comes hours later"""
+    if got[0] * got[1] < want[0] * want[1] or got[1] < want[1]:
+        return f"{got[0]} pieces of {got[1]:,} words, and the check before the rounding needs {want[0]} of {want[1]:,}"
+    return None
+
+
 def together(need, room):
     """llama.cpp's reader keeps the full model's odds for each text in memory while it tests, over 1 GB a text. need: {text: bytes}. Returns the texts in
     groups that fit in the room there is, in their order. A text too big for it still gets a group of its own"""
@@ -348,6 +355,10 @@ def make(a, say=print, tell=None):
                                  *(at(f"{n}-{s}", t[s if s == "test" else "valid"], size) for n, t in kinds.items() for s, size in zip(("parts", "probe", "test"), sizes[n])),
                                  *([at("yours-parts", W("yours.json"), TALK)] if long(pairs) > 2 * TALK[0] else []),
                                  *([at("yours-test", held, JUDGE)] if long(kept) > 5 * tctx else [])], W("logs", "words.log"), ll.env())
+        from .scripts import words   # needs numpy
+        for n, t in kinds.items():   # said now, not after all the tests
+            if x := short(words.load(W("words", n + "-test.words"))[0].shape, sizes[n][2][::-1]):
+                raise SystemExit(f"wicktrim: for this model the test text on {text.KINDS.get(n, n)} is only {x}. " + (f"Put more text in {t['test']}" if a.text else f"Delete {t['test']}, so that a longer one is fetched") + ", then start again")
         # the model's own answers to questions about pictures. The parts are tested on the first few of those that the rounding is checked on
         for part_of, L in asked.items():
             os.makedirs(W("looks"), exist_ok=True)
