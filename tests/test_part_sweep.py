@@ -390,21 +390,12 @@ def test_the_second_round_tries_only_close_calls():
     assert got == {"a": ["Q2_K", "IQ3_S", "Q5_K", "Q6_K"]}
 
 
-def test_a_plan_in_which_everything_costs_the_same_factor_more_teaches_nothing():
+def test_how_much_dearer_a_change_is_inside_the_plan():
     alone = {(n, "Q4_K"): pieces(v) for n, v in (("a", -3.0), ("b", -1.0), ("c", 0.4))}
-    _, scale, true = ps.in_place(dict.fromkeys(alone, 5.0), alone, {k: {x: [1.7 * p for p in v] for x, v in d.items()} for k, d in alone.items()})
-    assert scale == pytest.approx(1.7) and true == pytest.approx(0)
-
-
-def test_a_difference_the_pieces_do_not_agree_on_is_not_believed():
-    keys = [(f"p{i}", "Q4_K") for i in range(40)]
-    alone = {k: pieces(-1.0) for k in keys}
-    def inside(noise, real):   # the two rounds differ: truly, or only by the luck of the pieces
-        return {k: {x: [p + real * (-1) ** i / 3 + noise * q * (-1) ** (i // 2) for p, q in zip(v, (1, -1, 0.5))] for x, v in alone[k].items()} for i, k in enumerate(keys)}
-    price = dict.fromkeys(keys, 7.0)
-    sure = ps.in_place(price, alone, inside(0.01, 0.3))[0]
-    luck = ps.in_place(price, alone, inside(3.0, 0.0))[0]
-    assert min(sure.values()) > 0.9 and max(luck.values()) < 0.5
+    inside = lambda f: {k: {x: [f * p for p in v] for x, v in d.items()} for k, d in alone.items()}
+    price = dict.fromkeys(alone, 5.0)
+    assert ps.in_place(price, alone, inside(1.7)) == pytest.approx(1.7)
+    assert ps.in_place(price, alone, inside(-1.0)) is None and ps.in_place(price, inside(0.0), alone) is None   # nothing to go by
 
 
 def test_the_second_round_changes_the_plan_only_where_it_disagrees(sweep, capsys):

@@ -64,7 +64,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 52 | [Prices from a squeezed model, and from whole files](#52-prices-from-a-squeezed-model-and-from-whole-files) | Qwen3 0.6B, Granite 1B | 25 Dec | **mixed**: no gain on Qwen3 0.6B; on Granite 3.8% less drift at 2 to 2.5 bits and 2.1% more at 3 to 3.6 |
 | 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
 | 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
-| 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 Dec | **better** under 3 bits: 9.6% less drift on Qwen3 at 2.8 bits, 7.7% less on Granite at 2.1, level at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
+| 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 to 29 Dec | **better** under 3 bits: in the program itself 4.4% less drift on Qwen3 at 2.8 bits and 13.1% less at 2.3; 7.7% less on Granite at 2.1, level at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
 | 57 | [Planning from a squeezed start](#57-planning-from-a-squeezed-start) | Qwen3 0.6B, Granite 1B | 28 Dec | **level** with plans from the full weights: from Q8, Q6 and Q5 files within 0.3% on average, from MXFP4 about 1% worse |
 | 58 | [Dory2.0 planned at home](#58-dory20-planned-at-home) | NVIDIA Nemotron-Labs Dory2.0 4B | 28 to 29 Dec | **worse** than the plans from the paid test by +16% to +24% at 1.65 to 2.4 GB and +39% at 1.53; without tests it is +195% to +801% |
 
@@ -1325,7 +1325,7 @@ No price, plan or rounding was made on these pieces, but the check before the ro
 *27 December 2026.* Four new papers had ideas that might make plans better. We tried each for free, on scores we already had or on our own processor, and judged every plan on text that it had never seen. One idea is now in the program.
 
 **What won.** Benazir and others ([MoE-XBench](https://arxiv.org/abs/2608.21693)) report that compression steps which look fine alone can do harm together. Our prices come from parts tested alone. So we took a finished plan, squeezed the whole model by it, and tested parts again from there, one moved up to two sizes up or down, wherever another size had nearly won.
-What the second round says differently goes into the price by half, and only as far as the pieces of text agree on it. Then the plan is made again.
+What the second round says differently goes into the price by half. Then the plan is made again. In the table below it went in only as far as the pieces of text agreed on it; since 29 December that rule is gone ([why](#the-programs-own-second-round)).
 
 | Model | Bits a weight | Drift with the second round, against without | Range |
 |---|---|---|---|
@@ -1341,19 +1341,38 @@ What the second round says differently goes into the price by half, and only as 
 
 Qwen3 was scored on 72 pieces of six kinds of text, Granite on 32. The range is the middle 95% of 1,000 redraws of the pieces: it covers the luck of the text, not that of having tried two small models. [RCO](https://github.com/IST-DASLab/RCO) (Helcig and Alistarh) is another planner; its plans of these sizes were at hand, with such tests made around them.
 
-- **It pays under 3 bits only.** Above that, the two rounds say nearly the same, and going by all of the difference made plans up to 4.2% worse. So the program does it only for plans under 3 bits a weight, and lets the noise rule decide how much to believe.
+- **It pays under 3 bits only.** Above that, the two rounds say nearly the same, and going by all of the difference made plans up to 4.2% worse. So the program does it only for plans under 3 bits a weight.
 - **The whole model has the last word.** As before, every plan is read as a whole model and the best is taken. On Granite, with the tests from inside plain files, that turns the second plan down at 2.50 bits (it came out 4.7% worse there too) and takes it at 2.06 (8.4% better there).
 - **On text no version of the rule had been scored on**, 42 of the 72 pieces, the gain on Qwen3 at 2.80 bits was 10.9% (9.4 to 12.4), and all six kinds of text gained. On the other 30 it was 8.0%, with math level.
 - **It has to be our own plan.** The first Granite tests were those of [study 52](#52-prices-from-a-squeezed-model-and-from-whole-files), made inside plain files with every expert at one type. Made inside our own plan, as the program does it, 305 tests gave more at 2.06 bits, and the harm at 2.50 was gone. Read as whole models on the pricing text, the second plan is 8.8% better at 2.06 bits, so it is taken, and 0.4% worse at 2.50, so the first plan stays.
-- **The noise rule may be too careful.** On Granite, half of the difference whatever the noise did better still from inside our own plan: 10.4% less at 2.06 bits and 2.6% less at 2.50. From inside plain files it did worse. We saw that afterwards, on one model with eight pieces of text to go by, so the rule stays until a test we wrote down first says otherwise.
-- **The program itself has not done this on a whole real model yet.** These plans come from test scripts with the same rule, 13 types and six kinds of text. The program tests 24 types on seven.
+- **The noise rule looked too careful.** On Granite, half of the difference whatever the noise did better still from inside our own plan: 10.4% less at 2.06 bits and 2.6% less at 2.50. From inside plain files it did worse. We saw that afterwards, on one model with eight pieces of text to go by, so the rule stayed until a test we wrote down first said otherwise.
+- **These plans come from test scripts** with the same rule, 13 types and six kinds of text. The program tests 24 types on seven.
+
+#### The program's own second round
+
+*29 December 2026.* Then the program did it by itself on Qwen3 0.6B, with all its types and texts. It picked 720 and 729 tests, close calls inside its own plans at 2.82 and 2.31 bits, and a home graphics card (RTX 5070 Ti) read them in 39 minutes. The rule for the noise was written down before anyone saw a score: it goes if plans without it drift less at both sizes, clearly so at one.
+
+| Bits a weight | Plan after the second round, against | Change | Range |
+|---|---|---|---|
+| 2.82 | the plan before it | **4.4% less** | 3.0 to 5.8% less |
+| 2.31 | the plan before it | **13.1% less** | 11.9 to 14.4% less |
+| 2.82 | the second plan with the noise rule | 0.6% less | 1.5% less to 0.2% more |
+| 2.31 | the second plan with the noise rule | 1.1% less | 0.2 to 2.0% less |
+| 2.82 | llama.cpp's own planner | **44.1% less** | 43.1 to 45.1% less |
+| 2.31 | llama.cpp's own planner | **56.4% less** | 55.6 to 57.3% less |
+
+- **It gains more the harder the squeeze.** Inside the plan a change costs 1.45 times as much as in the full model at 2.82 bits, and 2.44 times at 2.31.
+- **The noise rule is gone.** That is worth about 1%, and one thing less to go wrong. Above 3 bits it did help (4.2% on Granite at 3.06 bits), but there is no second round there.
+- **At 2.82 bits it gained less than our test script did at 2.80**, 4.4% against 9.6%. The program's first plan already drifted less, so there was less to win.
+- **Every kind of text gained** at both sizes, but for math at 2.82 bits, which stayed level.
+[Scored on 72 pieces of six kinds of text no price had seen; not rounded yet. One small model, two sizes.]
 
 #### The check that stopped small files
 
 When we ran the program itself on Qwen3 0.6B, it never got to the second round. Its check on whole layouts stopped it at 2.31 and at 2.82 bits, before any plan. That check asks if the parts add up on four layouts, and one of them is 30% smaller than the wanted file. At 2.82 bits the layouts came out 0.68 to 1.41 times their forecast, two of them in the wrong order. At 2.31 bits the first half of the layers cost up to 2.43 times
 more than priced, and the four files drifted 2.5 to 11.
 
-So we wrote down first what would show that the stop is wrong: a plan that beats llama.cpp's own planner and the file to beat, on text no price had seen. Then we lifted it for this test and let the program make its plan, still without a second round.
+So we wrote down first what would show that the stop is wrong: a plan that beats llama.cpp's own planner and the file to beat, on text no price had seen. Then we lifted it for this test and let the program make its plan. The table shows the plan before the second round.
 
 | Bits a weight | Our plan's drift against | Change | Range |
 |---|---|---|---|

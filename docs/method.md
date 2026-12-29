@@ -74,7 +74,7 @@ measured afterwards, on other text, against the rivals' finished files. A rival 
 goes by the others.
 
 **A second round of tests, for small files.** In a model squeezed hard, errors work on each other, and a part tested alone can't show that. So under 3 bits a weight, parts are tested once more from inside the chosen plan: the whole model squeezed as planned, and one part moved up to two sizes
-up or down. This is only done where another size nearly won, and it comes on top of the first round, never instead of it. What the second round says differently goes into the prices by half, and only as far as the pieces of text agree on it. That gives one more plan, and all plans are then read as whole models as before. On Qwen3 0.6B at 2.8 bits it took off 9.6% of the drift, and above 3 bits nothing, so it isn't done there
+up or down. This is only done where another size nearly won, and it comes on top of the first round, never instead of it. What the second round says differently goes into the prices by half. That gives one more plan, and all plans are then read as whole models as before. On Qwen3 0.6B it took off 4.4% of the drift at 2.8 bits and 13.1% at 2.3, and above 3 bits nothing, so it isn't done there
 ([study 56](studies.md#56-a-second-round-of-tests-from-inside-the-plan)).
 
 In a model with experts, each part is tested with the experts that the full model picked. Otherwise any change at all flips some picks, and that same error would sit in the price of every part,

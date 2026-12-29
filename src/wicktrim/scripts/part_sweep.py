@@ -716,23 +716,17 @@ def spread(v):
 
 
 def in_place(price, alone, inside):
-    """the two rounds put together. alone, inside: {(tensor, TYPE): {text: [pieces]}}, what moving a part there from its size in the plan adds, in the full model
-    and inside the plan. price: {(tensor, TYPE): the larger of the prices of the two sizes}. -> ({(tensor, TYPE): share}, scale, how far the rounds truly differ)
+    """how much more or less any change costs inside the plan. alone, inside: {(tensor, TYPE): {text: [pieces]}}, what moving a part there from its size in the plan
+    adds, in the full model and inside the plan. price: {(tensor, TYPE): the larger of the prices of the two sizes}
 
-    `scale` is how much more or less any change costs inside the plan. It is the same for all parts, so it moves no choice. What the two rounds still differ by is
-    partly noise, and the share says how much of it can be believed: near 0 where the pieces of the text don't agree on it. In gently squeezed plans that is
-    everywhere, and the prices stay as they were. Half of what is believed goes into the price: each part was moved while all others stood still, and in the new
-    plan many move at once."""
-    keys = list(inside)
-    x, y = ({k: sum(map(sum, d[k].values())) for k in keys} for d in (alone, inside))
-    w = {k: 1 / (spread(inside[k]) + (0.3 * price[k]) ** 2) for k in keys}
-    if (den := sum(w[k] * x[k] ** 2 for k in keys)) <= 0 or (scale := sum(w[k] * x[k] * y[k] for k in keys) / den) <= 0:
-        return dict.fromkeys(keys, 0.0), 1.0, 0.0
-    s = {k: spread({t: [b / scale - c for b, c in zip(inside[k][t], alone[k][t], strict=True)] for t in inside[k]}) for k in keys}
-    r = {k: y[k] / scale - x[k] for k in keys}
-    v = {k: 1 / (s[k] + (0.3 * price[k]) ** 2) ** 2 for k in keys}
-    true = max(0.0, sum(v[k] * (r[k] ** 2 - s[k]) * price[k] ** 2 for k in keys) / sum(v[k] * price[k] ** 4 for k in keys))
-    return {k: true * price[k] ** 2 / (true * price[k] ** 2 + s[k]) if true else 0.0 for k in keys}, scale, math.sqrt(true)
+    It is the same for all parts, so it moves no choice. Where the two rounds still differ, half of the difference goes into the price: each part was moved while all
+    others stood still, and in the new plan many move at once. Until 29 December 2026 only what the pieces of text agreed on was believed. A test written down first
+    ended that: without it plans under 3 bits drifted 0.5 and 1.1% less (docs/studies.md, 56). Above 3 bits it did help, but there is no second round there."""
+    x, y = ({k: sum(map(sum, v.values())) for k, v in d.items()} for d in (alone, inside))
+    w = {k: 1 / (spread(v) + (0.3 * price[k]) ** 2) for k, v in inside.items()}
+    den = sum(w[k] * x[k] ** 2 for k in w)
+    scale = sum(w[k] * x[k] * y[k] for k in w) / den if den > 0 else 0.0
+    return scale if scale > 0 else None
 
 
 def second_round(a, P, B, lines, name):
@@ -751,15 +745,18 @@ def second_round(a, P, B, lines, name):
     inside = {(n, t): less(two[f"near|{n}|{t}"], two[ASIS]) for n, t in tests}
     for k in tests:
         alone[k] = {t: v or [0.0] * len(inside[k][t]) for t, v in alone[k].items()}
-    share, scale, true = in_place({(n, t): max(P[n][t], P[n][L[n]]) for n, t in tests}, alone, inside)
+    scale = in_place({(n, t): max(P[n][t], P[n][L[n]]) for n, t in tests}, alone, inside)
+    if scale is None:
+        say("part sweep: second round: its tests say the opposite of the first round's, so they change nothing")
+        return P, B
     P, B = {n: dict(o) for n, o in P.items()}, {x: {n: dict(o) for n, o in p.items()} for x, p in B.items()}
     for k in tests:
         n, t = k
         for x in W:
-            add = HALF * share[k] * (sum(inside[k][x]) / scale - sum(alone[k][x]))
+            add = HALF * (sum(inside[k][x]) / scale - sum(alone[k][x]))
             P[n][t] += add
             B[x][n][t] += add / W[x]
-    say(f"part sweep: second round: {len(tests)} tests, a change costs {scale:.2f} times as much inside the plan, and beyond that the two rounds differ by {true:.0%} of a part's price")
+    say(f"part sweep: second round: {len(tests)} tests, a change costs {scale:.2f} times as much inside the plan")
     return P, B
 
 
