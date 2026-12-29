@@ -1,7 +1,8 @@
-"""The tables of studies 50 to 52 and 56, from the raw scores beside this file: python runs/plan-method/compare.py
+"""The tables of studies 50 to 52, 56 and 57, from the raw scores beside this file: python runs/plan-method/compare.py
 
 Each score is the KL divergence of one file from the full model on one piece of text. Pieces are averaged as a geometric mean inside a kind of
-text, then over the kinds, so a hard piece doesn't decide alone. The range is the middle 95% of 1,000 redraws of the pieces."""
+text, then over the kinds, so a hard piece doesn't decide alone. The range is the middle 95% of 1,000 redraws of the pieces. Study 57 was written with
+plain means inside a kind and 4,000 redraws, so its table is made that way."""
 
 import os
 
@@ -37,6 +38,15 @@ def against(name, plan, base, sizes):
     return tuple(float(np.expm1(x)) for x in (mean(d, kinds), *np.percentile(again, [2.5, 97.5])))
 
 
+def from_squeezed(name, size, plan):
+    """study 57: the plan's change in drift against the one made from full size, as fractions"""
+    z, kinds = read(name)
+    a, b, r = np.exp(z[size, plan]), np.exp(z[size, "full size"]), np.random.default_rng(0)
+    change = lambda pick: np.mean([a[p].mean() / b[p].mean() for p in pick]) - 1
+    again = [change([r.choice(i, len(i)) for i in kinds.values()]) for _ in range(4000)]
+    return change(list(kinds.values())), *np.percentile(again, [2.5, 97.5])
+
+
 def main():
     for name in ("qwen3-0.6b.tsv", "granite-1b.tsv"):
         z, _ = read(name)
@@ -69,6 +79,12 @@ def main():
         for size, base in read(name)[0]:
             if base != "the program's plan":
                 print(f"{size}  the program's plan against {base:42}" + "{:+.1%} ({:+.1%} to {:+.1%})".format(*against(name, "the program's plan", base, [size])))
+
+    print("\nPlans from a start that is squeezed already (study 57), against the plan from full size")
+    for name in ("squeezed-start-qwen3-0.6b.tsv", "squeezed-start-granite-1b.tsv"):
+        for size, plan in read(name)[0]:
+            if size != "other" and plan != "full size":
+                print(f"{name[15:-4]:11} {size:9} {plan:95}" + "{:+.1%} ({:+.1%} to {:+.1%})".format(*from_squeezed(name, size, plan)))
 
 
 if __name__ == "__main__":

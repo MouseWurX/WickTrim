@@ -3,7 +3,7 @@
 All the tests behind WickTrim: what worked, what tied and what failed. The numbers are the ones
 in the [technical report](https://huggingface.co/spaces/MouseWurX/WickTrim-paper), which has the full setup of each and
 names the result file behind it. Studies 14, 25 and 36 were made with the program in this repository, study 49 with its next version ([a draft](https://github.com/MouseWurX/WickTrim/pull/24)), and
-studies 50 to 52 and 56 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
+studies 50 to 52, 56 and 57 with test scripts on our own computers. The others used the same method, or an earlier form of it, mostly on rented cards.
 
 KLD is the mean KL divergence of the next-word odds from the full model, unless a table says median. Lower is closer.
 Compare numbers only inside one table: the texts and lengths differ between studies.
@@ -65,6 +65,7 @@ Compare numbers only inside one table: the texts and lengths differ between stud
 | 53 | [Dory2.0, every part tested at every size](#53-dory20-every-part-tested-at-every-size) | NVIDIA Nemotron-Labs Dory2.0 4B | 25 to 26 Dec | **better** at 1.5, 1.6 and 2.4 GB; at 1.8, 2.1, 2.7 and 3.0 GB better on average, **worse** on Wikipedia text; 1.3 GB broke down |
 | 55 | [From one pasted line, on a rented card](#55-from-one-pasted-line-on-a-rented-card) | Qwen3 0.6B | 26 Dec | **better**: 52% less drift than llama.cpp's own planner, 66% less than Unsloth's file |
 | 56 | [A second round of tests, from inside the plan](#56-a-second-round-of-tests-from-inside-the-plan) | Qwen3 0.6B, Granite 1B | 27 Dec | **better** under 3 bits: 9.6% less drift on Qwen3 at 2.8 bits, 7.7% less on Granite at 2.1, level at 2.5; nothing above. Three other ideas from new papers **lost** or gained too little |
+| 57 | [Planning from a squeezed start](#57-planning-from-a-squeezed-start) | Qwen3 0.6B, Granite 1B | 28 Dec | **level** with plans from the full weights: from Q8, Q6 and Q5 files within 0.3% on average, from MXFP4 about 1% worse |
 
 ## 1. Better rounding on trellis codes
 
@@ -1375,6 +1376,53 @@ plan wins, which doesn't make the file a good one. So under 3 bits the program n
 **What leaving out a kind of text costs.** On Qwen3 0.6B a plan whose prices never saw a kind of text is foretold to drift 1 to 3% more on it, and one priced on Wikipedia and code alone 2 to 4% more on tool calls and long chats. So all seven stay.
 
 Two small models. On a large one this is unproven in our lab, as we have yet to test. The scores and plans: [`runs/plan-method`](../runs/plan-method).
+
+## 57. Planning from a squeezed start
+
+*28 December 2026.* Every test so far squeezed one part of the full model, so the full model had to fit in the computer. A 35B model doesn't fit in ours. Can the tests start from a file that is squeezed already, say to 5 bits? One part is squeezed further, the rest of the model stays as it is in that file, and the score is against that file, not against
+the full model. We wrote down what would count as good enough before any score.
+
+Change in drift of the finished file, against the plan made from the full weights at the same bits a weight. Lower is better. All files here were made from the full weights, with llama.cpp's ordinary rounding.
+
+| Start for the tests | Qwen3 0.6B, 2.5 bits | 3.06 bits | 3.7 bits | Granite 1B, 2.5 bits | 3.06 bits | 3.7 bits | Average |
+|---|---|---|---|---|---|---|---|
+| Full weights: the drift itself | 1.263 | 0.561 | 0.217 | 0.453 | 0.209 | 0.075 | |
+| Q8_0 | +0.3% | -0.1% | -0.7% | -0.5% | +1.7% | -0.3% | +0.1% |
+| Q6_K | +2.7% | -1.8% | +0.1% | -0.4% | -0.6% | -1.1% | -0.2% |
+| Q5_K_M | -2.2% | +0.3% | +1.0% | -0.2% | +1.0% | -1.3% | -0.2% |
+| MXFP4, small parts at Q8_0 | +1.9% | +3.0% | -1.4% | +0.9% | -0.4% | +1.9% | +1.0% |
+| MXFP4, every matrix | +1.5% | -2.4% | +0.1% | | | | |
+| *Full weights, priced on other pages* | +2.5% | -0.8% | -1.0% | +0.9% | -2.2% | -0.8% | -0.2% |
+| *No tests* | +38% | +1.5% | +17% | +18% | +9% | +14% | |
+
+Each file was read on 72 pieces of six kinds of text that no price had seen. The middle 95% of 4,000 redraws of the pieces is 1 to 2 points either side of most numbers. The second row from the bottom shows what the luck of the pages does to a plan from the full weights: as much as most squeezed starts do. "No tests" gives
+the matrices one size that fits, on Granite with the small parts at Q5_K.
+
+- **Plan from Q5 or better.** The three K and Q8 starts can't be told apart, or from the full weights, so the smallest will do. MXFP4 works too, less steadily: one of its plans was clearly worse, Qwen3 at 3.06 bits.
+- **Make the file from the full weights all the same.** The 3.06-bit plans, made from the start file itself, drift 1 to 5% more from Q6 and Q5 and 32 to 51% more from MXFP4. Making a file reads the full weights a piece at a time, so they don't have to fit.
+- **A start can't say what a size as fine as its own costs.** Moving a Q5 part to Q8 changes next to nothing, though Q5 isn't free. So the scores of such sizes are not used: they are the last coarser size's score, times how much finer the size rounds random numbers. All numbers above are made that way. Taking the scores as measured came
+  out up to 3 points worse and up to 1 better, inside the noise.
+
+**In the program** since then: `part_sweep.py arms --squeezed-start`, with the squeezed file as `--ref`. Every part is still tested at every size. The start stays in its file on the drive, and the system keeps in memory what fits. A tested part gets a place of its own in the tested type itself, so the engine multiplies it as it would in a finished file. On a
+tiny model with experts, all parts put in place that way score exactly what the finished file of the same types scores in the same reader, and within 1% of what `llama-perplexity` finds for it. On a software graphics card (llvmpipe, through Vulkan) the two match each other as well, also when the whole model stays in main memory and only the multiplying is done on the card.
+
+The two readers against each other, on 54 tests of Granite from its Q5_K_M file with the experts' picks held: the program's scores and those of the script behind the table are within 7% of each other on 52, most within 3%, and in the same order. On the other two, moves to Q5_K and Q8_0, both say next to nothing (0.000002).
+
+**The engine's own rounding gets in the way.** Those 54 were read in 32-bit arithmetic. From the real Q5 file on a processor, every test came out about 0.006 higher, because the engine rounds what it multiplies a squeezed weight with to 8 bits, and any change at all makes that fall differently in every layer behind it. That is more than most of the parts we tested cost at 4 bits. NVIDIA
+cards do the same through CUDA, going by llama.cpp's source, but round smaller groups. A part's own test at its finest size shows this error and nothing else, so the program now takes it off that part's other scores:
+
+| 13 tests of layer 7 and the word embeddings | Score against exact arithmetic, middle | Middle 80% |
+|---|---|---|
+| From the Q5 file, on a processor | 5.0 times | 2.0 to 24 times |
+| The same, less the part's score at its finest size | 1.3 times | 1.2 to 2.1 times |
+| Every other part in 32 bits, only the tested one in its own type | 1.01 times | 1.00 to 1.09 times |
+
+The smallest scores stay the least sure. Through Vulkan the engine can multiply without that rounding, and the program switches it off there.
+
+**One difference.** The tests behind the first table let the model pick its experts afresh, and the program holds the start's picks. Whether plans from a squeezed start come out level that way too is unproven in our lab, as we have yet to test.
+
+**What this doesn't show.** Two small models, and a shorter recipe than the program's: two layers tested at 8 sizes, the others at one. Our own rounding was left out, and this is drift, not jobs. Nothing above 3.7 bits was tried. A large model, and a real graphics card, are unproven in our lab, as we have yet to test. `make` doesn't offer the squeezed start yet; the
+script does. Scores and plans: [`runs/plan-method`](../runs/plan-method), the `squeezed-start-` files.
 
 ## Tried, with no result
 

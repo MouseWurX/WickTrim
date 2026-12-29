@@ -254,10 +254,12 @@ struct places {
                                        : ggml_mul_mat(c.get(), w, ggml_new_tensor_2d(c.get(), GGML_TYPE_F32, t.ne[0], 512));
         return ggml_backend_dev_supports_op(dev, op) && (!rows || ggml_backend_dev_supports_op(dev, ggml_get_rows(c.get(), w, ggml_new_tensor_1d(c.get(), GGML_TYPE_I32, 512))));
     }
-    void sit(ggml_tensor * t, const std::string & n, const std::string & from) {
+    // alone: the only weight that moves. In the type it holds already nothing would change at all, and the test shows what the engine's own rounding makes of any
+    // change (part_sweep.py takes that off the others), so it goes there as numbers
+    void sit(ggml_tensor * t, const std::string & n, const std::string & from, bool alone) {
         const ggml_type ty = src.kind(n, from); const int64_t w = t->ne[0]; if (w % ggml_blck_size(ty)) die(n + ": rows of " + std::to_string(w) + " don't fit " + from);
         seat s; s.was = *t; s.name = n; ggml_backend_buffer_type_t bt = ggml_backend_buffer_get_type(t->buffer);
-        ggml_tensor x = shaped(*t, ty); const bool own = can(x, bt); if (!own) { x = shaped(*t, GGML_TYPE_BF16); as_numbers++; }
+        ggml_tensor x = shaped(*t, ty); const bool able = can(x, bt), own = able && !(alone && ty == t->type); if (!own) x = shaped(*t, GGML_TYPE_BF16); as_numbers += !able;
         const bool host = ggml_backend_buffer_is_host(t->buffer); const std::string kept = src.kept_as(n, from); int fd = -1;
         if (host && own && !kept.empty()) { if (access(kept.c_str(), R_OK)) src.move([](int64_t, int64_t, const float *) {}, n, from, [](int64_t, int64_t, const uint8_t *) {}); fd = open(kept.c_str(), O_RDONLY); }
         if (fd >= 0) {
@@ -786,6 +788,9 @@ int main(int argc, char ** argv) {
     }
     // in a place of its own a weight changes type from test to test: llama.cpp must not take the last reading's graph again, nor Lamplight move experts by itself
     if (own_type) { setenv("LLAMA_GRAPH_REUSE_DISABLE", "1", 1); setenv("LLAMA_GUPPI", "0", 1); }
+    // engines round what they multiply a squeezed weight with to 8 bits, and any change makes that fall differently. Where a switch turns it off, it is off. A processor
+    // has none, and CUDA only when it is built (GGML_CUDA_FORCE_CUBLAS): there part_sweep.py takes it off the scores
+    if (own_type) { setenv("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", "1", 0); setenv("GGML_CUDA_CUBLAS_COMPUTE_TYPE", "f32", 0); }
 
     llama_log_set([](ggml_log_level l, const char * s, void *) { if (l >= GGML_LOG_LEVEL_WARN && l != GGML_LOG_LEVEL_CONT) fputs(s, stderr); }, nullptr);
     ggml_backend_load_all(); llama_backend_init();
@@ -922,7 +927,7 @@ int main(int argc, char ** argv) {
         for (auto & i : a.items) {
             const auto was = holds.find(i.tensor);
             if (was != holds.end() && was->second == i.from) continue;
-            if (own_type) { for (auto * t : have[i.tensor]) { own.leave(t); own.sit(t, i.tensor, i.from); } holds[i.tensor] = i.from; continue; }
+            if (own_type) { for (auto * t : have[i.tensor]) { own.leave(t); own.sit(t, i.tensor, i.from, a.items.size() == 1); } holds[i.tensor] = i.from; continue; }
             const auto y = h.own ? h.take(k, i.tensor) : nullptr;
             if (y) for (auto * t : have[i.tensor]) ggml_backend_tensor_set(t, y.get(), 0, ggml_nbytes(t));
             else src.move(have[i.tensor], i.tensor, i.from);
@@ -943,6 +948,7 @@ int main(int argc, char ** argv) {
     put_back(nullptr);
     { score r = read_text(ctx, texts[0], n_ctx, nv, threads, false, pk); if (fabs(r.sum / r.n) > 1e-5) die("the full weights did not come back: throw this sweep away"); }
     fclose(o); fclose(op); printf("part_sweep: done, %zu arms in %.0f s, %.0f of them waiting for squeezed weights\n", h.todo.size(), now() - t0, idle);
+        if (own.as_numbers) printf("part_sweep: %d times a weight was put there as 16-bit numbers, because this device can't multiply its type\n", own.as_numbers);
 #ifdef PICTURES
     if (eyes) { mtmd_free(eyes->full); remove(eyes->copy.c_str()); }
 #endif

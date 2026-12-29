@@ -96,8 +96,8 @@ The scripts of `glimmer-new-plans` and `glimmer-two` are not kept here, only in 
 
 [`qwen06-one-line`](qwen06-one-line) is the same model from one pasted line on a rented card, on seven texts ([study 55](../docs/studies.md#55-from-one-pasted-line-on-a-rented-card)), with the same files. Its report names three makers' files that are one and the same.
 
-[`plan-method`](plan-method) compares ways of planning ([studies 50](../docs/studies.md#50-prices-from-real-tests-or-from-a-calculation), [51](../docs/studies.md#51-planned-expert-types-against-one-type-for-all), [52](../docs/studies.md#52-prices-from-a-squeezed-model-and-from-whole-files) and [56](../docs/studies.md#56-a-second-round-of-tests-from-inside-the-plan)). Each row of
-`qwen3-0.6b.tsv` and `granite-1b.tsv` is one file's KL divergence on every piece of text, with the kind of text on top. The `-plans` files say which type each part got, and `compare.py` prints the studies' tables from the scores. It makes no plans. The `second-round-` files are study 56's, in the same form.
+[`plan-method`](plan-method) compares ways of planning ([studies 50](../docs/studies.md#50-prices-from-real-tests-or-from-a-calculation), [51](../docs/studies.md#51-planned-expert-types-against-one-type-for-all), [52](../docs/studies.md#52-prices-from-a-squeezed-model-and-from-whole-files), [56](../docs/studies.md#56-a-second-round-of-tests-from-inside-the-plan) and [57](../docs/studies.md#57-planning-from-a-squeezed-start)). Each row of
+`qwen3-0.6b.tsv` and `granite-1b.tsv` is one file's KL divergence on every piece of text, with the kind of text on top. The `-plans` files say which type each part got, and `compare.py` prints the studies' tables from the scores. It makes no plans. The `second-round-` files are study 56's and the `squeezed-start-` files study 57's, in the same form.
 
 [`dory2`](dory2) is the whole of Dory2.0 4B ([study 53](../docs/studies.md#53-dory20-every-part-tested-at-every-size)): every test, the three plans, and the scores of our files beside 17 from eight other makers. `python runs/dory2/plan.py` makes the plans again and checks them against the published files.
 

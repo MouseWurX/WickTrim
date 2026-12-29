@@ -36,7 +36,7 @@ eight files all came out 2 to 4 times worse than another maker's. So there is on
    scored against it, and the plan is then used to make the file from the full weights, somewhere else or a piece at a time: a file made from the start itself
    came out 1 to 5% worse from Q6_K or Q5_K_M and 32 to 55% worse from MXFP4. Such a start can't show what a size as fine as its own costs, it looks free. So
    those tests are read like the others, but not believed: the price is that of the last coarser size, times how much smaller plain rounding makes the error
-   (ROUGH). On Qwen3 0.6B and Granite 3.1 1B, at 2.5 to 3.7 bits, plans made this way were level with those from the full weights (docs/studies.md).
+   (ROUGH). They do show what the engine's own rounding adds to every test of that part, and that comes off. On Qwen3 0.6B and Granite 3.1 1B, at 2.5 to 3.7 bits, plans made this way were level with those from the full weights (docs/studies.md).
  - `near` is a second round of tests, on top of the first and never instead of it. In a hard-squeezed model errors work on each other, and a part tested
    alone can't show that. So parts are tested again from inside the chosen plan: everything squeezed as planned, and one part moved up to two sizes
    up or down. Only parts for which another size nearly won are tested again. `in_place` puts the two rounds together.
@@ -340,8 +340,11 @@ def counted(T, tests, full, less, S, texts, unread=()):
 
 
 def finer(T, tests, S):
-    """the scores of a sweep from a squeezed start, with those put right that it can't show: where a size rounds as finely as the start's own or finer, next to
-    nothing changes, and that is not what the size costs from full weights. -> (scores, how many tests)"""
+    """the scores of a sweep from a squeezed start, put right in two ways. -> (scores, how many tests of sizes that it can't show)
+
+    Where a size rounds as finely as the start's own or finer, next to nothing changes, and that is not what the size costs from full weights. And engines round
+    what they multiply a squeezed weight with to 8 bits: any change at all makes that fall differently in every layer behind it, on Granite 1B 0.006 a test, more
+    than most parts cost at 4 bits. The part's own score at its finest size is that and nothing else, so it comes off the others."""
     out, noise, many, by = defaultdict(dict, S), S.get("(again)", {}), 0, defaultdict(dict)
     for k, (n, t) in tests.items():
         by[n][t] = k
@@ -353,11 +356,12 @@ def finer(T, tests, S):
         seen = [t for t in L if ROUGH[t] > 1.02 * ROUGH[own]]
         if not seen:
             stop(f"{n} holds {own} in the start, and no size is coarser: start from a finer file")
-        last = min(seen, key=ROUGH.get)
-        base = above(S[L[last]], noise)
-        for t in set(L) - set(seen):
-            out[L[t]] = {x: (noise.get(x, (0, 0))[0] + v * ROUGH[t] / ROUGH[last], S[L[t]][x][1]) for x, v in base.items()}
-            many += 1
+        last, best = min(seen, key=ROUGH.get), min(L, key=ROUGH.get)
+        floor = S[L[best]] if best not in seen else noise
+        for t in L:
+            of = t if t in seen else last
+            out[L[t]] = {x: (noise.get(x, (0, 0))[0] + v * ROUGH[t] / ROUGH[of], S[L[t]][x][1]) for x, v in above(S[L[of]], floor).items()}
+            many += t not in seen
     return out, many
 
 

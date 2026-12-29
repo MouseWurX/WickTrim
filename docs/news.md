@@ -1,5 +1,7 @@
 # News
 
+- **28 December 2026.** A model can be planned without its full weights in memory: the part tests may start from a Q5, Q6 or Q8 file. On two small models, one of them with experts, such plans drift the same as plans from the full weights, within 0.3% on average at 2.5, 3.06 and 3.7 bits. From MXFP4 they were about 1% worse
+  ([study 57](studies.md#57-planning-from-a-squeezed-start)). For now it is an option of the test script, not of `make`, and no large model has been planned with it.
 - **28 December 2026.** The program does more of the rounding by itself: the output layer, the matrices around a loop in models like Dory2, and models whose sums are too big for the card in one go. A second size from the same work folder takes over every matrix that the first already has at the same type
   ([method](method.md)). Tried on small made-up models only ([limits](limits.md)).
 - **27 December 2026.** Small files are no longer stopped because their parts don't add up. Under 3 bits a weight, `make` now goes on and takes a plan only if its whole model beats every file of its size. On Qwen3 0.6B the old check had said no to plans that drift 42% less than llama.cpp's own planner's file at 2.8 bits and 50% less at 2.3 bits,

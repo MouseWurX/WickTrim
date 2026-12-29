@@ -498,13 +498,14 @@ def test_a_squeezed_start(sweep, capsys):
     a.squeezed_start = True
     ps.cmd_arms(a)
     assert sorted(l.split("\t") for l in open(os.path.join(a.dir, "arms.tsv")).read().splitlines()) == sorted(tests)   # the same tests as from full weights
-    # what the reader finds: as fine as the start or finer, a size looks free
+    # what the reader finds: as fine as the start or finer, a size looks free. And the engine's own rounding is in every test, by part
     rough = {n: ps.ROUGH[T[n][3]] if T[n][3] in ps.ROUGH else 0 for n in T}
+    floor = {n: 0.001 * i for i, n in enumerate(T)}
     with open(os.path.join(a.dir, "sweep.tsv"), "w") as f:
         for k, n, t in tests:
             t = t.strip()[1:]
             if not n.startswith("mtp"):
-                f.writelines(f"{k}\t{x}\t{1e-7 if ps.ROUGH[t] <= 1.02 * rough[n] else 5 * ps.ROUGH[t]!r}\t0\n" for x in ps.TEXTS)
+                f.writelines(f"{k}\t{x}\t{floor[n] + (0 if ps.ROUGH[t] <= 1.02 * rough[n] else 5 * ps.ROUGH[t])!r}\t0\n" for x in ps.TEXTS)
     capsys.readouterr()
     T2, _, full, _ = ps.complete(a)
     assert "It can't show what those cost" in capsys.readouterr().out

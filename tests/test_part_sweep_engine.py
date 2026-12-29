@@ -108,6 +108,14 @@ def test_parts_of_a_squeezed_start_alone(d, start):
     assert kept == without   # the start comes back after every test, or the scores would drift
 
 
+def test_the_engines_own_rounding_shows(d, start):
+    """a weight moved to the type it holds goes there as numbers: nothing changes but what the engine rounds, and that is what the test must show"""
+    kinds = {t.name: t.tensor_type.name for t in gguf.GGUFReader(d / "start.gguf").tensors}
+    (d / "same.tsv").write_text("".join(f"one|{n}|{kinds[n]}\t{n}\t@{kinds[n]}\n" for n in start))
+    scores = read(d, "same-1", "same.tsv", ref="start.gguf")[0]
+    assert all(0 < float(v[0]) < 0.01 for v in scores.values())
+
+
 def test_a_sweep_is_read_one_way(d, start):
     read(d, "way", "ones.tsv")
     r = subprocess.run([str(d / "part_sweep"), "--ref", str(d / "ref.gguf"), "--own-type", "--ngl", "0", "--words", f"a={d / 'a.words'}", "--arms", str(d / "ones.tsv"), "--out", str(d / "way.tsv")], capture_output=True, text=True)
