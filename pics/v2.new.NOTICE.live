@@ -1,0 +1,11 @@
+CodeSmith-DeepSeek-V4.1-Flash-1214-280B-A16B
+
+Original model: DeepSeek-V4.1-Flash-1214 by DeepSeek-AI (MIT), https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+Quantized by: ISTA DASLab (MIT), https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF (IQ1_M)
+
+What we changed: we removed 192 of the 384 routed experts in each of the 40 layers, with the matching router rows, and set the expert count to match. Every part that stays is copied unchanged. We did not quantize or retrain anything.
+
+Word table: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf is ISTA DASLab's file (MIT), copied here unchanged from the page above.
+Picture files: mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf and mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf are ISTA DASLab's files (MIT), copied here unchanged from the same page. We have not tested them with this model.
+
+This is not an official release by DeepSeek or ISTA DASLab.

@@ -1,0 +1,20 @@
+Franken-Inkling-2-Mini-26B-GGUF
+
+The weights come from thinkingmachines/Inkling-2-Mini by Thinking Machines Lab, Inc., Apache License 2.0 (a copy is in LICENSE):
+  https://huggingface.co/thinkingmachines/Inkling-2-Mini
+Use is subject to Thinking Machines' Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
+
+The file here is joined from finished GGUF files that other people made and published. Every part is an unchanged copy.
+
+10.3GB-IQ3_XXS:
+  Xylolabs, https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF (commit d6e520e9), Inkling-2-Mini-IQ3_XXS.gguf
+  Unsloth, https://huggingface.co/unsloth/Inkling-2-Mini-GGUF (commit 8078d149), Mainline_Support/Inkling-2-Mini-UD-Q2_K_XL.gguf_file
+The .sources.json file in the make folder lists where every part came from, with its SHA-256.
+
+Xylolabs' own notice says:
+  Modified by Jiyong Youn (hletrd), Xylolabs Inc.: converted to GGUF and quantized with llama.cpp. IQ3_XXS uses block GPTQ over Unsloth's per-tensor types with our calibration and importance matrix.
+  Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
+
+Changed by MouseWurX, December 2026: parts of the files above were chosen and joined into a new file. Nothing was squeezed again and nothing was retrained.
+Picture files: mmproj-Inkling-2-Mini-BF16.gguf and mmproj-Inkling-2-Mini-Q8_0.gguf are Xylolabs' files (Apache License 2.0), copied here unchanged from the page above. We have not tested them with this model.
+This is not a release by Thinking Machines or either of the makers above, and neither of them endorses it.
