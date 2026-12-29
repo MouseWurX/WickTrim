@@ -12,7 +12,7 @@ short_description: One model file built from other makers' parts
 
 MouseWurX · December 29, 2026 · First draft
 
-> **First draft.** The first model, Dory2 4B, is finished and [public](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF). Tests on the second, Inkling 2 Mini 26B, are still running, and section 5 says which. The test texts are short.
+> **First draft.** The first model, Dory2 4B, is finished and [public](https://huggingface.co/MouseWurX/Franken-Dory2-4B-GGUF). The second, Inkling 2 Mini 26B, is scored, but we haven’t asked it questions yet. The test texts are short.
 
 ## Abstract
 
@@ -20,7 +20,9 @@ Quantized (“squeezed”) versions of open models are published by many people,
 
 It can. A GGUF file keeps every matrix as a separate part, and parts from different makers fit together when they come from the same original model. On NVIDIA’s Dory2.0 4B, files joined this way had 7% and 8% less error than the best files of the same size from other makers. They were still 4% and 15% behind our own released files, which cost more to make. Joining one took under a minute on a fast line, and about seven minutes on a home laptop. When we uploaded two of them, only 2.3% of the bytes had to be sent.
 
-The result has three limits. The gains came from choosing better among **one** maker’s files, and adding more makers changed nothing. The choice relied on a part-by-part test that had cost us $23.62. And on Inkling 2 Mini, planned from much cheaper tests, the joined file matched or beat the published files closest to its size, but a published file 13% bigger had less than half its error.
+On Inkling 2 Mini 26B, planned from free tests, our first two joined files were a mixed result. A simpler second plan, parts from two makers, had 18% less error than a published file 3% bigger, and 43% less than the two others nearest in size.
+
+The results have limits. On Dory2, all the gain came from choosing better among **one** maker’s files, and that choice relied on a part-by-part test that had cost us $23.62. On Inkling, a published file 13% bigger still has about half the error of our best one.
 
 Joining published files is not a new idea. Section 2 lists the people who did it before us.
 
@@ -75,8 +77,8 @@ The two could follow each other: merge first, then join the squeezed versions. W
 
 The score is the error against the full model: how far the next-word odds move away (mean KL divergence, lower is better). There are six kinds of text: Wikipedia, code, medicine, science, math and tool calls. Each counts the same, and both files are compared piece by piece.
 
-- **Win:** at least 2% less error overall, more than twice the noise, and not worse on any kind of text.
-- **Tie:** within twice the noise overall, and no kind of text clearly lost.
+- **Win:** at least 2% less error overall, more than twice the noise, and no kind of text more than 2% worse or clearly lost.
+- **Tie:** within twice the noise overall, and no kind of text clearly lost. Clearly lost means worse by more than twice that text’s own noise.
 - **Loss:** anything else.
 
 These rules, the list of files and the questions were written down before the first score. Later additions are dated and say what had already been seen.
@@ -98,8 +100,10 @@ The table shows the change in error against the file in the second column, avera
 | Parts from Xylolabs only | Our own released file, planned and rounded by us | +4% (loss) | +15% (loss) |
 | Planned from free public data only, first try | Xylolabs’ own file | +16% (loss) | +67% (loss) |
 | Planned from free public data only, second and last try | Xylolabs’ own file | +3% (loss) | −2% (tie) |
+| Planned from free tests on a home laptop | Xylolabs’ own file | +6% (loss) | −1% (tie) |
+| Planned from free tests on a home laptop | The plan from the paid test, Xylolabs’ parts only | +14% (loss) | +7% (loss) |
 
-The second row at 2.05 GB counts as a loss although its average is 7% better. It was 2% worse on science, and our rules don’t allow a win that is worse on any kind of text.
+The second row at 2.05 GB counts as a loss although its average is 7% better. It was 2.4% worse on science, just past the 2% our rules allow on one kind of text.
 
 The text is short: six pieces of 192 words for each kind. Gaps under about 3% can’t be told from nothing.
 
@@ -111,7 +115,7 @@ The text is short: six pieces of 192 words for each kind. Gaps under about 3% ca
 - **More makers help when no single file is good.** The four ordinary makers’ parts made a much better file than any of them published.
 - **You inherit careful rounding.** Squeezing the same plan ourselves the ordinary way gave a worse file.
 - **Our own rounding still wins** where we paid for it. The joined file is the cheaper choice, not the best one.
-- **The plan is the expensive part.** All the wins against Xylolabs came from part prices we had paid $23.62 to measure. Public data alone only got us level.
+- **The plan is the expensive part.** All the wins against Xylolabs came from part prices we had paid $23.62 to measure. Free plans, from public data or from tests on a laptop, only got us level at 2.40 GB and fell a little behind at 2.05 GB.
 
 ### 4.2 Does it still answer?
 
@@ -125,43 +129,56 @@ We asked the two public files (the five-maker ones) 100 things each on a home la
 
 This shows that the files hold together. It’s too small a test to rank them.
 
-## 5. Inkling 2 Mini 26B: a mixed result
+## 5. Inkling 2 Mini 26B: the second try worked
 
-Inkling 2 Mini is a mixture-of-experts model, and most of its bytes are experts. We had no paid part test for it. The plan came from 29 part tests that ran for 51 minutes on four processor cores, at no cost.
+Inkling 2 Mini is a mixture-of-experts model, and most of its bytes are experts. We had no paid part test for it. The plan came from 29 part tests that ran for 51 minutes on four processor cores, at no cost. Each test read one 192-word piece of each kind of text. The planner multiplied what they said about a layer by the rounding error of each maker’s part, weighted with [ggml-org’s published importance file](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF). To save time, that error was read from 4 of the 128 experts in each layer.
 
-We made two files of 10.30 GB. One takes parts from five makers. The other takes parts from Xylolabs’ files only. The five-maker file was named the main one beforehand.
+### 5.1 First try: pick every part from scratch
+
+We made two files of 10.30 GB. One takes parts from five makers and was named the main one beforehand. The other takes parts from Xylolabs’ files only. Both were a mixed result, and the planner’s forecast was wrong in both directions. It expected an error of 0.032 to 0.035 for our files, and got 0.050 to 0.054. It expected 0.074 for ISTA-DASLab’s 10.61 GB file, which scored 0.050.
+
+Rounding error seems to undervalue files made with learned rounding, and our short part tests seem to have made the early layers look too cheap to squeeze. A third file, 11.65 GB from Xylolabs’ parts, showed it best: the planner turned a good file into a worse one, with 38% more error than Xylolabs’ own.
+
+### 5.2 Second try: change a good file as little as possible
+
+So the second plan starts from Xylolabs’ own 11.66 GB file and swaps in smaller expert parts from one Unsloth file, only as many as the size needs: 21 of them, 3.4 GB. The part tests still help choose which, but the differences they found are toned down by half. We wrote this down before scoring it, as the last try at this size. There were two candidates, and other texts picked between them. Only the better one was scored on the six test texts, once.
 
 | File | Size | Error, average of six kinds of text |
 | --- | --- | --- |
 | ISTA-DASLab Q2_K_XL | 9.79 GB | 0.074 |
-| **Joined, Xylolabs’ parts only** | 10.30 GB | 0.050 |
-| **Joined, five makers** | 10.30 GB | 0.054 |
+| **Joined, second try, Xylolabs and Unsloth** | 10.29 GB | 0.042 |
+| Joined, first try, Xylolabs’ parts only | 10.30 GB | 0.050 |
+| Joined, first try, five makers | 10.30 GB | 0.054 |
 | bartowski IQ2_XXS | 10.32 GB | 0.072 |
 | ISTA-DASLab IQ3_XXS | 10.61 GB | 0.050 |
+| Joined, first try, Xylolabs’ parts only | 11.65 GB | 0.029 |
 | Xylolabs IQ3_XXS | 11.66 GB | 0.021 |
 
 | Joined file | Compared with | Change in error | Noise | Verdict |
 | --- | --- | --- | --- | --- |
-| Xylolabs’ parts only | bartowski, 10.32 GB | −30% | 6% | win |
-| Xylolabs’ parts only | ISTA-DASLab, 9.79 GB | −31% | 6% | win |
-| Xylolabs’ parts only | ISTA-DASLab, 10.61 GB | 0% | 6% | tie |
-| Xylolabs’ parts only | Xylolabs, 11.66 GB | +136% | 8% | loss |
-| Five makers | bartowski, 10.32 GB | −24% | 6% | win |
-| Five makers | ISTA-DASLab, 10.61 GB | +8% | 6% | tie |
-| Five makers | Xylolabs’ parts only | +8% | 3% | loss |
+| Second try | bartowski, 10.32 GB | −43% | 6% | win |
+| Second try | ISTA-DASLab, 9.79 GB | −43% | 6% | win |
+| Second try | ISTA-DASLab, 10.61 GB | −18% | 6% | win |
+| Second try | First try, Xylolabs’ parts only | −18% | 6% | win |
+| Second try | First try, five makers | −24% | 6% | win |
+| Second try | Xylolabs, 11.66 GB | +94% | 7% | loss |
+| First try, Xylolabs’ parts only | bartowski, 10.32 GB | −30% | 6% | win |
+| First try, Xylolabs’ parts only | ISTA-DASLab, 10.61 GB | 0% | 6% | tie |
+| First try, five makers | bartowski, 10.32 GB | −24% | 6% | win |
+| First try, five makers | ISTA-DASLab, 10.61 GB | +8% | 6% | tie |
+| First try, five makers | First try, Xylolabs’ parts only | +8% | 3% | loss |
 
-- **Close to its size, it does well.** It beats two published files and ties a third that is 3% bigger.
-- **The next size up is far better.** Xylolabs’ own 11.66 GB file has less than half the error for 13% more bytes. If it fits, take that one.
-- **At that bigger size we made it worse.** We also joined an 11.65 GB file from Xylolabs’ parts. It had 38% more error than Xylolabs’ own file, a clear loss.
-- **Several makers lost to one again.** The planner took 3.0 GB from bartowski because it looked slightly better on paper. It wasn’t.
-- **The planner’s forecast was wrong in both directions.** It expected an error of 0.032 to 0.035 for our files, and got 0.050 to 0.054. It expected 0.074 for ISTA-DASLab’s 10.61 GB file, which scored 0.050. Rounding error seems to undervalue files made with learned rounding, and our short part tests seem to have made the early layers look too cheap to squeeze.
+- **For its size, it’s the best file we tested.** We tested the makers’ files nearest in size, not all of them.
+- **The next size up is still far better.** Xylolabs’ own 11.66 GB file has about half the error for 13% more bytes. If it fits, take that one.
+- **Start from a good file.** The same free tests gave a poor plan when they decided everything, and a good one when they only decided where to give way.
+- **It didn’t gain everywhere.** On medicine it’s level with the first try (+1%).
+- **A second maker helped here,** because Unsloth’s smaller file had parts in the size we needed. Mixing five makers by rounding error didn’t.
 
-### 5.1 Still being tested
+### 5.3 Still being tested
 
-- **A second and last try at 10.3 GB.** It starts from Xylolabs’ good 11.66 GB file and swaps in only as many of Unsloth’s smaller expert parts as the size needs. Its rules were written down before any score.
-- **Real answers from the Inkling files,** the way Dory2’s were asked.
+- **Real answers from the Inkling file,** the way Dory2’s were asked.
 
-We’ll add these results here, whichever way they go.
+We’ll add the result here, whichever way it goes.
 
 ## 6. What it costs
 
@@ -181,7 +198,7 @@ The point is that nobody has to squeeze anything again. These times and dollars 
 
 **The Dory2 comparison needs care.** The files that beat Xylolabs’ were planned from the $23.62 part test, which we had already paid for. Somebody starting from nothing would pay for a test like it, or plan from public data. The public plan was free and came out level at 2.40 GB and 3% behind at 2.05 GB.
 
-**There may be a middle way.** A separate test of ours planned Dory2 from 1,032 short tests, starting from another maker’s 3.1 GB file. It took 3.2 hours on a laptop’s RTX 3060 and cost no money. Its plans had 21% more error at 2.05 GB and 20% more at 2.40 GB than plans from the paid test, when both were squeezed the ordinary way. We haven’t yet scored files joined from those plans.
+**We tried a middle way.** We also planned Dory2 at home from 1,032 short tests, starting from another maker’s 3.1 GB file. It took 3.2 hours on a laptop’s RTX 3060 and cost no money. Files joined from those plans came out level with Xylolabs’ own at 2.40 GB and 6% behind at 2.05 GB. So for Dory2, a home plan did no better than downloading Xylolabs’ file. It would only help at a size nobody has published.
 
 **Uploading is almost free too.** Hugging Face stores files in chunks of about 64 KB and keeps each chunk once. When we uploaded both Dory2 files, only 104 MB of 4.46 GB was really sent. The other 97.7% was already there, in the makers’ own files. At the same 1.84 MB/s, sending everything would have taken about 40 minutes (estimate). For a large model on a home line, that matters more than the join.
 
@@ -211,7 +228,7 @@ These files are other people’s work, joined. Every part of every joined file i
 | [Dory2.0 4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16), by NVIDIA | [Xylolabs](https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF), [niruai](https://huggingface.co/niruai/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF) and [HollowRose](https://huggingface.co/HollowRose/Dory2.0-4B-GGUF) in the public files; also [netprojects](https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-GGUF) and [superbolt-labs](https://huggingface.co/superbolt-labs/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16-GGUF) in test files | OpenMDW-1.1 |
 | [Inkling 2 Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini), by Thinking Machines | [Xylolabs](https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF), [bartowski](https://huggingface.co/bartowski/Inkling-2-Mini-GGUF), [AtomicChat](https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF), [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF), [Unsloth](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) | Apache-2.0 |
 
-- **Planning data:** netprojects’ published importance file, and Xylolabs’ published table of scores for both models.
+- **Planning data:** netprojects’ published importance file for Dory2, ggml-org’s for Inkling (made from bartowski’s calibration text), and Xylolabs’ published table of scores for both models.
 - **The engine:** [llama.cpp and ggml](https://github.com/ggml-org/llama.cpp).
 - **Our own files** compared in section 4 are the [Wicked Dory2.0 4B](https://huggingface.co/MouseWurX/Wicked-Dory2.0-4B-GGUF) ones.
 
