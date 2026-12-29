@@ -19,6 +19,8 @@ options, and the note at its top says what it reads and writes. They need llama.
 
 `bits_pick.py` (spending the bytes) and `wick_mask.py` (which words count) are used by these.
 
+`part_sweep.py build` makes the test program, on Linux with `g++`. On Windows it takes CMake and Visual Studio's build tools, and `--bin` is the folder of a finished llama.cpp of the same version, with its `.dll` files. Every change to it is built and tried on tiny models on a Windows machine at GitHub.
+
 No script here plans from prices that were not measured part by part, and none rounds a plan that has not beaten the rivals' finished files. There is no option for it.
 
 Our large runs ([`runs/`](../../../runs/README.md)) use these as well:

@@ -224,7 +224,7 @@ Without a connection, `--text FOLDER` reads the test texts from a folder: `wiki-
 | Memory | graphics memory of about 1.25 times the model's size on disk, over all cards together. Without a card: main memory of 2.5 times, and patience. The tests keep over 1 GB of odds a text in main memory; when there is no room for all seven, they are read in rounds. Scoring a finished file on long chats takes up to about 5 GB more |
 | Disk | about 9 times the model's size, and 30 GB for the programs and the tests |
 | Model | the original weights, not a GGUF. Both llama.cpp and `transformers` have to support the model |
-| System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: testing the parts needs g++ |
+| System | full runs on Linux only so far. The tests also pass on Windows and Mac. On Windows, make files inside WSL: the part tests run on Windows by themselves now, the whole program hasn't been tried there |
 
 </details>
 

@@ -1417,7 +1417,7 @@ cards do the same through CUDA, going by llama.cpp's source, but round smaller g
 | The same, less the part's score at its finest size | 1.3 times | 1.2 to 2.1 times |
 | Every other part in 32 bits, only the tested one in its own type | 1.01 times | 1.00 to 1.09 times |
 
-The smallest scores stay the least sure. Through Vulkan the engine can multiply without that rounding, and the program switches it off there.
+The smallest scores stay the least sure. Through Vulkan the engine can multiply without that rounding, and the program switches it off there. What stayed was rounding to 16 bits: on a tiny copy of Dory2 on a software card it left about 0.0007 under every score. The program has Vulkan use 32 bits now, and there the error is 0.00002 or less.
 
 **With the experts' picks held.** The tests behind the first table let the model pick its experts afresh, and the program holds the start's picks. So Granite from Q5_K_M was priced and planned once more that way, all 274 tests. Against the same plans from the full weights its files drift 0.6% less at 2.5 bits (3.0% less to 1.8% more), 5.0% less at 3.06 (7.0 to 2.9% less) and 1.7% less at 3.7 (4.0% less to 0.7% more). So this is level too, or a little better. We haven't priced the full weights with held picks on these pages, so we can't say yet if the holding is what helped.
 
