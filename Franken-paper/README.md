@@ -16,7 +16,7 @@ MouseWurX · December 29, 2026 · First draft
 
 ## Abstract
 
-Quantized (“squeezed”) versions of open models are published by many people, each in a few sizes. We ask whether a new size can be put together from parts of those finished files, without squeezing anything again.
+Quantized (“squeezed”) versions of open models are published by many people, each in a few sizes. We ask whether a new size can be put together from parts of those finished files, without squeezing anything again. The goal is to cost less, and to be something a person can do at home. Lower error is a bonus we sometimes got.
 
 It can. A GGUF file keeps every matrix as a separate part, and parts from different makers fit together when they come from the same original model. On NVIDIA’s Dory2.0 4B, files joined this way had 7% and 8% less error than the best files of the same size from other makers. They were still 4% and 15% behind our own released files, which cost more to make. Joining one took under a minute on a fast line, and about seven minutes on a home laptop. When we uploaded two of them, only 2.3% of the bytes had to be sent.
 
@@ -32,13 +32,13 @@ I’m not an engineer, and I have no formal training in this field. The idea cam
 
 We found most of the earlier work below while writing. If we’ve missed someone or got something wrong, please tell us and we’ll correct it.
 
-My bar for this was simple: a joined file doesn’t have to win. It has to be about as good, cost less and save time.
+My goal was to spend less, with something a person can do at home. So a joined file doesn’t have to win. It has to be about as good, cost less and save time.
 
 ## 1. The idea
 
 A large open model often comes from each maker in only one or two sizes. Someone at home may want the size in between. Squeezing it themselves means downloading the full weights and often renting a machine.
 
-If two makers started from the same original weights, a part from one file should fit in the other. So a new size can be put together from parts that are already on the internet, and only those parts have to be fetched.
+If two makers started from the same original weights, a part from one file should fit in the other. So a new size can be put together from parts that are already on the internet, and only those parts have to be fetched. An ordinary home computer can do that, with no graphics card and nothing to rent.
 
 ## 2. Earlier work
 
@@ -63,7 +63,7 @@ What our search didn’t turn up is all of it together: a file made only from pa
 - **What is alike:** both start from finished open models, need no training, and use a small set of sample texts to decide what matters.
 - **What they join:** Uni-Merge joins what different models have learned, such as math, code and reading pictures. A Franken file joins differently squeezed copies of one model, so it learns nothing new.
 - **How they join it:** Uni-Merge’s CADS-Flow code calculates a new matrix from all the fine-tunes’ changes to the base. In a Franken file every matrix is an unchanged copy from one maker.
-- **What comes out:** Uni-Merge aims for a more capable model, which is then squeezed like any other. A Franken file aims for the size you need, about as good as other files of that size, for less time and money than squeezing it yourself.
+- **What comes out:** Uni-Merge aims for a more capable model, which is then squeezed like any other. A Franken file aims to cost less than squeezing the model yourself, and to be something you can put together at home. It only has to be about as good, though some of ours had less error too.
 
 The two could follow each other: merge first, then join the squeezed versions. We have not tried that.
 
@@ -184,7 +184,7 @@ We’ll add the result here, whichever way it goes.
 
 ## 6. What it costs
 
-The point is that nobody has to squeeze anything again. These times and dollars come from our own logs. Anything calculated is marked as an estimate.
+The goal is to cost less and to be doable at home, so this section matters more than the scores. Nobody has to squeeze anything again. These times and dollars come from our own logs. Anything calculated is marked as an estimate.
 
 | Step | Time | Fetched | Dollars |
 | --- | --- | --- | --- |
@@ -192,11 +192,14 @@ The point is that nobody has to squeeze anything again. These times and dollars 
 | Dory2: join one file, home laptop, checksum included | 6 min 38 s and 7 min 34 s | 2.1 and 2.5 GB | 0 |
 | Dory2: upload two files from the home laptop | 68 seconds | 0.1 GB sent | 0 |
 | Inkling 2 Mini: join one file of 10.3 GB, fast line | 1 min 42 s | 10.3 GB | 0 |
+| Inkling 2 Mini: join one file of 10.3 GB, home laptop, checksum included | 15 min 26 s | 10.3 GB | 0 |
 | Dory2: read the public planning data | 3.6 minutes | 2.6 GB | 0 |
 | Inkling 2 Mini: 29 part tests on four processor cores | 51 minutes | 8.3 GB, plus the 22.9 GB reference | 0 |
 | Dory2: our full part test on rented cards | about 21 hours | not logged | 23.62 |
 | Dory2: squeeze three sizes ourselves with learned rounding, scoring included | about 16 minutes of rounding | not logged | 3.03 |
 | Dory2: squeeze four small sizes and one held back | not logged | not logged | 5.65 |
+
+**Did we meet the goal?** With Inkling 2 Mini, yes. Its part tests cost nothing and ran on four processor cores with no graphics card, though in the cloud. A home laptop joined the file, and it beat the other makers’ files nearest its size. With Dory2, only partly: joining was free and worked at home, but the best plans came from a paid test.
 
 **The Dory2 comparison needs care.** The files that beat Xylolabs’ were planned from the $23.62 part test, which we had already paid for. Somebody starting from nothing would pay for a test like it, or plan from public data. The public plan was free and came out level at 2.40 GB and 3% behind at 2.05 GB.
 
