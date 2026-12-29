@@ -36,11 +36,11 @@ jobs:
           cp build/bin/Release/*.exe build/bin/
       - name: The program itself
         run: |
-          time python src/wicktrim/scripts/part_sweep.py build --llama ../lamplight/llama.cpp --bin ../engine --out ../made/part_sweep.exe
-          ls -la ../made; sha256sum ../made/part_sweep.exe
+          time python src/wicktrim/scripts/part_sweep.py build --llama ../lamplight/llama.cpp --bin ../engine --out made/part_sweep.exe
+          ls -la made; sha256sum made/part_sweep.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: part_sweep-windows
-          path: ../made/part_sweep.exe
+          path: made/part_sweep.exe
       - name: Tiny models, with and without experts
         run: WICKTRIM_LLAMA="$(cd ../lamplight/llama.cpp && pwd -W)" WICKTRIM_ENGINE="$(cd ../engine && pwd -W)" python -m pytest -q tests/test_part_sweep_engine.py
