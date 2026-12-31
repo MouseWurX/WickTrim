@@ -1,0 +1,9 @@
+Wicked-NemoChonk-95B-A7B-Mistral-5-Nano-GGUF
+
+The weights come from NemoChonk-Nano-95B-A7B-Preview:
+  https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+Mistral's model card gives the licence as the Mistral 5 Ecosystem Open-Weight License. A copy is in LICENSE.md.
+
+Changed by MouseWurX, December 2026: the weights were quantized with WickTrim (https://github.com/MouseWurX/WickTrim).
+The vision files (mmproj) are the original's own vision weights, converted without WickTrim. Nothing was retrained. This is not a Mistral release and Mistral does not endorse it.
+The guess-ahead file (mtp-NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf) is Mistral's, converted by ggml-org (https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF, Mistral 5 Ecosystem Open-Weight License). It is ggml-org's file, unchanged.
